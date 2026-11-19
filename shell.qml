@@ -13,9 +13,18 @@ import QtQuick.Window
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
+import "modules/common"
+import "services"
+import "panelFamilies"
+import qs.modules.dash
+import "."
 
 ShellRoot {
     id: root
+
+    StickyWidget {}
+
+    DashShell {}
 
     ReloadPopup {}
 

@@ -337,7 +337,7 @@ Item {
         onTriggered: grid.introDone = true
     }
 
-    StyledGridView {
+    GridView {
         id: grid
         property bool introDone: false
         property int introCounter: 0

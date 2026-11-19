@@ -1,0 +1,104 @@
+{
+    "apps": {
+        "browser": "firefox",
+        "editFolders": [
+            "/home/punpun/.config/hypr",
+            "/home/punpun/.config/quickshell"
+        ],
+        "editor": "code",
+        "files": "thunar",
+        "searchUrl": "https://www.google.com/search?q=",
+        "terminal": "kitty"
+    },
+    "bar": {
+        "height": 42,
+        "margin": 8,
+        "opacity": 1,
+        "showStats": true,
+        "showTitle": true,
+        "specials": [
+            "minimize",
+            "magic"
+        ],
+        "workspaceIcons": true,
+        "workspaces": 10
+    },
+    "battery": {
+        "critical": 8,
+        "warn": 20
+    },
+    "breaks": {
+        "everyMinutes": 20,
+        "eyeReminder": true
+    },
+    "drawers": {
+        "customTiles": [
+        ],
+        "hoverOpen": false,
+        "left": true,
+        "right": true
+    },
+    "focus": {
+        "breakMinutes": 5,
+        "longBreakMinutes": 15,
+        "noise": "brown",
+        "silence": true,
+        "workMinutes": 25
+    },
+    "fx": {
+        "ambient": true,
+        "ambientOnBattery": true,
+        "cornerRadius": 18,
+        "corners": true,
+        "hotCorner": true
+    },
+    "idle": {
+        "dimAfter": 180,
+        "dimTo": 10,
+        "enabled": true,
+        "lockAfter": 240,
+        "lockBeforeSleep": true,
+        "mediaKeepsAwake": true,
+        "screenOffAfter": 300,
+        "suspendAfter": 0
+    },
+    "lock": {
+        "enabled": false,
+        "pamConfig": "hyprlock"
+    },
+    "notifications": {
+        "server": true,
+        "timeout": 6000
+    },
+    "paths": {
+        "binds": "/home/punpun/.config/hypr/hyprland.lua",
+        "extraBinds": "",
+        "matugenColors": "/home/punpun/.config/quickshell/end4-pC/modules/dash/.state/colors.lua",
+        "recordings": "/home/punpun/Videos/Recordings",
+        "screenshots": "/home/punpun/Pictures/Screenshots",
+        "screentime": "/home/punpun/.local/share/hyprland-screen_time"
+    },
+    "polkit": {
+        "enabled": false
+    },
+    "user": {
+        "avatar": "/home/punpun/.face",
+        "name": "punpun"
+    },
+    "wallpaper": {
+        "copyTo": "/home/punpun/.config/quickshell/end4-pC/modules/dash/.state/wallpaper",
+        "dir": "/home/punpun/Pictures/Wallpapers",
+        "liveGpu": "auto",
+        "matugenIndex": 0,
+        "mode": "dark",
+        "nameFile": "",
+        "scheme": "",
+        "transition": "random",
+        "useSystemTheme": true,
+        "videoDir": "/home/punpun/Videos/Wallpapers"
+    },
+    "weather": {
+        "fahrenheit": false,
+        "location": ""
+    }
+}

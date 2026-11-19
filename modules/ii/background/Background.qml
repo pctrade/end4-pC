@@ -57,7 +57,10 @@ Variants {
             return Wallpapers.previewPath || Wallpapers.confirmedPath || Config.options.background.wallpaperPath;
         }
 
-        property bool wallpaperIsVideo: bgRoot.effectiveWallpaperPath.endsWith(".mp4") || bgRoot.effectiveWallpaperPath.endsWith(".webm") || bgRoot.effectiveWallpaperPath.endsWith(".mkv") || bgRoot.effectiveWallpaperPath.endsWith(".avi") || bgRoot.effectiveWallpaperPath.endsWith(".mov")
+        property bool wallpaperIsVideo: {
+            const p = bgRoot.effectiveWallpaperPath.toLowerCase();
+            return p.endsWith(".mp4") || p.endsWith(".webm") || p.endsWith(".mkv") || p.endsWith(".avi") || p.endsWith(".mov") || p.endsWith(".gif");
+        }
         property string wallpaperPath: wallpaperIsVideo ? Config.options.background.thumbnailPath : bgRoot.effectiveWallpaperPath
         property bool wallpaperSafetyTriggered: {
             const enabled = Config.options.workSafety.enable.wallpaper;
@@ -78,8 +81,6 @@ Variants {
             animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
         }
 
-        // Decode wallpapers at screen resolution. Uploading a 5K+ image and its mipmaps to the GPU
-        // stalls the render thread, and the GUI thread with it while an animation is running.
         readonly property size wallpaperSourceSize: Qt.size(Math.ceil(modelData.width * modelData.devicePixelRatio),
             Math.ceil(modelData.height * modelData.devicePixelRatio))
 
@@ -88,7 +89,7 @@ Variants {
 
         screen: modelData
         exclusionMode: ExclusionMode.Ignore
-        WlrLayershell.layer: (GlobalStates.screenLocked && !scaleAnim.running) ? WlrLayer.Overlay : WlrLayer.Bottom
+        WlrLayershell.layer: WlrLayer.Background
         WlrLayershell.namespace: "quickshell:background"
         WlrLayershell.keyboardFocus: GlobalStates.desktopWidgetKeyboardFocus
             ? WlrKeyboardFocus.OnDemand
@@ -123,24 +124,24 @@ Variants {
         }
 
         onWallpaperPathChanged: {
-            bgRoot.videoRevealed = false
             if (wallpaperSafetyTriggered) {
+                bgRoot.videoRevealed = false
                 bgRoot.transitionPending = false
                 previousWallpaper.source = ""
                 wallpaper.source = ""
                 bgRoot.transitionProgress = 1.0
                 return
             }
-            if (bgRoot.wallpaperAnimation === "" || GlobalStates.startupLockPending) {
+            if (bgRoot.wallpaperAnimation === "" || GlobalStates.startupLockPending || wallpaperPath === "") {
                 bgRoot.transitionPending = false
                 wallpaper.source = wallpaperPath
                 previousWallpaper.source = wallpaperPath
                 bgRoot.currentWallpaperSource = wallpaperPath
-                if (!bgRoot.wallpaperIsVideo) return
-                bgRoot.videoRevealed = true
+                bgRoot.videoRevealed = bgRoot.wallpaperIsVideo
                 return
             }
 
+            bgRoot.videoRevealed = false
             previousWallpaper.source = bgRoot.currentWallpaperSource
             bgRoot.currentWallpaperSource = wallpaperPath
             if (bgRoot.wallpaperAnimation === "random") {
@@ -154,6 +155,10 @@ Variants {
                 bgRoot.transitionPending = false
                 bgRoot.transitionProgress = 0.0
                 transitionAnim.restart()
+            } else if (wallpaper.status === Image.Error) {
+                bgRoot.transitionPending = false
+                bgRoot.transitionProgress = 1.0
+                bgRoot.videoRevealed = bgRoot.wallpaperIsVideo
             }
         }
 
@@ -216,7 +221,6 @@ Variants {
                 id: previousWallpaper
                 anchors.fill: parent
                 fillMode: Image.PreserveAspectCrop
-                // Same size as `wallpaper` so this synchronous Image reuses its cached pixmap
                 sourceSize: bgRoot.wallpaperSourceSize
                 cache: true
                 mipmap: true
@@ -241,10 +245,16 @@ Variants {
                     && !centeredWallpaper.centeredHidesFullWallpaper
                 opacity: centeredWallpaper.centeredFullWallpaperOpacity()
                 onStatusChanged: {
-                    if (status === Image.Ready && bgRoot.transitionPending) {
-                        bgRoot.transitionPending = false
-                        bgRoot.transitionProgress = 0.0
-                        transitionAnim.restart()
+                    if (bgRoot.transitionPending) {
+                        if (status === Image.Ready) {
+                            bgRoot.transitionPending = false
+                            bgRoot.transitionProgress = 0.0
+                            transitionAnim.restart()
+                        } else if (status === Image.Error) {
+                            bgRoot.transitionPending = false
+                            bgRoot.transitionProgress = 1.0
+                            bgRoot.videoRevealed = bgRoot.wallpaperIsVideo
+                        }
                     }
                 }
             }
@@ -281,9 +291,6 @@ Variants {
 
             Loader {
                 id: blurLoader
-                // The blur is invisible while the centered wallpaper is active
-                // (opaque shape + solid background cover it), so skip it to
-                // save the expensive multi-sample blur pass on lock/unlock.
                 active: Config.options.lock.blur.enable && !centeredWallpaper.centeredWallpaperEnabled
                     && (GlobalStates.screenLocked || scaleAnim.running)
                     && !(bgRoot.userBlurActive || bgRoot.overviewBlurActive)

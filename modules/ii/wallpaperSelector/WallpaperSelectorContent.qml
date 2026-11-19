@@ -16,29 +16,30 @@ MouseArea {
     property real previewCellAspectRatio: 4 / 3
     property bool useDarkMode: Appearance.m3colors.darkmode
     property bool showControls: false
+    
+    // 1. جعل Wallhaven هو الافتراضي
     property string source: "local"
     property string selectedResolution: "1080p"
     property string selectedColorGroup: ""
+    property bool wallhavenFavorites: false
+    property bool showWallhavenColors: false
+    
+    // 2. خصائص الفرز الافتراضية
+    property string selectedSortMethod: "toplist"
+    property string selectedSortOrder: "desc"
+    property string selectedTopRange: "1M"
+    
     property bool toolbarVisible: showControls || Config.options.wallpaperSelector.showSearchbar
     property bool filterFieldFocused: false
     property Item activeFilterField: null
 
     property var quickDirs: [
-        { icon: "home",       name: "Home   ",       path: `${Directories.home}`,                alwaysVisible: Config.options.wallpaperSelector.showHomePath },
-        { icon: "wallpaper",  name: "Wallpapers   ", path: `${Directories.pictures}/Wallpapers`, alwaysVisible: true },
-        { icon: "imagesmode", name: "Homework   ",   path: `${Directories.pictures}/homework`,   alwaysVisible: Config.options.policies.weeb },
-        { icon: "casino",     name: "Random   ",     path: `${Directories.pictures}/Random`,     alwaysVisible: true },
-        { 
-            icon: "image",     
-            name: Config.options.wallpaperSelector.userPath?.trim().length > 0 
-                ? Config.options.wallpaperSelector.userPath.split("/").filter(s => s.length > 0).pop() + "   "
-                : "Custom   ",
-            path: Config.options.wallpaperSelector.userPath, 
-            alwaysVisible: Config.options.wallpaperSelector.userPath?.trim().length > 0 
-        }
+        { icon: "home",       name: "Home   ",       path: Directories.home,                alwaysVisible: Config.options.wallpaperSelector.showHomePath },
+        { icon: "wallpaper",  name: "Wallpapers   ", path: Config.options.wallpaperSelector.userPath, alwaysVisible: true },
+        { icon: "imagesmode", name: "Homework   ",   path: Directories.pictures + "/homework",   alwaysVisible: Config.options.policies.weeb },
+        { icon: "casino",     name: "Random   ",     path: Directories.pictures + "/Random",     alwaysVisible: true },
     ]
 
-    // Wallhaven 9-color filter groups — surfaced in the header array like blapples' picker.
     readonly property var wallhavenColorGroups: [
         { hex: "cc0000", name: Translation.tr("Red"),       q: "660000,990000,cc0000,cc3333" },
         { hex: "ff6600", name: Translation.tr("Orange"),    q: "ffcc33,ff9900,ff6600" },
@@ -57,7 +58,7 @@ MouseArea {
         const cellW = item?.cellWidth ?? (wallpaperGridBackground.width / root.columns);
         const cellH = item?.cellHeight ?? (cellW / root.previewCellAspectRatio);
         const thumbnailSizeName = Images.thumbnailSizeNameForDimensions(cellW - totalImageMargin, cellH - totalImageMargin);
-        Wallpapers.setDirectory(`${Directories.pictures}/Wallpapers`);
+        Wallpapers.setDirectory(Directories.pictures + "/Wallpapers");
         Qt.callLater(() => Wallpapers.generateThumbnail(thumbnailSizeName));
     }
 
@@ -81,9 +82,6 @@ MouseArea {
                     GlobalStates.wallpaperSelectorOpen = false;
                 });
             } else {
-                // Stop preview FIRST so wallpaperPath reverts to the old wallpaper,
-                // then select() sets confirmedPath to the new one — this causes
-                // onWallpaperPathChanged to fire with the real transition animation.
                 if (Config.options.background.enableWallpaperPreview)
                     Wallpapers.stopPreview();
                 Wallpapers.select(filePath, root.useDarkMode);
@@ -136,7 +134,7 @@ MouseArea {
         } else if (event.key === Qt.Key_Down) {
             if (!root.filterFieldFocused) gridLoader.item?.moveSelection(root.columns);
             event.accepted = true;
-        } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+        } else if (event.key === Qt.KeyReturn || event.key === Qt.KeyEnter) {
             if (!root.filterFieldFocused) gridLoader.item?.activateCurrent();
             event.accepted = true;
         } else if (event.key === Qt.Key_Backspace) {
@@ -161,18 +159,10 @@ MouseArea {
     implicitHeight: mainLayout.implicitHeight
     implicitWidth: mainLayout.implicitWidth
 
-    StyledRectangularShadow {
-        target: wallpaperGridBackground
-    }
+    StyledRectangularShadow { target: wallpaperGridBackground }
 
     Rectangle {
         id: wallpaperGridBackground
-        WindowGlass {
-            anchors.fill: parent
-            glassEnabled: (parent?.color.a ?? 0) > 0
-            cardRadius: parent?.radius ?? 0
-            tint: parent?.color ?? 'transparent'
-        }
         anchors {
             fill: parent
             margins: Appearance.sizes.elevationMargin
@@ -194,7 +184,7 @@ MouseArea {
                 anchors.fill: parent
                 radius: wallpaperGridBackground.radius - 4
                 color: ColorSchemes.current !== "" ? wallpaperGridBackground.color : Appearance.colors.colLayer2
-                visible: !Config.options.wallpaperSelector.showBlurBackground && !Config.options.background.widgets.glass.enable
+                visible: !Config.options.wallpaperSelector.showBlurBackground
             }
 
             StyledImage {
@@ -203,8 +193,6 @@ MouseArea {
                 visible: Config.options.wallpaperSelector.showBlurBackground
                 fillMode: Image.PreserveAspectCrop
                 source: Config.options.wallpaperSelector.showBlurBackground ? Config.options.background.wallpaperPath : ""
-                // Only shown under a radius 48 blur, so a small decode looks the same
-                // and stays small enough for the pixmap cache to keep it between openings
                 sourceSize: Qt.size(480, 480)
                 layer.enabled: true
                 layer.effect: OpacityMask {
@@ -279,7 +267,6 @@ MouseArea {
                         visible: root.source !== "blapples" && root.source !== "naive" && root.source !== "wallhaven"
                         colBackground: Appearance.colors.colLayer1
                         outerShadow: true
-                        glass: true
 
                         Loader {
                             active: root.source === "local"
@@ -339,9 +326,7 @@ MouseArea {
                                         contentItem: StyledText {
                                             anchors.centerIn: parent
                                             text: modelData
-                                            color: parent.toggled
-                                                ? Appearance.colors.colOnSecondaryContainer
-                                                : Appearance.colors.colOnLayer2
+                                            color: parent.toggled ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnLayer2
                                         }
                                     }
                                 }
@@ -350,14 +335,13 @@ MouseArea {
                     }
 
                     Loader {
-                        active: root.source === "naive" || root.source === "blapples" || root.source === "wallhaven"
+                        active: root.source === "naive" || root.source === "blapples" || (root.source === "wallhaven" && root.showWallhavenColors && !root.wallhavenFavorites)
                         visible: active
                         anchors.centerIn: parent
                         sourceComponent: CustomColorSelectionArray {
-                            currentValue: root.source === "wallhaven" ? WallhavenSearch.colors : root.selectedColorGroup
+                            currentValue: root.selectedColorGroup
                             options: root.source === "wallhaven"
-                                ? [{ value: "", displayName: Translation.tr("All colors"), color: "transparent", rainbow: true }]
-                                    .concat(root.wallhavenColorGroups.map(g => ({ value: g.q, displayName: g.name, color: "#" + g.hex })))
+                                ? [{ value: "", displayName: Translation.tr("All colors"), color: "transparent", rainbow: true }].concat(root.wallhavenColorGroups.map(g => ({ value: g.q, displayName: g.name, color: "#" + g.hex })))
                                 : [
                                     { value: "",       displayName: Translation.tr("All colors"), color: "transparent", rainbow: true },
                                     { value: "red",    displayName: Translation.tr("Red"),        color: "#E0483E" },
@@ -367,16 +351,7 @@ MouseArea {
                                     { value: "blue",   displayName: Translation.tr("Blue"),       color: "#4C7FE0" },
                                     { value: "purple", displayName: Translation.tr("Purple"),     color: "#8A5CE0" },
                                 ]
-                            onSelected: newValue => {
-                                if (root.source === "wallhaven") {
-                                    // setColor toggles: picking the active color clears it.
-                                    // Skip only the no-op "All colors" while already clear.
-                                    if (newValue === "" && WallhavenSearch.colors === "") return
-                                    WallhavenSearch.setColor(newValue)
-                                } else {
-                                    root.selectedColorGroup = newValue
-                                }
-                            }
+                            onSelected: newValue => { root.selectedColorGroup = newValue }
                         }
                     }
 
@@ -390,7 +365,6 @@ MouseArea {
 
                         StyledComboBox {
                             id: sourceCombo
-                            glass: true
                             implicitWidth: 120
                             model: [
                                 { value: "local",     displayName: Translation.tr("Local") },
@@ -401,10 +375,99 @@ MouseArea {
                                 { value: "pexels",    displayName: Translation.tr("Pexels") },
                             ]
                             textRole: "displayName"
+                            currentIndex: 1 // Wallhaven default
                             onCurrentIndexChanged: {
                                 root.source = model[currentIndex].value
                                 root.forceActiveFocus()
                             }
+                        }
+
+                        // 3. قوائم الفرز المتكاملة لـ Wallhaven
+                        StyledComboBox {
+                            id: onlineSortCombo
+                            visible: root.source === "wallhaven" && !root.wallhavenFavorites
+                            implicitWidth: 110
+                            model: [
+                                { value: "random",     displayName: Translation.tr("Random") },
+                                { value: "relevance",  displayName: Translation.tr("Relevance") },
+                                { value: "date_added", displayName: Translation.tr("Date Added") },
+                                { value: "views",      displayName: Translation.tr("Views") },
+                                { value: "favorites",  displayName: Translation.tr("Favorites") },
+                                { value: "toplist",    displayName: Translation.tr("Toplist") }
+                            ]
+                            textRole: "displayName"
+                            currentIndex: 5 // Toplist default
+                            onCurrentIndexChanged: root.selectedSortMethod = model[currentIndex].value
+                        }
+
+                        StyledComboBox {
+                            id: orderCombo
+                            visible: root.source === "wallhaven" && !root.wallhavenFavorites && root.selectedSortMethod !== "random" && root.selectedSortMethod !== "toplist"
+                            implicitWidth: 100
+                            model: [
+                                { value: "desc", displayName: Translation.tr("Newest/Top") },
+                                { value: "asc",  displayName: Translation.tr("Oldest/Low") }
+                            ]
+                            textRole: "displayName"
+                            currentIndex: 0
+                            onCurrentIndexChanged: root.selectedSortOrder = model[currentIndex].value
+                        }
+
+                        StyledComboBox {
+                            id: topRangeCombo
+                            visible: root.source === "wallhaven" && !root.wallhavenFavorites && root.selectedSortMethod === "toplist"
+                            implicitWidth: 100
+                            model: [
+                                { value: "1d", displayName: "1 Day" },
+                                { value: "3d", displayName: "3 Days" },
+                                { value: "1w", displayName: "1 Week" },
+                                { value: "1M", displayName: "1 Month" },
+                                { value: "3M", displayName: "3 Months" },
+                                { value: "6M", displayName: "6 Months" },
+                                { value: "1y", displayName: "1 Year" }
+                            ]
+                            textRole: "displayName"
+                            currentIndex: 3 // 1 Month default
+                            onCurrentIndexChanged: root.selectedTopRange = model[currentIndex].value
+                        }
+
+                        RippleButton {
+                            visible: root.source === "wallhaven"
+                            implicitWidth: 36
+                            implicitHeight: 36
+                            buttonRadius: height / 2
+                            toggled: root.wallhavenFavorites
+                            colBackground: Appearance.colors.colSecondaryContainer
+                            onClicked: root.wallhavenFavorites = !root.wallhavenFavorites
+                            contentItem: MaterialSymbol {
+                                anchors.centerIn: parent
+                                text: "favorite"
+                                fill: root.wallhavenFavorites ? 1 : 0
+                                iconSize: Appearance.font.pixelSize.larger
+                                color: root.wallhavenFavorites ? Appearance.colors.colOnPrimary : Appearance.colors.colOnSecondaryContainer
+                            }
+                            StyledToolTip { text: Translation.tr("My Wallhaven favorites") }
+                        }
+
+                        RippleButton {
+                            visible: root.source === "wallhaven" && !root.wallhavenFavorites
+                            implicitWidth: 36
+                            implicitHeight: 36
+                            buttonRadius: height / 2
+                            toggled: root.showWallhavenColors
+                            colBackground: Appearance.colors.colSecondaryContainer
+                            onClicked: {
+                                if (root.showWallhavenColors && root.selectedColorGroup !== "")
+                                    root.selectedColorGroup = ""
+                                root.showWallhavenColors = !root.showWallhavenColors
+                            }
+                            contentItem: MaterialSymbol {
+                                anchors.centerIn: parent
+                                text: "palette"
+                                iconSize: Appearance.font.pixelSize.larger
+                                color: root.showWallhavenColors ? Appearance.colors.colOnPrimary : Appearance.colors.colOnSecondaryContainer
+                            }
+                            StyledToolTip { text: Translation.tr("Color filter") }
                         }
 
                         RippleButton {
@@ -412,7 +475,6 @@ MouseArea {
                             implicitHeight: 36
                             buttonRadius: height / 2
                             toggled: root.toolbarVisible
-                            glass: true
                             colBackground: Appearance.colors.colSecondaryContainer
                             onClicked: {
                                 if (Config.options.wallpaperSelector.showSearchbar) {
@@ -426,13 +488,9 @@ MouseArea {
                                 anchors.centerIn: parent
                                 text: "search"
                                 iconSize: Appearance.font.pixelSize.larger
-                                color: root.toolbarVisible
-                                    ? Appearance.colors.colOnPrimary
-                                    : Appearance.colors.colOnSecondaryContainer
+                                color: root.toolbarVisible ? Appearance.colors.colOnPrimary : Appearance.colors.colOnSecondaryContainer
                             }
-                            StyledToolTip {
-                                text: Translation.tr("Toggle search toolbar (Ctrl+F)")
-                            }
+                            StyledToolTip { text: Translation.tr("Toggle search toolbar (Ctrl+F)") }
                         }
                     }
                 }
@@ -445,9 +503,8 @@ MouseArea {
                     Loader {
                         id: gridLoader
                         anchors.fill: parent
-                        sourceComponent: root.source === "local" ? localGridComponent
-                            : root.source === "wallhaven" ? wallhavenGridComponent
-                            : onlineGridComponent
+                        // 4. دمج الـ Grid بالكامل لتفادي المشاكل
+                        sourceComponent: root.source === "local" ? localGridComponent : onlineGridComponent
                     }
 
                     Component {
@@ -460,24 +517,15 @@ MouseArea {
                     }
 
                     Component {
-                        id: wallhavenGridComponent
-                        WallhavenSearchGrid {
-                            columns: root.columns
-                            previewCellAspectRatio: root.previewCellAspectRatio
-                            useDarkMode: root.useDarkMode
-                            onWallpaperApplied: {
-                                if (Config.options.wallpaperSelector.closeAfterSelection)
-                                    GlobalStates.wallpaperSelectorOpen = false;
-                            }
-                        }
-                    }
-
-                    Component {
                         id: onlineGridComponent
                         OnlineWallpaperGrid {
-                            provider: root.source
+                            // التوجيه الديناميكي المباشر للمزود بناءً على إعداداتك
+                            provider: root.source === "wallhaven" ? (root.wallhavenFavorites ? "wallhaven_collection" : "wallhaven") : root.source
                             resolution: root.selectedResolution
                             colorGroup: root.selectedColorGroup
+                            sortMethod: root.selectedSortMethod
+                            sortOrder: root.selectedSortOrder
+                            topRange: root.selectedTopRange
                             onWallpaperSelected: path => root.selectWallpaperPath(path)
                             onUpdateThumbnailsRequested: root.updateThumbnails()
                         }
@@ -495,6 +543,7 @@ MouseArea {
 
                     BouncyPopup {
                         id: sortMenuPopup
+                        // (باقي كود قائمة الفرز للملفات المحلية كما هو)
                         transformOrigin: Item.Bottom
                         z: 10
                         anchors.bottom: extraOptions.top
@@ -503,9 +552,7 @@ MouseArea {
                         implicitWidth: sortMenuContent.implicitWidth + 24
                         implicitHeight: sortMenuContent.implicitHeight + 20
 
-                        StyledRectangularShadow {
-                            target: sortMenuBackground
-                        }
+                        StyledRectangularShadow { target: sortMenuBackground }
 
                         Rectangle {
                             id: sortMenuBackground
@@ -536,8 +583,8 @@ MouseArea {
                                         { id: "custom",   name: Translation.tr("Custom (manual order)"), icon: "dashboard_customize" },
                                         { id: "time",     name: Translation.tr("Date added (newest first)"), icon: "schedule" },
                                         { id: "time_rev", name: Translation.tr("Date added (oldest first)"), icon: "history" },
-                                        { id: "name",     name: Translation.tr("Name (A to Z)"), icon: "sort_by_alpha" },
-                                        { id: "name_rev", name: Translation.tr("Name (Z to A)"), icon: "sort_by_alpha" },
+                                        { id: "name",     name: Translation.tr("Name (A to Z)"), icon: "sortbyalpha" },
+                                        { id: "namerev",  name: Translation.tr("Name (Z to A)"), icon: "sortby_alpha" },
                                         { id: "size",     name: Translation.tr("Size (largest first)"), icon: "straighten" },
                                         { id: "size_rev", name: Translation.tr("Size (smallest first)"), icon: "straighten" },
                                     ]
@@ -601,19 +648,14 @@ MouseArea {
                         opacity: root.toolbarVisible ? 1 : 0
                         transform: Translate {
                             y: root.toolbarVisible ? 0 : 20
-                            Behavior on y {
-                                NumberAnimation { duration: 300; easing.type: Easing.OutCubic }
-                            }
+                            Behavior on y { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
                         }
-                        Behavior on opacity {
-                            NumberAnimation { duration: 250; easing.type: Easing.OutCubic }
-                        }
+                        Behavior on opacity { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
 
                         Loader {
                             active: root.source === "local"
                             visible: active
                             sourceComponent: Toolbar {
-                                glass: true
                                 IconToolbarButton {
                                     implicitWidth: height
                                     onClicked: {
@@ -625,45 +667,33 @@ MouseArea {
                                         GlobalStates.wallpaperSelectorOpen = false;
                                         Config.options.wallpaperSelector.useSystemFileDialog = true;
                                     }
-                                    text: "open_in_new"
-                                    StyledToolTip {
-                                        text: Translation.tr("Use the system file picker instead\nRight-click to make this the default behavior")
-                                    }
+                                    text: "openinnew"
+                                    StyledToolTip { text: Translation.tr("Use the system file picker instead\nRight-click to make this the default behavior") }
                                 }
                                 IconToolbarButton {
                                     implicitWidth: height
                                     onClicked: Wallpapers.randomFromCurrentFolder()
                                     text: "ifl"
-                                    StyledToolTip {
-                                        text: Translation.tr("Random wallpaper from current folder")
-                                    }
+                                    StyledToolTip { text: Translation.tr("Random wallpaper from current folder") }
                                 }
                                 IconToolbarButton {
                                     implicitWidth: height
                                     onClicked: root.useDarkMode = !root.useDarkMode
-                                    text: root.useDarkMode ? "dark_mode" : "light_mode"
-                                    StyledToolTip {
-                                        text: root.useDarkMode
-                                            ? Translation.tr("Switch to light mode")
-                                            : Translation.tr("Switch to dark mode")
-                                    }
+                                    text: root.useDarkMode ? "darkmode" : "lightmode"
+                                    StyledToolTip { text: root.useDarkMode ? Translation.tr("Switch to light mode") : Translation.tr("Switch to dark mode") }
                                 }
                                 IconToolbarButton {
                                     implicitWidth: height
                                     onClicked: root.updateThumbnails()
                                     text: "reset_image"
-                                    StyledToolTip {
-                                        text: Translation.tr("Update thumbnails")
-                                    }
+                                    StyledToolTip { text: Translation.tr("Update thumbnails") }
                                 }
                                 IconToolbarButton {
                                     implicitWidth: height
                                     toggled: sortMenuPopup.open
                                     onClicked: sortMenuPopup.open = !sortMenuPopup.open
                                     text: "sort"
-                                    StyledToolTip {
-                                        text: Translation.tr("Sort wallpapers")
-                                    }
+                                    StyledToolTip { text: Translation.tr("Sort wallpapers") }
                                 }
                                 ToolbarTextField {
                                     id: filterField
@@ -672,9 +702,7 @@ MouseArea {
                                         Wallpapers.searchQuery = text
                                     }
                                     Component.onDestruction: if (root.activeFilterField === filterField) root.activeFilterField = null
-                                    placeholderText: focus
-                                        ? Translation.tr("Search wallpapers")
-                                        : Translation.tr("Search wallpapers")
+                                    placeholderText: focus ? Translation.tr("Search wallpapers") : Translation.tr("Search wallpapers")
                                     clip: true
                                     font.pixelSize: Appearance.font.pixelSize.small
                                     onTextChanged: Wallpapers.searchQuery = text
@@ -685,7 +713,7 @@ MouseArea {
                                             event.accepted = true;
                                             return;
                                         }
-                                        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                                        if (event.key === Qt.KeyReturn || event.key === Qt.KeyEnter) {
                                             event.accepted = true;
                                             return;
                                         }
@@ -699,11 +727,11 @@ MouseArea {
                             }
                         }
 
+                        // توحيد شريط البحث لكل المصادر الأونلاين بما فيها Wallhaven
                         Loader {
-                            active: root.source !== "local" && root.source !== "wallhaven"
+                            active: root.source !== "local" && (!root.wallhavenFavorites || root.source !== "wallhaven")
                             visible: active
                             sourceComponent: Toolbar {
-                                glass: true
                                 ToolbarTextField {
                                     id: onlineSearchField
                                     Component.onCompleted: {
@@ -724,7 +752,7 @@ MouseArea {
                                         }
                                     }
                                     Keys.onPressed: event => {
-                                        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                                        if (event.key === Qt.KeyReturn || event.key === Qt.KeyEnter) {
                                             event.accepted = true;
                                             return;
                                         }
@@ -739,131 +767,8 @@ MouseArea {
                             }
                         }
 
-                        Loader {
-                            active: root.source === "wallhaven"
-                            visible: active
-                            sourceComponent: Toolbar {
-                                glass: true
-                                id: wallhavenToolbar
-
-                                property bool _searchFieldReady: false
-
-                                Timer {
-                                    id: searchDebounce
-                                    interval: 500
-                                    onTriggered: WallhavenSearch.search(wallhavenSearchField.text, 1)
-                                }
-
-                                ToolbarTextField {
-                                    id: wallhavenSearchField
-                                    Component.onDestruction: if (root.activeFilterField === wallhavenSearchField) root.activeFilterField = null
-                                    text: WallhavenSearch.currentQuery
-                                    placeholderText: Translation.tr("Search Wallhaven...")
-                                    Layout.preferredWidth: 220
-                                    onTextChanged: {
-                                        if (wallhavenToolbar._searchFieldReady)
-                                            searchDebounce.restart()
-                                    }
-                                    onAccepted: {
-                                        searchDebounce.stop()
-                                        WallhavenSearch.search(text, 1)
-                                    }
-                                    onActiveFocusChanged: root.filterFieldFocused = activeFocus
-                                    Keys.onPressed: event => {
-                                        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                                            event.accepted = true
-                                            return
-                                        }
-                                        event.accepted = false
-                                    }
-                                    Component.onCompleted: {
-                                        root.activeFilterField = wallhavenSearchField
-                                        Qt.callLater(() => wallhavenToolbar._searchFieldReady = true)
-                                    }
-                                }
-
-                                RowLayout {
-                                    visible: WallhavenSearch.currentResults.length > 0
-                                    spacing: 4
-
-                                    IconToolbarButton {
-                                        implicitWidth: height
-                                        enabled: !WallhavenSearch.fetching && WallhavenSearch.currentPage > 1
-                                        text: "chevron_left"
-                                        onClicked: WallhavenSearch.previousPage()
-                                    }
-
-                                    ToolbarTextField {
-                                        id: wallhavenPageField
-                                        implicitWidth: Math.max(40, wallhavenPageField.contentWidth + 24)
-                                        horizontalAlignment: Text.AlignHCenter
-                                        text: WallhavenSearch.currentPage.toString()
-                                        font.pixelSize: Appearance.font.pixelSize.small
-                                        inputMethodHints: Qt.ImhDigitsOnly
-                                        validator: IntValidator { bottom: 1; top: WallhavenSearch.lastPage }
-                                        onAccepted: {
-                                            const p = parseInt(text);
-                                            if (p > 0 && p <= WallhavenSearch.lastPage) {
-                                                WallhavenSearch.search(WallhavenSearch.currentQuery, p);
-                                            } else {
-                                                text = WallhavenSearch.currentPage.toString();
-                                            }
-                                        }
-                                        Connections {
-                                            target: WallhavenSearch
-                                            function onSearchCompleted() {
-                                                wallhavenPageField.text = WallhavenSearch.currentPage.toString();
-                                            }
-                                        }
-                                    }
-
-                                    StyledText {
-                                        text: "/ " + WallhavenSearch.lastPage
-                                        font.pixelSize: Appearance.font.pixelSize.small
-                                        color: Appearance.colors.colSubtext
-                                    }
-
-                                    IconToolbarButton {
-                                        implicitWidth: height
-                                        enabled: !WallhavenSearch.fetching && WallhavenSearch.currentPage < WallhavenSearch.lastPage
-                                        text: "chevron_right"
-                                        onClicked: WallhavenSearch.nextPage()
-                                    }
-                                }
-
-                                IconToolbarButton {
-                                    implicitWidth: height
-                                    text: "tune"
-                                    toggled: gridLoader.item?.showSettings
-                                    onClicked: { if (gridLoader.item) gridLoader.item.toggleSettings() }
-                                    StyledToolTip {
-                                        text: Translation.tr("Wallhaven search settings")
-                                    }
-                                }
-
-                                IconToolbarButton {
-                                    implicitWidth: height
-                                    text: root.useDarkMode ? "dark_mode" : "light_mode"
-                                    onClicked: root.useDarkMode = !root.useDarkMode
-                                    StyledToolTip {
-                                        text: Translation.tr("Toggle light/dark mode for applied wallpaper")
-                                    }
-                                }
-
-                                IconToolbarButton {
-                                    implicitWidth: height
-                                    text: "refresh"
-                                    onClicked: WallhavenSearch.search(WallhavenSearch.currentQuery, 1)
-                                    StyledToolTip {
-                                        text: Translation.tr("Refresh search results")
-                                    }
-                                }
-                            }
-                        }
-
                         ToolbarPairedFab {
                             iconText: "close"
-                            glass: true
                             onClicked: {
                                 Wallpapers.stopPreview();
                                 GlobalStates.wallpaperSelectorOpen = false;
@@ -886,7 +791,7 @@ MouseArea {
             } else if (!GlobalStates.wallpaperSelectorOpen) {
                 sortMenuPopup.open = false;
                 Wallpapers.stopPreview();
-                WallhavenSearch.clearQuery();
+                OnlineWallpapers.query = "";
             }
         }
     }
