@@ -13,6 +13,7 @@ args = parser.parse_args()
 
 content_lines = []
 reading_line = 0
+unbinds = []  # hl.unbind("...") combos, so the shell can hide the defaults they remove
 
 
 class KeyBinding(dict):
@@ -164,6 +165,13 @@ def get_binds_recursive(current_content: Section, scope: int) -> Section:
             reading_line += 1
             continue
 
+        unbind_match = re.match(r'\s*hl\.unbind\s*\(\s*"([^"]+)"', line)
+        if unbind_match:
+            mods, key = parse_key_string(unbind_match.group(1))
+            unbinds.append({"mods": mods, "key": key})
+            reading_line += 1
+            continue
+
         # ── Normal hl.bind(...) ───────────────────────────────────────
         if re.match(r'\s*hl\.bind\s*\(', line):
             # Handle multiline binds by collecting until closing paren+bracket
@@ -227,4 +235,5 @@ def parse_keys(path: str) -> Section:
 
 if __name__ == "__main__":
     result = parse_keys(args.path)
+    result["unbinds"] = unbinds
     print(json.dumps(result))

@@ -21,10 +21,51 @@ Singleton {
     property var userKeybinds: {"children": []}
     property var keybinds: ({
         children: [
-            ...(defaultKeybinds.children ?? []),
-            ...(userKeybinds.children ?? []),
+            ...root.asColumns(root.withoutUnbound(defaultKeybinds, (userKeybinds.unbinds ?? []).map(root.comboId)), "General"),
+            ...root.asColumns(userKeybinds, "Custom"),
         ]
     })
+
+    function comboId(kb) {
+        return (kb.mods ?? []).map(m => m.toUpperCase()).sort().join("+") + "|" + (kb.key ?? "").toLowerCase();
+    }
+
+    // Defaults the user removed with hl.unbind() in hypr/custom no longer exist
+    function withoutUnbound(section, unbound) {
+        return {
+            name: section.name,
+            keybinds: (section.keybinds ?? []).filter(kb => !unbound.includes(root.comboId(kb))),
+            children: (section.children ?? []).map(c => root.withoutUnbound(c, unbound)),
+        };
+    }
+
+    // The cheatsheet shows top-level children as columns and their children as sections. Binds
+    // above the first "--#!" column marker (or in a file without one) would never show, so pack
+    // them into columns of at most ~26 rows (the cheatsheet does not scroll).
+    function asColumns(tree, looseName) {
+        const loose = (tree.keybinds?.length ?? 0) ? [{ name: looseName, keybinds: tree.keybinds, children: [] }] : [];
+        const columns = [];
+        for (const c of tree.children ?? []) {
+            if (!(c.children?.length)) {
+                if (c.keybinds?.length) loose.push(c);
+                continue;
+            }
+            columns.push(c.keybinds?.length
+                ? { name: c.name, keybinds: [], children: [{ name: c.name, keybinds: c.keybinds, children: [] }, ...c.children] }
+                : c);
+        }
+        const packed = [];
+        let rows = Infinity;
+        for (const s of loose) {
+            if (rows + s.keybinds.length > 26) {
+                packed.push({ name: "", keybinds: [], children: [] });
+                rows = 0;
+            }
+            packed[packed.length - 1].children.push(s);
+            rows += s.keybinds.length;
+        }
+        return [...packed, ...columns];
+    }
 
     Connections {
         target: Hyprland
