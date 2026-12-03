@@ -29,14 +29,16 @@ md5() {
 }
 
 urlencode() {
-    # Percent-encode a string for use in a URI, but do not encode slashes
+    # Percent-encode like the shell's JS encodeURIComponent (per path segment), byte by
+    # byte, so the thumbnail name matches what ThumbnailImage.qml looks up
     local str="$1"
     local encoded=""
     local c
+    local LC_ALL=C
     for ((i=0; i<${#str}; i++)); do
         c="${str:$i:1}"
         case "$c" in
-            [a-zA-Z0-9.~_-]|/|'('|')'|'*') encoded+="$c" ;;
+            [a-zA-Z0-9.~_-]|/|'('|')'|'*'|'!'|"'") encoded+="$c" ;;
             *) printf -v hex '%%%02X' "'${c}'"; encoded+="$hex" ;;
         esac
     done
@@ -117,6 +119,8 @@ case "$MODE" in
         fi
         for f in "$TARGET"/*; do
             [ -f "$f" ] || continue
+            # Cap parallel magick runs: a folder of hundreds of images would start them all at once
+            while (( $(jobs -rp | wc -l) >= $(nproc) )); do wait -n; done
             generate_thumbnail "$f" &
         done
         wait

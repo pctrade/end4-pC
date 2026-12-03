@@ -57,8 +57,15 @@ MouseArea {
         const cellW = item?.cellWidth ?? (wallpaperGridBackground.width / root.columns);
         const cellH = item?.cellHeight ?? (cellW / root.previewCellAspectRatio);
         const thumbnailSizeName = Images.thumbnailSizeNameForDimensions(cellW - totalImageMargin, cellH - totalImageMargin);
-        Wallpapers.setDirectory(`${Directories.pictures}/Wallpapers`);
         Qt.callLater(() => Wallpapers.generateThumbnail(thumbnailSizeName));
+    }
+
+    // As in stock ii: generate thumbnails for each folder as it is opened.
+    Connections {
+        target: Wallpapers
+        function onDirectoryChanged() {
+            root.updateThumbnails();
+        }
     }
 
     function handleFilePasting(event) {

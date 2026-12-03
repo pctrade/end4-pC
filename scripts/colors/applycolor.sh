@@ -33,13 +33,16 @@ apply_kitty() {
     echo "Template file not found for Kitty theme. Skipping that."
     return
   fi
-  # Copy template
+  # Fill the template in a temp file and move it into place at once, so a kitty that
+  # starts or reloads meanwhile never reads leftover "$term0 #" placeholders.
   mkdir -p "$STATE_DIR"/user/generated/terminal
-  cp "$SCRIPT_DIR/terminal/kitty-theme.conf" "$STATE_DIR"/user/generated/terminal/kitty-theme.conf
-  # Apply colors
+  local tmp
+  tmp="$(mktemp "$STATE_DIR"/user/generated/terminal/kitty-theme.conf.XXXXXX)"
+  cp "$SCRIPT_DIR/terminal/kitty-theme.conf" "$tmp"
   for i in "${!colorlist[@]}"; do
-    sed -i "s/${colorlist[$i]} #/${colorvalues[$i]#\#}/g" "$STATE_DIR"/user/generated/terminal/kitty-theme.conf
+    sed -i "s/${colorlist[$i]} #/${colorvalues[$i]#\#}/g" "$tmp"
   done
+  mv "$tmp" "$STATE_DIR"/user/generated/terminal/kitty-theme.conf
 
   # Reload. SIGUSR1 makes kitty re-read its whole config, which also resets the
   # font size (zoom) of every window. Where remote control is reachable
