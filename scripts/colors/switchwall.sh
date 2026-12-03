@@ -439,7 +439,14 @@ switch() {
         done
     fi
 
-    matugen "${matugen_args[@]}"
+    matugen_json="$(matugen "${matugen_args[@]}" --json hex)"
+    # Seed the shell palette with matugen's pick instead of re-picking from the image: on
+    # near-grey backdrops the two pickers can disagree (GTK pink, shell/KDE grey)
+    matugen_source="$(jq -r '.colors.source_color.default.color // empty' <<< "$matugen_json" 2>/dev/null)"
+    if [[ -n "$matugen_source" && "${generate_colors_material_args[0]}" == "--path" ]]; then
+        generate_colors_material_args[0]="--color"
+        generate_colors_material_args[1]="$matugen_source"
+    fi
 
     if [[ -n "$colors_lock_flag" ]]; then
         if [[ -f "$colors_json_path" ]]; then

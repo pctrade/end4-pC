@@ -76,9 +76,6 @@ if args.path is not None:
     colors = QuantizeCelebi(list(image.getdata()), 128)
     argb = Score.score(colors)[0]
 
-    if args.cache is not None:
-        with open(args.cache, 'w') as file:
-            file.write(argb_to_hex(argb))
     hct = Hct.from_int(argb)
     if(args.smart):
         if(hct.chroma < 20):
@@ -86,6 +83,11 @@ if args.path is not None:
 elif args.color is not None:
     argb = hex_to_argb(args.color)
     hct = Hct.from_int(argb)
+
+# Cache the seed for --color too: the KDE colour wrapper reads it
+if args.cache is not None:
+    with open(args.cache, 'w') as file:
+        file.write(argb_to_hex(argb))
 
 if args.scheme == 'scheme-fruit-salad':
     from materialyoucolor.scheme.scheme_fruit_salad import SchemeFruitSalad as Scheme
