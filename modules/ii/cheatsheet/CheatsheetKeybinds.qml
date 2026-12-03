@@ -12,8 +12,8 @@ Item {
     property real spacing: 20
     property real titleSpacing: 7
     property real padding: 4
-    implicitWidth: row.implicitWidth + padding * 2
-    implicitHeight: row.implicitHeight + padding * 2
+    implicitWidth: Math.max(row.implicitWidth, groupBar.implicitWidth) + padding * 2
+    implicitHeight: groupBar.implicitHeight + spacing + row.implicitHeight + padding * 2
     // Excellent symbol explaination and source :
     // http://xahlee.info/comp/unicode_computing_symbols.html
     // https://www.nerdfonts.com/cheat-sheet
@@ -77,12 +77,39 @@ Item {
       Config.options.cheatsheet.useMouseSymbol ? mouseSymbolMap : {},
     )
 
+    // The cheatsheet does not scroll, so show one group (column) at a time, picked with chips,
+    // with that group's sections side by side
+    readonly property var groups: (keybinds.children ?? [])
+        .map(column => (column.children ?? []).filter(section => (section.keybinds?.length ?? 0) > 0))
+        .filter(sections => sections.length > 0)
+    readonly property var groupIcons: ({ "General": "keyboard_command_key", "Utilities": "construction", "Window": "select_window", "Session": "power_settings_new" })
+    readonly property var groupChips: groups.map(sections => {
+        const yours = sections[0].name.startsWith("Your ");
+        return {
+            "name": yours ? Translation.tr("Yours") : sections.map(section => section.name).join(" · "),
+            "icon": yours ? "person" : (groupIcons[sections[0].name] ?? "keyboard"),
+        };
+    })
+
+    Toolbar {
+        id: groupBar
+        anchors.horizontalCenter: parent.horizontalCenter
+        enableShadow: false
+        ToolbarTabBar {
+            id: groupTabs
+            tabButtonList: root.groupChips
+        }
+    }
+
     Row { // Keybind columns
         id: row
+        anchors.top: groupBar.bottom
+        anchors.topMargin: root.spacing
+        anchors.horizontalCenter: parent.horizontalCenter
         spacing: root.spacing
-        
+
         Repeater {
-            model: keybinds.children
+            model: (root.groups[groupTabs.currentIndex] ?? []).map(section => ({ "children": [section] }))
             
             delegate: Column { // Keybind sections
                 spacing: root.spacing
