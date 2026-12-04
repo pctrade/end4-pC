@@ -35,7 +35,29 @@ Singleton {
             // QML/JS doesn't support replaceAll, so use split/join
             prompt = prompt.split(key).join(root.promptSubstitutions[key]);
         }
-        return prompt;
+        return prompt + "\n\n" + root.desktopContext;
+    }
+    // What the launcher's "Ask AI" (and the chat) needs to say where things are on this desktop
+    readonly property string desktopContext: {
+        const lines = [];
+        for (const page of SettingsPages.pages) {
+            const bySection = {};
+            for (const e of (SettingsSearchIndex.entriesByPage[page.id] ?? [])) {
+                if (e.kind !== "option" || !e.section) continue;
+                (bySection[e.section] = bySection[e.section] ?? []).push(e.subsection ? `${e.subsection} > ${e.label}` : e.label);
+            }
+            for (const section in bySection) lines.push(`${page.name} > ${section}: ${bySection[section].join(", ")}`);
+        }
+        // shortcut: hand-kept list of modules/common/models/quickToggles names; update it if toggles change
+        const toggles = "Audio input, Audio output, Bluetooth, Cloudflare WARP, Color picker, Dark Mode, EasyEffects, Game mode, Identify Music, Internet, Keep awake, Night Light, Notifications, Power Profile, Screen snip, Virtual Keyboard, VPN";
+        return "## This desktop\n"
+            + "You are built into the user's Linux desktop: Hyprland with the end4-pC shell (a fork of end-4's illogical-impulse, made with Quickshell). "
+            + "When asked how to find or change something on it, say exactly where it is. "
+            + "Settings open with Super+I (pages on the left); every line below is Page > Section: options. "
+            + `The right sidebar (Super+N) has quick toggles: ${toggles}. `
+            + "Ctrl+Shift+Esc opens the task manager, Super+/ the keybind cheatsheet. "
+            + "If something is not listed, say it isn't a setting here instead of guessing.\n\n"
+            + lines.join("\n");
     }
     // property var messages: []
     property var messageIDs: []
