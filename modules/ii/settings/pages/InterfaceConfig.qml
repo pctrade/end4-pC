@@ -334,7 +334,7 @@ ContentPage {
                                 color: Appearance.colors.colPrimary
                             }
                             StyledText {
-                                text: Translation.tr("Weeb")
+                                text: Translation.tr("K-pop tab")
                                 font.pixelSize: Appearance.font.pixelSize.normal
                                 font.weight: Font.Medium
                                 color: Appearance.colors.colOnLayer1

@@ -44,13 +44,6 @@ Item {
 
     property var allCommands: [
         {
-            name: "mode",
-            description: Translation.tr("Set the current API provider"),
-            execute: (args) => {
-                Booru.setProvider(args[0]);
-            }
-        },
-        {
             name: "clear",
             description: Translation.tr("Clear the current list of images"),
             execute: () => {
@@ -67,20 +60,6 @@ Item {
                 } else {
                     root.handleInput("");
                 }
-            }
-        },
-        {
-            name: "safe",
-            description: Translation.tr("Disable NSFW content"),
-            execute: () => {
-                Persistent.states.booru.allowNsfw = false;
-            }
-        },
-        {
-            name: "lewd",
-            description: Translation.tr("Allow NSFW content"),
-            execute: () => {
-                Persistent.states.booru.allowNsfw = true;
             }
         },
     ]
@@ -111,7 +90,7 @@ Item {
                     break;
                 }
             }
-            Booru.makeRequest(tagList, Persistent.states.booru.allowNsfw, Config.options.sidebar.booru.limit, pageIndex);
+            Booru.makeRequest(tagList, false, Config.options.sidebar.booru.limit, pageIndex);
         }
     }
 
@@ -214,8 +193,8 @@ Item {
                 z: 2
                 shown: root.responses.length === 0
                 icon: "bookmark_heart"
-                title: Booru.currentProvider === "kpopping" ? Translation.tr("K-pop photos") : Translation.tr("Anime boorus")
-                description: Booru.currentProvider === "kpopping" ? Translation.tr("Type an idol or group, e.g. winter\nAdd a number for the next page · %1mode for anime sources").arg(root.commandPrefix) : ""
+                title: Translation.tr("K-pop photos")
+                description: Translation.tr("Type an idol or group, e.g. winter\nAdd a number for the next page")
                 shape: MaterialShape.Shape.Bun
             }
 
@@ -372,27 +351,6 @@ Item {
                             searchTimer.stop();
                             return
                         }
-                        if(tagInputField.text.startsWith(`${root.commandPrefix}mode`)) {
-                            root.suggestionQuery = tagInputField.text.split(" ")[1] ?? ""
-                            const providerResults = Fuzzy.go(root.suggestionQuery, Booru.providerList.map(provider => {
-                                return {
-                                    name: Fuzzy.prepare(provider),
-                                    obj: provider,
-                                }
-                            }), {
-                                all: true,
-                                key: "name"
-                            })
-                            root.suggestionList = providerResults.map(provider => {
-                                return {
-                                    name: `${tagInputField.text.trim().split(" ").length == 1 ? (root.commandPrefix + "mode ") : ""}${provider.target}`,
-                                    displayName: `${Booru.providers[provider.target].name}`,
-                                    description: `${Booru.providers[provider.target].description}`,
-                                }
-                            })
-                            searchTimer.stop();
-                            return
-                        }
                         if(tagInputField.text.startsWith(root.commandPrefix)) {
                             root.suggestionQuery = tagInputField.text
                             root.suggestionList = root.allCommands.filter(cmd => cmd.name.startsWith(tagInputField.text.substring(1))).map(cmd => {
@@ -479,10 +437,6 @@ Item {
 
                 property var commandsShown: [
                     {
-                        name: "mode",
-                        sendDirectly: false,
-                    },
-                    {
                         name: "clear",
                         sendDirectly: true,
                     }, 
@@ -491,54 +445,7 @@ Item {
                 ApiInputBoxIndicator { // Tool indicator
                     icon: "api"
                     text: Booru.providers[Booru.currentProvider].name
-                    tooltipText: Translation.tr("Current API endpoint: %1\nSet it with %2mode PROVIDER")
-                        .arg(Booru.providers[Booru.currentProvider].url)
-                        .arg(root.commandPrefix)
-                }
-
-                StyledText {
-                    font.pixelSize: Appearance.font.pixelSize.large
-                    color: Appearance.colors.colOnLayer1
-                    text: "•"
-                }
-
-                MouseArea { // NSFW toggle
-                    visible: width > 0
-                    implicitWidth: switchesRow.implicitWidth
-                    Layout.fillHeight: true
-
-                    hoverEnabled: true
-                    PointingHandInteraction {}
-                    onPressed: {
-                        nsfwSwitch.checked = !nsfwSwitch.checked
-                    }
-
-                    RowLayout {
-                        id: switchesRow
-                        spacing: 5
-                        anchors.centerIn: parent
-
-                        StyledText {
-                            Layout.fillHeight: true
-                            Layout.leftMargin: 10
-                            Layout.alignment: Qt.AlignVCenter
-                            font.pixelSize: Appearance.font.pixelSize.smaller
-                            color: nsfwSwitch.enabled ? Appearance.colors.colOnLayer1 : Appearance.m3colors.m3outline
-                            text: Translation.tr("Allow NSFW")
-                        }
-                        StyledSwitch {
-                            id: nsfwSwitch
-                            enabled: Booru.currentProvider !== "zerochan"
-                            scale: 0.6
-                            Layout.alignment: Qt.AlignVCenter
-                            checked: (Persistent.states.booru.allowNsfw && Booru.currentProvider !== "zerochan")
-                            onCheckedChanged: {
-                                if (!nsfwSwitch.enabled) return;
-                                Persistent.states.booru.allowNsfw = checked;
-                            }
-                        }
-                    }
-
+                    tooltipText: Translation.tr("Photos from %1").arg(Booru.providers[Booru.currentProvider].url)
                 }
 
                 Item { Layout.fillWidth: true }
