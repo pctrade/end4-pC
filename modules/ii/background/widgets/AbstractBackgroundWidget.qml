@@ -78,6 +78,15 @@ AbstractWidget {
 
     // Set by WidgetsLoader: places all auto-placed widgets of a screen together, so they don't overlap.
     property var placer: null
+    // size/orientation options this widget has; a change is remembered for the wallpaper (WidgetPositions)
+    readonly property var lookKeys: ["sizeMode", "vertical", "expanded", "size"].filter(k => configEntry[k] !== undefined)
+    readonly property var look: {
+        const o = {};
+        for (const k of lookKeys)
+            o[k] = configEntry[k];
+        return o;
+    }
+    onLookChanged: placer?.saveLook(root)
     onWidthChanged: if (placementStrategy !== "free") placer?.requestLayout()
     onHeightChanged: if (placementStrategy !== "free") placer?.requestLayout()
 

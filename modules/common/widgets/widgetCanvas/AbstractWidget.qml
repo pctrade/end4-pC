@@ -26,6 +26,10 @@ MouseArea {
 
     onPressed: (mouse) => {
         if (mouse.button !== Qt.LeftButton) return
+        // the drag moves dragProxy, which stops following x after the first drag: start it where the widget
+        // is now, or a widget moved since (auto placement, new wallpaper) jumps back to its old spot
+        dragProxy.x = root.x
+        dragProxy.y = root.y
         var canvas = findCanvas(root.parent)
         if (canvas) {
             canvas.bringToFront(root)

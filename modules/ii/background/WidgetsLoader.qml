@@ -44,6 +44,10 @@ Item {
         interval: 300
         onTriggered: root._layout()
     }
+    function saveLook(widget) {
+        if (widget.lookKeys.length)
+            WidgetPositions.setLook(WidgetPositions.currentWallpaper, widget.configEntryName, widget.look);
+    }
     function savePosition(widget) {
         WidgetPositions.set(WidgetPositions.currentWallpaper, root.screen.name, widget.configEntryName, [widget.x, widget.y]);
     }
@@ -58,6 +62,21 @@ Item {
             const w = widgetRepeater.itemAt(i)?.item;
             if (w && "placer" in w)
                 all.push(w);
+        }
+        // sizes/orientations you picked on this wallpaper; lay out again once the widgets have resized
+        let restyled = false;
+        for (const w of all) {
+            const look = WidgetPositions.getLook(WidgetPositions.currentWallpaper, w.configEntryName) ?? {};
+            for (const k of w.lookKeys) {
+                if (look[k] !== undefined && w.configEntry[k] !== look[k]) {
+                    w.configEntry[k] = look[k];
+                    restyled = true;
+                }
+            }
+        }
+        if (restyled) {
+            root.requestLayout();
+            return;
         }
         // spots you dragged widgets to on this wallpaper
         for (const w of all) {
