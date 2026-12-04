@@ -71,6 +71,16 @@ Scope {
         return [root.displayPathFor(current), ...randomWallpapers.map(p => root.displayPathFor(p))]
     }
 
+    // The menu belongs to the desktop it was opened on: close it when that's no longer what you see
+    Connections {
+        target: Hyprland
+        enabled: GlobalStates.desktopMenuOpen
+        function onRawEvent(event) {
+            if (["workspace", "workspacev2", "activespecial", "activespecialv2", "focusedmon", "focusedmonv2", "openwindow", "fullscreen"].includes(event.name))
+                GlobalStates.desktopMenuOpen = false
+        }
+    }
+
     // Menu window
     Loader {
         active: GlobalStates.desktopMenuOpen
@@ -188,7 +198,6 @@ Scope {
                                 { icon: "format_paint", label: "Wallpaper & style", kind: "wallpaper" },
                                 { icon: "widgets", label: "Widgets", kind: "widgets" },
                                 { icon: "stacks", label: "DropShelf", kind: "dropshelf" },
-                                { icon: "video_template", label: "Live Wallpaper", kind: "live" },
                                 { icon: "settings", label: "Settings", kind: "settings" }
                             ]
 
@@ -265,13 +274,6 @@ Scope {
                                             GlobalStates.dropShelfX = GlobalStates.desktopMenuX
                                             GlobalStates.dropShelfY = GlobalStates.desktopMenuY
                                             GlobalStates.dropShelfOpen = true
-                                            break
-                                        case "live":
-                                            GlobalStates.desktopMenuOpen = false
-                                            Wallpapers.openFallbackPicker(
-                                                Appearance.m3colors.darkmode,
-                                                Config.options.wallpaperSelector.liveWallpapersPath ?? ""
-                                            )
                                             break
                                         case "settings":
                                             GlobalStates.desktopMenuOpen = false
