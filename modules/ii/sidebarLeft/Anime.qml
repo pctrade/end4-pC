@@ -214,8 +214,8 @@ Item {
                 z: 2
                 shown: root.responses.length === 0
                 icon: "bookmark_heart"
-                title: Translation.tr("Anime boorus")
-                description: ""
+                title: Booru.currentProvider === "kpopping" ? Translation.tr("K-pop photos") : Translation.tr("Anime boorus")
+                description: Booru.currentProvider === "kpopping" ? Translation.tr("Type an idol or group, e.g. winter\nAdd a number for the next page · %1mode for anime sources").arg(root.commandPrefix) : ""
                 shape: MaterialShape.Shape.Bun
             }
 
