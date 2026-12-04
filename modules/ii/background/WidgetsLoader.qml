@@ -1,6 +1,8 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Quickshell
+import Quickshell.Io
 import qs
 import qs.modules.common
 import qs.modules.common.widgets
@@ -31,7 +33,63 @@ Item {
     readonly property bool onThisScreen: Config.options.background.screenList.length === 0
         || Config.options.background.screenList.includes(root.screen.name)
 
+    // Least/most busy widgets are placed together: biggest first, each in the best spot still free,
+    // keeping clear of draggable widgets (least_busy_region.py --layout).
+    function requestLayout() {
+        layoutTimer.restart();
+    }
+    Timer {
+        id: layoutTimer
+        interval: 300
+        onTriggered: root._layout()
+    }
+    function _layout() {
+        const all = [];
+        for (let i = 0; i < widgetRepeater.count; i++) {
+            const w = widgetRepeater.itemAt(i)?.item;
+            if (w && "placer" in w)
+                all.push(w);
+        }
+        const auto = all.filter(w => w.placementStrategy !== "free");
+        const path = auto[0]?.wallpaperPath ?? "";
+        if (!auto.length || !path)
+            return;
+        const box = w => [Math.round(w.x), Math.round(w.y), Math.round(w.width), Math.round(w.height)];
+        layoutProc.targets = auto;
+        layoutProc.command = [Quickshell.shellPath("scripts/images/least-busy-region-venv.sh"), "--layout", path,
+            String(Math.round(root.screen.width)), String(Math.round(root.screen.height)),
+            JSON.stringify({
+                widgets: auto.map(w => ({ w: Math.round(w.width) || 300, h: Math.round(w.height) || 300, busiest: w.placementStrategy === "mostBusy" })),
+                avoid: all.filter(w => w.placementStrategy === "free").map(box)
+            })];
+        layoutProc.running = false;
+        layoutProc.running = true;
+    }
+    Process {
+        id: layoutProc
+        property var targets: []
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let res = [];
+                try {
+                    res = JSON.parse(text);
+                } catch (e) {
+                    return;
+                }
+                layoutProc.targets.forEach((w, i) => {
+                    const r = res[i];
+                    if (!r || !w || w.placementStrategy === "free")
+                        return;
+                    w.dominantColor = r.dominant_color;
+                    w.targetX = r.center_x * w.wallpaperScale - w.width / 2;
+                    w.targetY = r.center_y * w.wallpaperScale - w.height / 2;
+                });
+            }
+        }
+    }
+
     Repeater {
+        id: widgetRepeater
         model: [
             { key: "visualizer" },
             { key: "customImage" },
@@ -83,6 +141,12 @@ Item {
                     case "customText":  return customTextComp
                 }
                 return null
+            }
+
+            onItemChanged: {
+                if (loaderDelegate.item && "placer" in loaderDelegate.item)
+                    loaderDelegate.item.placer = root;
+                root.requestLayout();
             }
 
             onLoaded: {

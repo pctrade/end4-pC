@@ -58,7 +58,15 @@ AbstractWidget {
         root.restoreXYBinding();
     }
 
-    onReleased: root.commitPosition()
+    onReleased: {
+        root.commitPosition();
+        root.placer?.requestLayout();   // auto-placed widgets make room around where this one was dropped
+    }
+
+    // Set by WidgetsLoader: places all auto-placed widgets of a screen together, so they don't overlap.
+    property var placer: null
+    onWidthChanged: if (placementStrategy !== "free") placer?.requestLayout()
+    onHeightChanged: if (placementStrategy !== "free") placer?.requestLayout()
 
     property bool needsColText: false
     property color dominantColor: Appearance.colors.colPrimary
@@ -82,6 +90,14 @@ AbstractWidget {
     }
     function refreshPlacementIfNeeded() {
         if (!Config.ready) return;
+        if (root.placementStrategy === "free") {   // back to the spot you dragged it to
+            root.targetX = Qt.binding(() => Math.max(0, Math.min(configEntry.x, scaledScreenWidth - width)));
+            root.targetY = Qt.binding(() => Math.max(0, Math.min(configEntry.y, scaledScreenHeight - height)));
+        }
+        if (root.placer) {
+            root.placer.requestLayout();
+            if (root.placementStrategy !== "free") return;   // the placer sets position and colour
+        }
         if (root.placementStrategy === "free" && !root.needsColText) return;
         leastBusyRegionProc.wallpaperPath = root.wallpaperPath;
         leastBusyRegionProc.running = false;
@@ -111,6 +127,7 @@ AbstractWidget {
                 const output = leastBusyRegionOutputCollector.text;
                 if (output.length === 0) return;
                 const parsedContent = JSON.parse(output);
+                if (root.placer && root.placementStrategy !== "free") return;   // started before the placer was set
                 root.dominantColor = parsedContent.dominant_color || Appearance.colors.colPrimary;
                 if (root.placementStrategy === "free") return;
                 root.targetX = parsedContent.center_x * root.wallpaperScale - root.width / 2;
