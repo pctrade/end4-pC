@@ -15,8 +15,9 @@ Singleton {
 
     property var positions: ({})
 
-    // The wallpaper you chose (or are previewing), not the fitted copy on screen.
-    readonly property string currentWallpaper: Wallpapers.previewPath || Config.options.background.wallpaperPath
+    // The wallpaper the background shows (as Background.qml picks it), not the fitted copy. Not config.json
+    // alone: that only gets the new path once switchwall.sh finishes, after the background has switched.
+    readonly property string currentWallpaper: Wallpapers.previewPath || Wallpapers.confirmedPath || Config.options.background.wallpaperPath
 
     function get(wallpaper, screen, widget) {
         return root.positions[wallpaper]?.[screen]?.[widget] ?? null;

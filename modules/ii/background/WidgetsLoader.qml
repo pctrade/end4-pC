@@ -50,6 +50,7 @@ Item {
     Connections {
         target: WidgetPositions
         function onPositionsChanged() { root.requestLayout(); }   // e.g. reset
+        function onCurrentWallpaperChanged() { root.requestLayout(); }
     }
     function _layout() {
         const all = [];
