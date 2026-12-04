@@ -174,6 +174,12 @@ Singleton {
         "desktop:Image card/Enable": root.optionSwitch("background.widgets.imageCard.enable"),
         "desktop:Show alignment grid while dragging": root.optionSwitch("background.showGrid"),
         "desktop:Show snap lines when dropping": root.optionSwitch("background.showSnapLines"),
+        "desktop:Hide wallpaper behind fullscreen windows": root.optionSwitch("background.hideWhenFullscreen"),
+        "desktop:World clocks shown": root.optionSpin("background.widgets.worldClock.clockCount", 1, 4, 1),
+        "desktop:Lock widget positions": root.optionSwitch("background.widgetsLocked"),
+        "desktop:Widget shadows": root.optionSwitch("background.widgets.shadow"),
+        "desktop:Blur behind widgets": root.optionSwitch("background.widgets.blurWidgets"),
+        "desktop:Widget blur size": root.optionSlider("background.widgets.blurRadius", 1, 64, [32], false),
 
         "interface:Transparency/Enable transparency": root.optionSwitch("appearance.transparency.enable"),
         "interface:Automatic (from wallpaper)": root.optionSwitch("appearance.transparency.automatic"),
@@ -284,6 +290,14 @@ Singleton {
                 { displayName: Translation.tr("Circle to Search"),      icon: "gesture",       value: "circle" }
             ]
         ),
+
+        "interface:Reopen the left sidebar on the last tab": root.optionSwitch("sidebar.leftRememberPage"),
+        "interface:Show lyrics in the media tab": root.optionSwitch("sidebar.media.showLyrics"),
+        "interface:Blurred album art behind the media tab": root.optionSwitch("sidebar.media.blurredBackground"),
+        "interface:Crop album art to a shape": root.optionSwitch("sidebar.media.shapeArt"),
+        "interface:Dock height": root.optionSpin("dock.height", 40, 120, 2),
+        "interface:Lock screen blur radius": root.optionSpin("lock.blur.radius", 0, 200, 10),
+        "interface:Pin the on-screen keyboard by default": root.optionSwitch("osk.pinnedOnStartup"),
 
         "bar:Show bar background": root.optionSwitch("bar.showBackground"),
         "bar:Overlap windows when center-only": root.optionSwitch("bar.centerOnlyReserveFrame"),
@@ -409,6 +423,20 @@ Singleton {
             ]
         ),
 
+        "bar:Autohide: show the bar while Super is held": root.optionSwitch("bar.autoHide.showWhenPressingSuper.enable"),
+        "bar:Autohide: Super hold before showing (ms)": root.optionSpin("bar.autoHide.showWhenPressingSuper.delay", 0, 1000, 20),
+        "bar:Autohide: push windows aside when the bar shows": root.optionSwitch("bar.autoHide.pushWindows"),
+        "bar:Rounded screen corners": root.optionSelect("appearance.fakeScreenRounding", [
+            { displayName: Translation.tr("No"), icon: "close", value: 0 },
+            { displayName: Translation.tr("Yes"), icon: "check", value: 1 },
+            { displayName: Translation.tr("When not fullscreen"), icon: "fullscreen_exit", value: 2 }
+        ]),
+        "bar:Hide idle (passive) tray icons": root.optionSwitch("tray.filterPassive"),
+        "bar:Tint workspace icons": root.optionSwitch("bar.workspaces.monochromeIcons"),
+        "bar:CPU usage warning (%)": root.optionSpin("bar.resources.cpuWarningThreshold", 0, 100, 5),
+        "bar:RAM usage warning (%)": root.optionSpin("bar.resources.memoryWarningThreshold", 0, 100, 5),
+        "bar:Swap usage warning (%)": root.optionSpin("bar.resources.swapWarningThreshold", 0, 100, 5),
+        "bar:Show lyrics in the bar media popup": root.optionSwitch("bar.media.showLyrics"),
 
         "general:Time format": root.select(
             () => Config.options.time.format,
@@ -437,6 +465,14 @@ Singleton {
         "general:Sounds/Pomodoro sound": root.toggle(() => Config.options.sounds.pomodoro, v => Config.options.sounds.pomodoro = v),
         "general:Hide clipboard images copied from sussy sources": root.toggle(() => Config.options.workSafety.enable.clipboard, v => Config.options.workSafety.enable.clipboard = v),
         "general:Hide sussy/anime wallpapers": root.toggle(() => Config.options.workSafety.enable.wallpaper, v => Config.options.workSafety.enable.wallpaper = v),
+        "general:Pomodoro focus length (min)": root.spin(() => Math.round(Config.options.time.pomodoro.focus / 60), v => Config.options.time.pomodoro.focus = v * 60, 1, 180, 5),
+        "general:Pomodoro break length (min)": root.spin(() => Math.round(Config.options.time.pomodoro.breakTime / 60), v => Config.options.time.pomodoro.breakTime = v * 60, 1, 60, 1),
+        "general:Pomodoro long break length (min)": root.spin(() => Math.round(Config.options.time.pomodoro.longBreak / 60), v => Config.options.time.pomodoro.longBreak = v * 60, 1, 120, 5),
+        "general:Pomodoro focus rounds before a long break": root.optionSpin("time.pomodoro.cyclesBeforeLongBreak", 1, 12, 1),
+        "general:Night light on a schedule": root.optionSwitch("light.night.automatic"),
+        "general:Night light color temperature (K)": root.optionSpin("light.night.colorTemperature", 1200, 6500, 100),
+        "general:Anti-flashbang: lower screen brightness on bright content": root.optionSwitch("light.antiFlashbang.enable"),
+        "general:Translator delay after typing (ms)": root.optionSpin("sidebar.translator.delay", 0, 2000, 50),
 
         "services:Use Levenshtein distance-based algorithm instead of fuzzy": root.toggle(() => Config.options.search.sloppy, v => Config.options.search.sloppy = v),
         "services:Show clipboard preview popups": root.optionSwitch("search.clipboardPreviewPopup"),
@@ -453,6 +489,23 @@ Singleton {
         "services:Music recognition interval (s)": root.spin(() => Config.options.musicRecognition.interval, v => Config.options.musicRecognition.interval = v, 2, 10, 1),
         "services:Check interval (mins)": root.spin(() => Config.options.updates.checkInterval, v => Config.options.updates.checkInterval = v, 60, 1440, 60),
         "services:Weather polling interval (m)": root.spin(() => Config.options.bar.weather.fetchInterval, v => Config.options.bar.weather.fetchInterval = v, 5, 50, 5),
+        "services:AI tool": root.select(() => Config.options.ai.tool, v => Ai.setTool(v), [
+            { displayName: Translation.tr("Functions"), icon: "function", value: "functions" },
+            { displayName: Translation.tr("Web search"), icon: "travel_explore", value: "search" },
+            { displayName: Translation.tr("None"), icon: "block", value: "none" }
+        ]),
+        "services:AI temperature (higher = more random)": root.select(
+            () => Persistent.states.ai.temperature,
+            v => { Persistent.states.ai.temperature = v; Ai.temperature = v; },
+            [0, 0.5, 1, 1.5, 2].map(t => ({ displayName: String(t), value: t }))
+        ),
+        "services:Antigravity (agy) effort": root.select(
+            () => Persistent.states.ai.agyEffort,
+            v => { Persistent.states.ai.agyEffort = v; },
+            Ai.agyEfforts.map(e => ({ displayName: e.charAt(0).toUpperCase() + e.slice(1), value: e }))
+        ),
+        "services:Record system audio in screen recordings": root.optionSwitch("screenRecord.systemAudio"),
+        "services:Record microphone in screen recordings": root.optionSwitch("screenRecord.microphone"),
 
         "hyprland:Numlock by default": hyprSwitch(() => root.hypr.input.numlock, v => root.hypr.input.numlock = v, "input:numlock_by_default"),
         "hyprland:Natural scroll": hyprSwitch(() => root.hypr.input.touchpad.naturalScroll, v => root.hypr.input.touchpad.naturalScroll = v, "input:touchpad:natural_scroll"),

@@ -202,6 +202,15 @@ ContentPage {
                 }
 
                 ConfigSwitch {
+                    buttonIcon: "fullscreen"
+                    text: Translation.tr("Hide wallpaper behind fullscreen windows")
+                    checked: Config.options.background.hideWhenFullscreen
+                    onCheckedChanged: {
+                        Config.options.background.hideWhenFullscreen = checked;
+                    }
+                }
+
+                ConfigSwitch {
                     buttonIcon: "blur_on"
                     text: Translation.tr("Blur desktop wallpaper")
                     checked: Config.options.background.showBlur
@@ -1054,6 +1063,22 @@ ContentPage {
                         Config.options.background.widgets.customImage.enable = checked;
                     }
                 }
+                ConfigTextArea {
+                    id: customImagePathField
+                    Layout.fillWidth: true
+                    fieldWidth: 300
+                    buttonIcon: "image"
+                    text: Translation.tr("Custom image file")
+                    placeholderText: Translation.tr("e.g., /home/user/Pictures/photo.png")
+                    value: Config.options.background.widgets.customImage.path
+                    onValueChanged: customImagePathTimer.restart()
+
+                    Timer {
+                        id: customImagePathTimer
+                        interval: 1000
+                        onTriggered: Config.options.background.widgets.customImage.path = customImagePathField.value.trim()
+                    }
+                }
                 ConfigSelectionShapeArray {
                     currentValue: Config.options.background.widgets.customImage.shape
                     shapeColor: Appearance.colors.colPrimary
@@ -1588,6 +1613,41 @@ ContentPage {
                 }
             }
             ContentSubsection {
+                title: Translation.tr("World clock")
+                Layout.bottomMargin: 10
+
+                GroupedList {
+                    ConfigSpinBox {
+                        enabled: Config.options.background.widgets.worldClock.enable
+                        icon: "public"
+                        text: Translation.tr("World clocks shown")
+                        value: Config.options.background.widgets.worldClock.clockCount
+                        from: 1; to: 4; stepSize: 1
+                        onValueChanged: { Config.options.background.widgets.worldClock.clockCount = value }
+                    }
+                    ColumnLayout {
+                        enabled: Config.options.background.widgets.worldClock.enable
+                        spacing: 8
+                        Repeater {
+                            model: 4
+                            delegate: ConfigComboBox {
+                                required property int index
+                                Layout.fillWidth: true
+                                enabled: index < Config.options.background.widgets.worldClock.clockCount
+                                buttonIcon: "schedule"
+                                text: Translation.tr("World clock %1 time zone").arg(index + 1)
+                                fieldWidth: 260
+                                fixedWidth: true
+                                searchable: true
+                                model: WorldClock.comboModel.map(m => ({ displayName: m.label, value: m.tz }))
+                                currentValue: WorldClock.timezones[index]
+                                onSelected: newValue => WorldClock.setTimezone(index, newValue)
+                            }
+                        }
+                    }
+                }
+            }
+            ContentSubsection {
                 title: Translation.tr("Canvas")
                 Layout.bottomMargin: 10
 
@@ -1609,6 +1669,38 @@ ContentPage {
                         onCheckedChanged: {
                             Config.options.background.showSnapLines = checked;
                         }
+                    }
+                    ConfigSwitch {
+                        Layout.fillWidth: true
+                        buttonIcon: "lock"
+                        text: Translation.tr("Lock widget positions")
+                        checked: Config.options.background.widgetsLocked
+                        onCheckedChanged: { Config.options.background.widgetsLocked = checked }
+                    }
+                    ConfigSwitch {
+                        Layout.fillWidth: true
+                        buttonIcon: "shadow"
+                        text: Translation.tr("Widget shadows")
+                        checked: Config.options.background.widgets.shadow
+                        onCheckedChanged: { Config.options.background.widgets.shadow = checked }
+                    }
+                    ConfigSwitch {
+                        Layout.fillWidth: true
+                        buttonIcon: "blur_on"
+                        text: Translation.tr("Blur behind widgets")
+                        checked: Config.options.background.widgets.blurWidgets
+                        onCheckedChanged: { Config.options.background.widgets.blurWidgets = checked }
+                    }
+                    ConfigSlider {
+                        enabled: Config.options.background.widgets.blurWidgets
+                        text: Translation.tr("Widget blur size")
+                        value: Config.options.background.widgets.blurRadius ?? 32
+                        usePercentTooltip: false
+                        buttonIcon: "aspect_ratio"
+                        from: 1
+                        to: 64
+                        stopIndicatorValues: [32]
+                        onValueChanged: Config.options.background.widgets.blurRadius = value
                     }
                 }
             }

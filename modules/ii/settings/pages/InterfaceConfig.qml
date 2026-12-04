@@ -386,6 +386,53 @@ ContentPage {
                     }
                 }
             }
+
+            GroupedList {
+                Layout.topMargin: 4
+                ConfigSwitch {
+                    buttonIcon: "bookmark"
+                    text: Translation.tr("Reopen the left sidebar on the last tab")
+                    checked: Config.options.sidebar.leftRememberPage
+                    onCheckedChanged: { Config.options.sidebar.leftRememberPage = checked }
+                }
+            }
+
+            ContentSubsection {
+                title: Translation.tr("Media tab")
+                GroupedList {
+                    ConfigSwitch {
+                        buttonIcon: "lyrics"
+                        text: Translation.tr("Show lyrics in the media tab")
+                        checked: Config.options.sidebar.media.showLyrics
+                        onCheckedChanged: { Config.options.sidebar.media.showLyrics = checked }
+                    }
+                    ConfigSwitch {
+                        buttonIcon: "blur_on"
+                        text: Translation.tr("Blurred album art behind the media tab")
+                        checked: Config.options.sidebar.media.blurredBackground
+                        onCheckedChanged: { Config.options.sidebar.media.blurredBackground = checked }
+                    }
+                    ConfigSwitch {
+                        buttonIcon: "interests"
+                        text: Translation.tr("Crop album art to a shape")
+                        checked: Config.options.sidebar.media.shapeArt
+                        onCheckedChanged: { Config.options.sidebar.media.shapeArt = checked }
+                    }
+                    ConfigSelectionShapeArray {
+                        enabled: Config.options.sidebar.media.shapeArt
+                        currentValue: Config.options.sidebar.media.artShape
+                        shapeColor: Appearance.colors.colPrimary
+                        backgroundColor: Appearance.colors.colPrimaryContainer
+                        options: [ // same list as SidebarPlayerControl.artShapeOptions
+                            "Circle", "Square", "Pill", "Bun", "Cookie12Sided", "Clover4Leaf", "Heart", "Slanted", "Arch", "Arrow",
+                            "SemiCircle", "Oval", "Triangle", "Diamond", "ClamShell", "Pentagon", "Gem", "Sunny", "VerySunny",
+                            "Cookie4Sided", "Cookie6Sided", "Cookie7Sided", "Cookie9Sided", "Ghostish", "Clover8Leaf", "Burst",
+                            "SoftBurst", "Boom", "SoftBoom", "Flower", "Puffy", "PuffyDiamond"
+                        ]
+                        onSelected: newValue => { Config.options.sidebar.media.artShape = newValue }
+                    }
+                }
+            }
         }
 
         ContentSection {
@@ -400,6 +447,24 @@ ContentPage {
                     checked: Config.options.sidebar.banner
                     onCheckedChanged: {
                         Config.options.sidebar.banner = checked;
+                    }
+                }
+
+                ConfigTextArea {
+                    id: bannerImageField
+                    Layout.fillWidth: true
+                    enabled: Config.options.sidebar.banner
+                    fieldWidth: 300
+                    buttonIcon: "image"
+                    text: Translation.tr("Banner image (empty = wallpaper)")
+                    placeholderText: Translation.tr("e.g., /home/user/Pictures/banner.png")
+                    value: Config.options.sidebar.bannerImage
+                    onValueChanged: bannerImageTimer.restart()
+
+                    Timer {
+                        id: bannerImageTimer
+                        interval: 1000
+                        onTriggered: Config.options.sidebar.bannerImage = bannerImageField.value.trim()
                     }
                 }
 
@@ -830,6 +895,15 @@ ContentPage {
                         stepSize: 1
                         onValueChanged: { Config.options.dock.radius = value }
                     }
+                    ConfigSpinBox {
+                        icon: "height"
+                        text: Translation.tr("Dock height")
+                        value: Config.options.dock.height
+                        from: 40
+                        to: 120
+                        stepSize: 2
+                        onValueChanged: { Config.options.dock.height = value }
+                    }
                     ColorSelectionArray {
                         icon: "format_paint"
                         text: Translation.tr("Dock background color")
@@ -1050,6 +1124,13 @@ ContentPage {
                         value: Config.options.lock.blur.extraZoom * 100
                         from: 1; to: 150; stepSize: 2
                         onValueChanged: { Config.options.lock.blur.extraZoom = value / 100 }
+                    }
+                    ConfigSpinBox {
+                        icon: "blur_medium"
+                        text: Translation.tr("Lock screen blur radius")
+                        value: Config.options.lock.blur.radius
+                        from: 0; to: 200; stepSize: 10
+                        onValueChanged: { Config.options.lock.blur.radius = value }
                     }
                 }
             }
@@ -1283,6 +1364,12 @@ ContentPage {
                     onValueChanged: {
                         Config.options.osd.timeout = value;
                     }
+                }
+                ConfigSwitch {
+                    buttonIcon: "keyboard"
+                    text: Translation.tr("Pin the on-screen keyboard by default")
+                    checked: Config.options.osk.pinnedOnStartup
+                    onCheckedChanged: { Config.options.osk.pinnedOnStartup = checked }
                 }
             }
         }

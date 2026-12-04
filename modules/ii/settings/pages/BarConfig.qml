@@ -307,6 +307,28 @@ ContentPage {
                     }
                 }
                 ConfigSwitch {
+                    enabled: Config.options.bar.autoHide.enable
+                    buttonIcon: "keyboard_command_key"
+                    text: Translation.tr("Autohide: show the bar while Super is held")
+                    checked: Config.options.bar.autoHide.showWhenPressingSuper.enable
+                    onCheckedChanged: { Config.options.bar.autoHide.showWhenPressingSuper.enable = checked; }
+                }
+                ConfigSpinBox {
+                    enabled: Config.options.bar.autoHide.enable && Config.options.bar.autoHide.showWhenPressingSuper.enable
+                    icon: "hourglass_top"
+                    text: Translation.tr("Autohide: Super hold before showing (ms)")
+                    value: Config.options.bar.autoHide.showWhenPressingSuper.delay
+                    from: 0; to: 1000; stepSize: 20
+                    onValueChanged: { Config.options.bar.autoHide.showWhenPressingSuper.delay = value; }
+                }
+                ConfigSwitch {
+                    enabled: Config.options.bar.autoHide.enable
+                    buttonIcon: "expand"
+                    text: Translation.tr("Autohide: push windows aside when the bar shows")
+                    checked: Config.options.bar.autoHide.pushWindows
+                    onCheckedChanged: { Config.options.bar.autoHide.pushWindows = checked; }
+                }
+                ConfigSwitch {
                     buttonIcon: "expand"
                     enabled: Config.options.bar.showFrame
                     text: Translation.tr("Overlap windows when center-only")
@@ -356,6 +378,17 @@ ContentPage {
                     onSelected: newValue => {
                         Config.options.bar.frameColor = newValue
                     }
+                }
+                ConfigSelectionArray {
+                    text: Translation.tr("Rounded screen corners")
+                    icon: "rounded_corner"
+                    currentValue: Config.options.appearance.fakeScreenRounding
+                    onSelected: newValue => { Config.options.appearance.fakeScreenRounding = newValue; }
+                    options: [
+                        { displayName: Translation.tr("No"), icon: "close", value: 0 },
+                        { displayName: Translation.tr("Yes"), icon: "check", value: 1 },
+                        { displayName: Translation.tr("When not fullscreen"), icon: "fullscreen_exit", value: 2 }
+                    ]
                 }
             }
         }
@@ -494,6 +527,12 @@ ContentPage {
                     buttonIcon: "colors"; text: Translation.tr("Tint tray icons")
                     checked: Config.options.tray.monochromeIcons
                     onCheckedChanged: { Config.options.tray.monochromeIcons = checked; }
+                }
+                ConfigSwitch {
+                    buttonIcon: "visibility_off"
+                    text: Translation.tr("Hide idle (passive) tray icons")
+                    checked: Config.options.tray.filterPassive
+                    onCheckedChanged: { Config.options.tray.filterPassive = checked; }
                 }
             }
         }
@@ -724,6 +763,13 @@ ContentPage {
                     checked: Config.options.bar.workspaces.showAppIcons
                     onCheckedChanged: { Config.options.bar.workspaces.showAppIcons = checked; }
                 }
+                ConfigSwitch {
+                    enabled: page.defaultWorkspacesDesign && Config.options.bar.workspaces.showAppIcons
+                    buttonIcon: "colors"
+                    text: Translation.tr("Tint workspace icons")
+                    checked: Config.options.bar.workspaces.monochromeIcons
+                    onCheckedChanged: { Config.options.bar.workspaces.monochromeIcons = checked; }
+                }
                 ConfigSelectionArray {
                     enabled: page.defaultWorkspacesDesign
                     opacity: page.defaultWorkspacesDesign ? 1 : 0.5
@@ -853,6 +899,27 @@ ContentPage {
                         Config.options.resources.updateInterval = value;
                     }
                 }
+                ConfigSpinBox {
+                    icon: "warning"
+                    text: Translation.tr("CPU usage warning (%)")
+                    value: Config.options.bar.resources.cpuWarningThreshold
+                    from: 0; to: 100; stepSize: 5
+                    onValueChanged: { Config.options.bar.resources.cpuWarningThreshold = value; }
+                }
+                ConfigSpinBox {
+                    icon: "warning"
+                    text: Translation.tr("RAM usage warning (%)")
+                    value: Config.options.bar.resources.memoryWarningThreshold
+                    from: 0; to: 100; stepSize: 5
+                    onValueChanged: { Config.options.bar.resources.memoryWarningThreshold = value; }
+                }
+                ConfigSpinBox {
+                    icon: "warning"
+                    text: Translation.tr("Swap usage warning (%)")
+                    value: Config.options.bar.resources.swapWarningThreshold
+                    from: 0; to: 100; stepSize: 5
+                    onValueChanged: { Config.options.bar.resources.swapWarningThreshold = value; }
+                }
             }
         }
 
@@ -912,6 +979,12 @@ ContentPage {
                     buttonIcon: "titlecase"; text: Translation.tr("Show only title")
                     checked: Config.options.bar.media.onlyTitle
                     onCheckedChanged: { Config.options.bar.media.onlyTitle = checked; }
+                }
+                ConfigSwitch {
+                    buttonIcon: "lyrics"
+                    text: Translation.tr("Show lyrics in the bar media popup")
+                    checked: Config.options.bar.media.showLyrics
+                    onCheckedChanged: { Config.options.bar.media.showLyrics = checked; }
                 }
                 ConfigSpinBox {
                     icon: "width"

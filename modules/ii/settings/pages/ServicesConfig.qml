@@ -20,6 +20,49 @@ ContentPage {
             shape: MaterialShape.Shape.Ghostish
             title: Translation.tr("AI")
 
+            GroupedList {
+                ConfigComboBox {
+                    Layout.fillWidth: true
+                    buttonIcon: "neurology"
+                    text: Translation.tr("AI model")
+                    fieldWidth: 260
+                    fixedWidth: true
+                    searchable: true
+                    model: Ai.modelList.map(id => ({ displayName: Ai.models[id].name, value: id }))
+                    currentValue: Ai.currentModelId
+                    onSelected: newValue => Ai.setModel(newValue, false)
+                }
+                ConfigSelectionArray {
+                    enabled: Ai.getModel().api_format !== "agy" // agy brings its own tools
+                    text: Translation.tr("AI tool")
+                    icon: "service_toolbox"
+                    currentValue: Config.options.ai.tool
+                    onSelected: newValue => Ai.setTool(newValue)
+                    options: [
+                        { displayName: Translation.tr("Functions"), icon: "function", value: "functions" },
+                        { displayName: Translation.tr("Web search"), icon: "travel_explore", value: "search" },
+                        { displayName: Translation.tr("None"), icon: "block", value: "none" }
+                    ]
+                }
+                ConfigSelectionArray {
+                    text: Translation.tr("AI temperature (higher = more random)")
+                    icon: "thermostat"
+                    currentValue: Persistent.states.ai.temperature
+                    onSelected: newValue => {
+                        Persistent.states.ai.temperature = newValue;
+                        Ai.temperature = newValue;
+                    }
+                    options: [0, 0.5, 1, 1.5, 2].map(t => ({ displayName: String(t), value: t }))
+                }
+                ConfigSelectionArray {
+                    text: Translation.tr("Antigravity (agy) effort")
+                    icon: "speed"
+                    currentValue: Persistent.states.ai.agyEffort
+                    onSelected: newValue => { Persistent.states.ai.agyEffort = newValue }
+                    options: Ai.agyEfforts.map(e => ({ displayName: e.charAt(0).toUpperCase() + e.slice(1), value: e }))
+                }
+            }
+
             MaterialTextArea {
                 Layout.fillWidth: true
                 placeholderText: Translation.tr("System prompt")
@@ -83,7 +126,7 @@ ContentPage {
         ContentSection {
             icon: "file_open"
             shape: MaterialShape.Shape.Slanted
-            title: Translation.tr("Save paths")
+            title: Translation.tr("Screenshots & recording")
 
             GroupedList {
                 ConfigTextArea {
@@ -126,6 +169,18 @@ ContentPage {
                             Config.options.screenSnip.savePath = screenshotPathField.value;
                         }
                     }
+                }
+                ConfigSwitch {
+                    buttonIcon: "volume_up"
+                    text: Translation.tr("Record system audio in screen recordings")
+                    checked: Config.options.screenRecord.systemAudio
+                    onCheckedChanged: { Config.options.screenRecord.systemAudio = checked }
+                }
+                ConfigSwitch {
+                    buttonIcon: "mic"
+                    text: Translation.tr("Record microphone in screen recordings")
+                    checked: Config.options.screenRecord.microphone
+                    onCheckedChanged: { Config.options.screenRecord.microphone = checked }
                 }
             }
         }

@@ -291,6 +291,115 @@ ContentPage {
                     }
                 }
             }
+
+            ContentSubsection {
+                title: Translation.tr("Pomodoro")
+                GroupedList {
+                    ConfigSpinBox {
+                        icon: "target"
+                        text: Translation.tr("Pomodoro focus length (min)")
+                        value: Config.options.time.pomodoro.focus / 60
+                        from: 1; to: 180; stepSize: 5
+                        onValueChanged: { Config.options.time.pomodoro.focus = value * 60 }
+                    }
+                    ConfigSpinBox {
+                        icon: "coffee"
+                        text: Translation.tr("Pomodoro break length (min)")
+                        value: Config.options.time.pomodoro.breakTime / 60
+                        from: 1; to: 60; stepSize: 1
+                        onValueChanged: { Config.options.time.pomodoro.breakTime = value * 60 }
+                    }
+                    ConfigSpinBox {
+                        icon: "weekend"
+                        text: Translation.tr("Pomodoro long break length (min)")
+                        value: Config.options.time.pomodoro.longBreak / 60
+                        from: 1; to: 120; stepSize: 5
+                        onValueChanged: { Config.options.time.pomodoro.longBreak = value * 60 }
+                    }
+                    ConfigSpinBox {
+                        icon: "repeat"
+                        text: Translation.tr("Pomodoro focus rounds before a long break")
+                        value: Config.options.time.pomodoro.cyclesBeforeLongBreak
+                        from: 1; to: 12; stepSize: 1
+                        onValueChanged: { Config.options.time.pomodoro.cyclesBeforeLongBreak = value }
+                    }
+                }
+            }
+        }
+
+        ContentSection {
+            id: nightLightSection
+            icon: "nightlight"
+            shape: MaterialShape.Shape.Cookie4Sided
+            title: Translation.tr("Night light")
+
+            // "H:mm" or "HH:mm" (24h) -> "HH:mm", anything else -> "" (Hyprsunset parses these by splitting on ":")
+            function normalizedTime(text) {
+                const m = text.trim().match(/^([01]?\d|2[0-3]):([0-5]\d)$/);
+                return m ? m[1].padStart(2, "0") + ":" + m[2] : "";
+            }
+
+            GroupedList {
+                ConfigSwitch {
+                    buttonIcon: "night_sight_auto"
+                    text: Translation.tr("Night light on a schedule")
+                    checked: Config.options.light.night.automatic
+                    onCheckedChanged: { Config.options.light.night.automatic = checked }
+                }
+                ConfigTextArea {
+                    id: nightFromField
+                    Layout.fillWidth: true
+                    enabled: Config.options.light.night.automatic
+                    buttonIcon: "bedtime"
+                    text: Translation.tr("Night light start (24h, HH:mm)")
+                    description: !nightLightSection.normalizedTime(value) ? Translation.tr("Not saved: use 24h HH:mm, e.g. 19:00") : ""
+                    placeholderText: "19:00"
+                    value: Config.options.light.night.from
+                    onValueChanged: nightFromTimer.restart()
+
+                    Timer {
+                        id: nightFromTimer
+                        interval: 600
+                        onTriggered: {
+                            const time = nightLightSection.normalizedTime(nightFromField.value);
+                            if (time && time !== Config.options.light.night.from) Config.options.light.night.from = time;
+                        }
+                    }
+                }
+                ConfigTextArea {
+                    id: nightToField
+                    Layout.fillWidth: true
+                    enabled: Config.options.light.night.automatic
+                    buttonIcon: "wb_sunny"
+                    text: Translation.tr("Night light end (24h, HH:mm)")
+                    description: !nightLightSection.normalizedTime(value) ? Translation.tr("Not saved: use 24h HH:mm, e.g. 06:30") : ""
+                    placeholderText: "06:30"
+                    value: Config.options.light.night.to
+                    onValueChanged: nightToTimer.restart()
+
+                    Timer {
+                        id: nightToTimer
+                        interval: 600
+                        onTriggered: {
+                            const time = nightLightSection.normalizedTime(nightToField.value);
+                            if (time && time !== Config.options.light.night.to) Config.options.light.night.to = time;
+                        }
+                    }
+                }
+                ConfigSpinBox {
+                    icon: "thermostat"
+                    text: Translation.tr("Night light color temperature (K)")
+                    value: Config.options.light.night.colorTemperature
+                    from: 1200; to: 6500; stepSize: 100
+                    onValueChanged: { Config.options.light.night.colorTemperature = value }
+                }
+                ConfigSwitch {
+                    buttonIcon: "light_mode"
+                    text: Translation.tr("Anti-flashbang: lower screen brightness on bright content")
+                    checked: Config.options.light.antiFlashbang.enable
+                    onCheckedChanged: { Config.options.light.antiFlashbang.enable = checked }
+                }
+            }
         }
 
         ContentSection {
@@ -469,6 +578,21 @@ ContentPage {
                         Config.options.sounds.pomodoro = checked;
                     }
                 }
+                ConfigTextArea {
+                    id: soundThemeField
+                    Layout.fillWidth: true
+                    buttonIcon: "library_music"
+                    text: Translation.tr("Sound theme (folder in /usr/share/sounds)")
+                    placeholderText: "freedesktop"
+                    value: Config.options.sounds.theme
+                    onValueChanged: soundThemeTimer.restart()
+
+                    Timer {
+                        id: soundThemeTimer
+                        interval: 600
+                        onTriggered: Config.options.sounds.theme = soundThemeField.value.trim()
+                    }
+                }
             }
 
             ContentSubsection {
@@ -604,6 +728,64 @@ ContentPage {
                             translationProc.running = false;
                             translationProc.running = true;
                         }
+                    }
+                }
+            }
+
+            ContentSubsection {
+                title: Translation.tr("Sidebar translator")
+                GroupedList {
+                    ConfigTextArea {
+                        id: translatorSourceField
+                        Layout.fillWidth: true
+                        buttonIcon: "input"
+                        text: Translation.tr("Translate from (language, auto = detect)")
+                        placeholderText: "auto"
+                        value: Config.options.language.translator.sourceLanguage
+                        onValueChanged: translatorSourceTimer.restart()
+
+                        Timer {
+                            id: translatorSourceTimer
+                            interval: 600
+                            onTriggered: Config.options.language.translator.sourceLanguage = translatorSourceField.value.trim() || "auto"
+                        }
+                    }
+                    ConfigTextArea {
+                        id: translatorTargetField
+                        Layout.fillWidth: true
+                        buttonIcon: "output"
+                        text: Translation.tr("Translate to (language, auto = system language)")
+                        placeholderText: "auto"
+                        value: Config.options.language.translator.targetLanguage
+                        onValueChanged: translatorTargetTimer.restart()
+
+                        Timer {
+                            id: translatorTargetTimer
+                            interval: 600
+                            onTriggered: Config.options.language.translator.targetLanguage = translatorTargetField.value.trim() || "auto"
+                        }
+                    }
+                    ConfigTextArea {
+                        id: translatorEngineField
+                        Layout.fillWidth: true
+                        buttonIcon: "settings_suggest"
+                        text: Translation.tr("Translator engine (see trans -list-engines)")
+                        placeholderText: "auto"
+                        value: Config.options.language.translator.engine
+                        onValueChanged: translatorEngineTimer.restart()
+
+                        Timer {
+                            id: translatorEngineTimer
+                            interval: 600
+                            onTriggered: Config.options.language.translator.engine = translatorEngineField.value.trim() || "auto"
+                        }
+                    }
+                    ConfigSpinBox {
+                        icon: "hourglass_top"
+                        text: Translation.tr("Translator delay after typing (ms)")
+                        value: Config.options.sidebar.translator.delay
+                        from: 0; to: 2000; stepSize: 50
+                        onValueChanged: { Config.options.sidebar.translator.delay = value }
                     }
                 }
             }
