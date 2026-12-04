@@ -720,13 +720,21 @@ MouseArea {
                                             event.accepted = true;
                                             return;
                                         }
+                                        // type-to-search keeps focus here, so arrows and Enter drive the grid
+                                        // (Left/Right edit the text only while the search bar is shown)
                                         if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                                            gridLoader.item?.activateCurrent(event.modifiers);
                                             event.accepted = true;
                                             return;
                                         }
-                                        if (text.length !== 0) {
-                                            if (event.key === Qt.Key_Down) { event.accepted = true; return; }
-                                            if (event.key === Qt.Key_Up)   { event.accepted = true; return; }
+                                        if (!(event.modifiers & Qt.AltModifier)) {
+                                            const step = event.key === Qt.Key_Up ? -root.columns : event.key === Qt.Key_Down ? root.columns
+                                                : root.toolbarVisible ? 0 : event.key === Qt.Key_Left ? -1 : event.key === Qt.Key_Right ? 1 : 0;
+                                            if (step !== 0) {
+                                                gridLoader.item?.moveSelection(step);
+                                                event.accepted = true;
+                                                return;
+                                            }
                                         }
                                         event.accepted = false;
                                     }
