@@ -596,6 +596,20 @@ YT_PID = MPV_SOCKET.with_name("kpopping-yt.pid")
 YT_LINK = re.compile(r"^https?://((www|m|music)\.)?(youtube\.com|youtu\.be)/\S+$")
 
 
+def reshuffle(queue, i, want, order, key):
+    """Shuffle on: queue[i] first, the rest mixed. Off: back to `order`, minus entries removed meanwhile,
+    plus ones added since (at the end). Returns (new list, index of queue[i] in it)."""
+    cur = key(queue[i])
+    if want:
+        rest = queue[:i] + queue[i + 1:]
+        random.shuffle(rest)
+        new = [queue[i]] + rest
+    else:
+        now = {key(q): q for q in queue}
+        new = [now.pop(key(q)) for q in order if key(q) in now] + list(now.values())
+    return new, next(n for n, q in enumerate(new) if key(q) == cur)
+
+
 def _vid(url):
     m = re.search(r"(?:v=|youtu\.be/|/shorts/)([\w-]{11})", url or "")
     return m.group(1) if m else None
@@ -967,11 +981,9 @@ def yt_player(queue_file):
         return load(Path(cfg["options"]), {})
 
     def plan_next(i):
-        """Index the list continues with (shuffle decides now, so it can be prefetched)."""
+        """Index the list continues with (Shuffle reorders the list itself: see apply_shuffle)."""
         if not queue:
             return None
-        if options().get("shuffle") and len(queue) > 1:
-            return random.choice([n for n in range(len(queue)) if n != i])
         return (i + 1) % len(queue)
 
     def upcoming(i, item):
@@ -980,7 +992,7 @@ def yt_player(queue_file):
             out.append(item)
         if state["next_i"] is not None:
             out.append(queue[state["next_i"]])
-            if len(queue) > 2 and not options().get("shuffle"):
+            if len(queue) > 2:
                 out.append(queue[(state["next_i"] + 1) % len(queue)])
         return out
 
@@ -988,8 +1000,7 @@ def yt_player(queue_file):
     shown_coming = {"list": None}
 
     def write_coming(entries):
-        """What the list plays after the current video, for the shell's Up next view (Loop: nothing,
-        Shuffle: only the next pick, which is already decided)."""
+        """What the list plays after the current video, for the shell's Up next view (Loop: nothing)."""
         if coming_file and entries != shown_coming["list"]:
             shown_coming["list"] = entries
             save(coming_file, entries)
@@ -998,7 +1009,7 @@ def yt_player(queue_file):
         nxt = state["next_i"]
         if nxt is None or not queue or options().get("loop"):
             return []
-        count = 1 if options().get("shuffle") else min(10, len(queue))
+        count = min(10, len(queue))
         playing = state["cur"][2] if state["cur"] and state["cur"][1] else None  # the list video playing now
         out, n = [], nxt
         for _ in range(count):
@@ -1024,7 +1035,6 @@ def yt_player(queue_file):
             work.unlink(missing_ok=True)
         except OSError:
             return i
-        shuffle = options().get("shuffle")
         playing = i if state["cur"] and state["cur"][1] else None  # list index on screen now
         with q_lock:
             for line in lines:
@@ -1057,8 +1067,6 @@ def yt_player(queue_file):
                 if not 0 <= n < len(queue) or n == playing:
                     continue
                 if "move" in c:
-                    if shuffle:
-                        continue  # no fixed order to edit
                     m = (n + (1 if c.get("delta", 0) > 0 else -1)) % len(queue)
                     if m != playing:
                         queue[n], queue[m] = queue[m], queue[n]
@@ -1078,8 +1086,7 @@ def yt_player(queue_file):
                     i %= len(queue)
             if queue:
                 if playing is not None:
-                    nxt = state["next_i"]
-                    state["next_i"] = plan_next(i) if not shuffle or nxt is None or nxt >= len(queue) or nxt == i else nxt
+                    state["next_i"] = plan_next(i)
                 else:
                     state["next_i"] = i  # an Up next video plays; the list resumes here
                 state["cur"] = (state["cur"][0], state["cur"][1], i) if state["cur"] else None
@@ -1090,13 +1097,33 @@ def yt_player(queue_file):
         return i
 
     def ahead(i):
-        """Unplayed list videos still to come (shuffle: any not played yet)."""
-        if options().get("shuffle"):
-            return sum(1 for q in queue if key(q).split(".")[0] not in played)
+        """Unplayed list videos still to come."""
         return len(queue) - 1 - i
+
+    # shortcut: a resumed player shuffles its list again (the order isn't saved); save it if that matters
+    shuffled = {"on": False, "order": []}  # order: the list before shuffling, put back when Shuffle goes off
+
+    def apply_shuffle(i):
+        """Shuffle once, in advance: the current video first, the rest mixed, so Up next shows the real
+        order and can be edited. Turning it off restores the original order. Returns the current index."""
+        want = bool(options().get("shuffle"))
+        if want == shuffled["on"] or not queue:
+            return i
+        with q_lock:
+            shuffled["on"] = want
+            if want:
+                shuffled["order"] = list(queue)
+            queue[:], i = reshuffle(queue, i, want, shuffled["order"], key)
+            if state["cur"]:
+                state["cur"] = (state["cur"][0], state["cur"][1], i)
+                state["next_i"] = plan_next(i) if state["cur"][1] else i
+            state["qlen"] = len(queue)
+            write_coming(coming())
+        return i
 
     def prefetch(i, item):
         reap()
+        i = apply_shuffle(i)
         i = process_commands(i)
         if topup and queue and ahead(i) < 5:  # nearly through the Mix: fetch more for what's playing now
             start_mix(key(item).split(".")[0])
@@ -1126,6 +1153,7 @@ def yt_player(queue_file):
     history = []  # (item, from_list, i) played before the current one, for Previous
     try:
         while item:
+            i = apply_shuffle(i)
             state["skip"], state["back"], state["item"] = False, False, item
             state["cur"] = (item, from_list, i)
             played.add(key(item).split(".")[0])
@@ -1382,6 +1410,13 @@ def _self_test():
     assert [resolution(*s) for s in ((1024, 682), (1080, 1920), (2592, 1944), (4096, 3072), (8000, 6000))] == ["sd", "fhd", "2k", "4k", "8k"]
     assert _vid("https://youtu.be/abcdefghijk?t=10") == "abcdefghijk"
     assert _vid("https://www.youtube.com/shorts/abcdefghijk") == "abcdefghijk"
+    k = lambda q: q["id"]
+    order = [{"id": c} for c in "abcdef"]
+    mixed, n = reshuffle(order, 2, True, order, k)
+    assert n == 0 and mixed[0]["id"] == "c" and sorted(q["id"] for q in mixed) == list("abcdef")
+    edited = [q for q in mixed if q["id"] != "e"] + [{"id": "z"}]  # one removed, one added while shuffled
+    back, n = reshuffle(edited, 0, False, order, k)
+    assert [q["id"] for q in back] == list("abcdfz") and n == 2
     return 0
 
 
