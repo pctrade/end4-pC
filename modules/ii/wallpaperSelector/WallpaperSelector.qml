@@ -59,7 +59,8 @@ Scope {
                 item: content
             }
 
-            implicitHeight: Appearance.sizes.wallpaperSelectorHeight
+            // a kpopping preview shrinks the picker to its top bar, so the photo on the desktop shows
+            implicitHeight: Kpopping.previewActive ? 110 : Appearance.sizes.wallpaperSelectorHeight
             implicitWidth: Appearance.sizes.wallpaperSelectorWidth
 
             Component.onCompleted: {
@@ -68,6 +69,14 @@ Scope {
             }
             Component.onDestruction: {
                 GlobalFocusGrab.removeDismissable(panelWindow);
+            }
+            // while previewing, clicking the desktop or switching workspace mustn't close the picker
+            Connections {
+                target: Kpopping
+                function onPreviewActiveChanged() {
+                    if (Kpopping.previewActive) GlobalFocusGrab.removeDismissable(panelWindow);
+                    else GlobalFocusGrab.addDismissable(panelWindow);
+                }
             }
             Connections {
                 target: GlobalFocusGrab

@@ -509,6 +509,7 @@ Singleton {
                 property string centeredWallpaperImage: ""
                 property string wallpaperAnimation: "magic"
                 property bool enableWallpaperPreview: false
+                property string fitMode: "auto" // auto | fill | fit | center | stretch; Super+Alt+F picks one per wallpaper (services/WallpaperFit.qml)
                 property string thumbnailPath: ""
                 property bool hideWhenFullscreen: true
                 property JsonObject parallax: JsonObject {
@@ -1053,6 +1054,8 @@ Singleton {
                 property string wallhavenColors: ""
                 property string wallhavenQuery: ""
                 property string wallhavenTopRange: "1y"
+                property string kpoppingYtQuality: "auto" // YouTube wallpaper: auto (screen height) | best | 2160 | 1440 | 1080 | 720
+                property real kpoppingYtCacheGb: 2 // YouTube wallpaper download cache, least recently played deleted first
             }
 
             property JsonObject windows: JsonObject {

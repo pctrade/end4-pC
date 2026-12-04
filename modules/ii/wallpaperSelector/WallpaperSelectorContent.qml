@@ -17,6 +17,7 @@ MouseArea {
     property bool useDarkMode: Appearance.m3colors.darkmode
     property bool showControls: false
     property string source: "local"
+    readonly property bool kpSource: source === "kpopping" || source === "youtube"
     property string selectedResolution: "1080p"
     property string selectedColorGroup: ""
     property bool toolbarVisible: showControls || Config.options.wallpaperSelector.showSearchbar
@@ -108,6 +109,18 @@ MouseArea {
     }
 
     Keys.onPressed: event => {
+        if (Kpopping.previewActive && (event.key === Qt.Key_Escape || event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) {
+            if (event.key === Qt.Key_Escape) Kpopping.discardPreview();
+            else Kpopping.savePreview();
+            event.accepted = true;
+            return;
+        }
+        if (root.kpSource && (event.modifiers & Qt.ControlModifier) && (event.key === Qt.Key_P || event.key === Qt.Key_Up || event.key === Qt.Key_Down)) {
+            if (event.key === Qt.Key_P) gridLoader.item?.queueCurrent();
+            else gridLoader.item?.reorderCurrent(event.key === Qt.Key_Up ? -1 : 1);
+            event.accepted = true;
+            return;
+        }
         if (event.key === Qt.Key_Escape) {
             Wallpapers.stopPreview();
             GlobalStates.wallpaperSelectorOpen = false;
@@ -144,7 +157,7 @@ MouseArea {
             if (!root.filterFieldFocused) gridLoader.item?.moveSelection(root.columns);
             event.accepted = true;
         } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-            if (!root.filterFieldFocused) gridLoader.item?.activateCurrent();
+            if (!root.filterFieldFocused) gridLoader.item?.activateCurrent(event.modifiers);
             event.accepted = true;
         } else if (event.key === Qt.Key_Backspace) {
             if (!root.filterFieldFocused) {
@@ -283,7 +296,7 @@ MouseArea {
 
                     Toolbar {
                         anchors.centerIn: parent
-                        visible: root.source !== "blapples" && root.source !== "naive" && root.source !== "wallhaven"
+                        visible: root.source !== "blapples" && root.source !== "naive" && root.source !== "wallhaven" && !root.kpSource
                         colBackground: Appearance.colors.colLayer1
                         outerShadow: true
                         glass: true
@@ -328,7 +341,7 @@ MouseArea {
                         }
 
                         Loader {
-                            active: root.source !== "local" && root.source !== "blapples" && root.source !== "naive" && root.source !== "wallhaven"
+                            active: root.source !== "local" && root.source !== "blapples" && root.source !== "naive" && root.source !== "wallhaven" && !root.kpSource
                             visible: active
                             sourceComponent: RowLayout {
                                 spacing: 4
@@ -353,6 +366,43 @@ MouseArea {
                                     }
                                 }
                             }
+                        }
+                    }
+
+                    // kpopping preview: the picker shrinks to this strip while the photo is your wallpaper
+                    Toolbar {
+                        visible: Kpopping.previewActive
+                        anchors.centerIn: parent
+                        colBackground: Appearance.colors.colLayer1
+                        outerShadow: true
+                        glass: true
+                        StyledText {
+                            Layout.leftMargin: 12
+                            Layout.maximumWidth: 360
+                            elide: Text.ElideRight
+                            text: Kpopping.previewPending ? Translation.tr("Downloading…")
+                                : Translation.tr("Preview") + " · " + (Kpopping.previewPhoto ? Kpopping.previewPhoto.width + "×" + Kpopping.previewPhoto.height + " · " + Kpopping.previewPhoto.title : "")
+                            font.pixelSize: Appearance.font.pixelSize.small
+                        }
+                        IconToolbarButton {
+                            implicitWidth: height
+                            enabled: !Kpopping.previewPending
+                            text: "aspect_ratio"
+                            onClicked: WallpaperFit.next()
+                            StyledToolTip { text: Translation.tr("Fit: Fill, Fit, Center, Stretch (Super+Alt+F)") }
+                        }
+                        IconToolbarButton {
+                            implicitWidth: height
+                            enabled: !Kpopping.previewPending
+                            text: "check"
+                            onClicked: Kpopping.savePreview()
+                            StyledToolTip { text: Translation.tr("Keep: save and set as wallpaper (Enter)") }
+                        }
+                        IconToolbarButton {
+                            implicitWidth: height
+                            text: "close"
+                            onClicked: Kpopping.discardPreview()
+                            StyledToolTip { text: Translation.tr("Back to your wallpaper and the picker (Esc)") }
                         }
                     }
 
@@ -402,6 +452,8 @@ MouseArea {
                             model: [
                                 { value: "local",     displayName: Translation.tr("Local") },
                                 { value: "wallhaven", displayName: Translation.tr("Wallhaven") },
+                                { value: "kpopping",  displayName: Translation.tr("Kpopping") },
+                                { value: "youtube",   displayName: Translation.tr("YouTube") },
                                 { value: "blapples",  displayName: Translation.tr("Blapples") },
                                 { value: "naive",     displayName: Translation.tr("NA-ive") },
                                 { value: "unsplash",  displayName: Translation.tr("Unsplash") },
@@ -410,6 +462,7 @@ MouseArea {
                             textRole: "displayName"
                             onCurrentIndexChanged: {
                                 root.source = model[currentIndex].value
+                                if (root.kpSource) Kpopping.setSource(root.source)
                                 root.forceActiveFocus()
                             }
                         }
@@ -446,6 +499,7 @@ MouseArea {
 
                 Item {
                     id: gridDisplayRegion
+                    visible: !Kpopping.previewActive
                     Layout.fillWidth: true
                     Layout.fillHeight: true
 
@@ -453,6 +507,7 @@ MouseArea {
                         id: gridLoader
                         anchors.fill: parent
                         sourceComponent: root.source === "local" ? localGridComponent
+                            : root.kpSource ? kpoppingGridComponent
                             : root.source === "wallhaven" ? wallhavenGridComponent
                             : onlineGridComponent
                     }
@@ -463,6 +518,13 @@ MouseArea {
                             columns: root.columns
                             previewCellAspectRatio: root.previewCellAspectRatio
                             onWallpaperSelected: path => root.selectWallpaperPath(path)
+                        }
+                    }
+
+                    Component {
+                        id: kpoppingGridComponent
+                        KpoppingGrid {
+                            columns: root.columns
                         }
                     }
 
@@ -707,7 +769,7 @@ MouseArea {
                         }
 
                         Loader {
-                            active: root.source !== "local" && root.source !== "wallhaven"
+                            active: root.source !== "local" && root.source !== "wallhaven" && !root.kpSource
                             visible: active
                             sourceComponent: Toolbar {
                                 glass: true
@@ -742,6 +804,72 @@ MouseArea {
                                     implicitWidth: height
                                     text: "refresh"
                                     onClicked: OnlineWallpapers.fetch()
+                                }
+                            }
+                        }
+
+                        Loader {
+                            active: root.kpSource
+                            visible: active
+                            sourceComponent: Toolbar {
+                                glass: true
+                                ToolbarTextField {
+                                    id: kpSearchField
+                                    Layout.preferredWidth: 300
+                                    placeholderText: Kpopping.source === "youtube" ? Translation.tr("Search YouTube or paste a link") : Translation.tr("Idol, group, or a kpopping.com link")
+                                    font.pixelSize: Appearance.font.pixelSize.small
+                                    onTextChanged: Kpopping.search(text)
+                                    onActiveFocusChanged: root.filterFieldFocused = activeFocus
+                                    Component.onCompleted: {
+                                        text = Kpopping.lastQuery;   // not a binding: typing changes lastQuery
+                                        root.activeFilterField = kpSearchField;
+                                    }
+                                    Component.onDestruction: if (root.activeFilterField === kpSearchField) root.activeFilterField = null
+                                    Keys.onPressed: event => {
+                                        // Enter / arrows go to the grid (Shift+Enter: save, Ctrl+Enter: Up next)
+                                        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Down) {
+                                            root.forceActiveFocus();
+                                            if (event.key === Qt.Key_Down) gridLoader.item?.moveSelection(0);
+                                            else gridLoader.item?.activateCurrent(event.modifiers);
+                                            event.accepted = true;
+                                            return;
+                                        }
+                                        event.accepted = false;
+                                    }
+                                    Connections {
+                                        target: Kpopping
+                                        function onQueryRequested(query) { kpSearchField.text = query; }
+                                        function onSourceChanged() { kpSearchField.text = Kpopping.lastQuery; }
+                                    }
+                                }
+                                // the YouTube wallpaper: controls while it plays (also media keys / the bar's media widget)
+                                IconToolbarButton {
+                                    implicitWidth: height
+                                    visible: Kpopping.ytPlaying
+                                    text: Kpopping.ytPaused ? "play_arrow" : "pause"
+                                    onClicked: Kpopping.ytTogglePause()
+                                    StyledToolTip { text: Kpopping.ytTitle }
+                                }
+                                IconToolbarButton {
+                                    implicitWidth: height
+                                    visible: Kpopping.ytPlaying
+                                    text: "skip_next"
+                                    onClicked: Kpopping.ytNext()
+                                    StyledToolTip { text: Translation.tr("Next video") }
+                                }
+                                IconToolbarButton {
+                                    implicitWidth: height
+                                    visible: Kpopping.ytPlaying || Kpopping.ytLoading
+                                    text: "stop"
+                                    onClicked: Kpopping.ytStop()
+                                    StyledToolTip { text: Translation.tr("Stop the YouTube wallpaper (Resume brings it back)") }
+                                }
+                                IconToolbarButton {
+                                    implicitWidth: height
+                                    visible: Kpopping.source === "youtube"
+                                    text: Kpopping.ytMuted ? "volume_off" : "volume_up"
+                                    onClicked: Kpopping.ytToggleMute()
+                                    StyledToolTip { text: Kpopping.ytMuted ? Translation.tr("Unmute the YouTube wallpaper") : Translation.tr("Mute the YouTube wallpaper") }
                                 }
                             }
                         }
@@ -886,7 +1014,7 @@ MouseArea {
         target: GlobalStates
         function onWallpaperSelectorOpenChanged() {
             if (GlobalStates.wallpaperSelectorOpen && monitorIsFocused) {
-                if (root.source === "local")
+                if (root.source === "local" || root.kpSource)
                     root.activeFilterField?.forceActiveFocus()
                 else
                     root.forceActiveFocus()
