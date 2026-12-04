@@ -70,7 +70,9 @@ AbstractWidget {
     }
 
     property bool wallpaperIsVideo: Config.options.background.wallpaperPath.endsWith(".mp4") || Config.options.background.wallpaperPath.endsWith(".webm") || Config.options.background.wallpaperPath.endsWith(".mkv") || Config.options.background.wallpaperPath.endsWith(".avi") || Config.options.background.wallpaperPath.endsWith(".mov")
-    property string wallpaperPath: wallpaperIsVideo ? Config.options.background.thumbnailPath : Config.options.background.wallpaperPath
+    // the picture the background shows (fitted copy, preview), so placement matches the screen
+    readonly property string _shownPath: wallpaperItem?.source ? decodeURIComponent(FileUtils.trimFileProtocol(wallpaperItem.source.toString())) : ""
+    property string wallpaperPath: _shownPath || (wallpaperIsVideo ? Config.options.background.thumbnailPath : Config.options.background.wallpaperPath)
     
     onWallpaperPathChanged: refreshPlacementIfNeeded()
     onPlacementStrategyChanged: refreshPlacementIfNeeded()
