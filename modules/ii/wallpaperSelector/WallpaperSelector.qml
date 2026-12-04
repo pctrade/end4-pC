@@ -15,6 +15,8 @@ Scope {
     id: root
 
     property bool reallyOpen: false
+    // loads Kpopping at startup: its shortcuts, and a YouTube wallpaper still playing from before
+    readonly property bool ytPlaying: Kpopping.ytPlaying
 
     Connections {
         target: GlobalStates
@@ -139,9 +141,9 @@ Scope {
                 height: Appearance.sizes.barHeight - 4   // as tall as the bar's centre pill it covers
                 padding: 2
                 focus: Kpopping.previewActive
-                colBackground: Appearance.colors.colLayer1
+                // opaque: it covers the bar's centre pill
+                colBackground: Qt.rgba(Appearance.m3colors.m3surfaceContainer.r, Appearance.m3colors.m3surfaceContainer.g, Appearance.m3colors.m3surfaceContainer.b, 1)
                 outerShadow: true
-                glass: true
                 Keys.onPressed: event => {
                     if (event.key === Qt.Key_Escape) Kpopping.discardPreview();
                     else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) Kpopping.savePreview();

@@ -1409,6 +1409,64 @@ ContentPage {
         }
 
         ContentSection {
+            shape: MaterialShape.Shape.Puffy
+            icon: "smart_display"
+            title: Translation.tr("Kpopping & YouTube wallpapers")
+
+            GroupedList {
+                ConfigComboBox {
+                    Layout.fillWidth: true
+                    buttonIcon: "aspect_ratio"
+                    text: Translation.tr("Wallpaper fit (all wallpapers)")
+                    description: Translation.tr("Auto fills the screen unless that cuts off over 20% of the image, else shows it whole over a blur. Super+Alt+F changes it for one wallpaper.")
+                    textRole: "display"
+                    model: [
+                        { display: Translation.tr("Auto"), value: "auto" },
+                        { display: Translation.tr("Fill (crop to the screen)"), value: "fill" },
+                        { display: Translation.tr("Fit (whole image)"), value: "fit" },
+                        { display: Translation.tr("Center (original size)"), value: "center" },
+                        { display: Translation.tr("Stretch"), value: "stretch" }
+                    ]
+                    currentValue: Config.options.background.fitMode
+                    onSelected: newValue => { Config.options.background.fitMode = newValue }
+                }
+                ConfigComboBox {
+                    Layout.fillWidth: true
+                    buttonIcon: "high_quality"
+                    text: Translation.tr("YouTube wallpaper quality")
+                    description: Translation.tr("Auto fetches at most your screen's resolution; VP9 / H.264 are preferred over AV1 for hardware decoding.")
+                    textRole: "display"
+                    model: [
+                        { display: Translation.tr("Auto (match the screen)"), value: "auto" },
+                        { display: Translation.tr("Best available"), value: "best" },
+                        { display: "2160p (4K)", value: "2160" },
+                        { display: "1440p", value: "1440" },
+                        { display: "1080p", value: "1080" },
+                        { display: "720p", value: "720" }
+                    ]
+                    currentValue: Config.options.wallpaperSelector.kpoppingYtQuality
+                    onSelected: newValue => { Config.options.wallpaperSelector.kpoppingYtQuality = newValue }
+                }
+                ConfigComboBox {
+                    Layout.fillWidth: true
+                    buttonIcon: "storage"
+                    text: Translation.tr("YouTube cache size")
+                    description: Translation.tr("Downloaded videos in ~/.cache/quickshell/kpopping/yt, least recently played deleted first.")
+                    textRole: "display"
+                    model: [1, 2, 5, 10].map(gb => ({ display: gb + " GB", value: gb }))
+                    currentValue: Config.options.wallpaperSelector.kpoppingYtCacheGb
+                    onSelected: newValue => { Config.options.wallpaperSelector.kpoppingYtCacheGb = newValue }
+                }
+                ConfigSwitch {
+                    buttonIcon: "volume_up"
+                    text: Translation.tr("YouTube wallpaper sound")
+                    checked: !Kpopping.ytMuted
+                    onCheckedChanged: if (checked === Kpopping.ytMuted) Kpopping.ytToggleMute()
+                }
+            }
+        }
+
+        ContentSection {
             icon: "text_format"
             shape: MaterialShape.Shape.Arrow
             title: Translation.tr("Fonts")

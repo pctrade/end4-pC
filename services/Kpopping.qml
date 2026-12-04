@@ -29,6 +29,37 @@ Singleton {
     readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
 
     property string source: "kpopping" // "kpopping" | "youtube"
+
+    // The picker opens on the source used last, on YouTube while a video plays, or on the one a
+    // shortcut asks for (Super+Shift+, kpopping, Super+Alt+, YouTube).
+    property string pickerSource: "local"
+    property string _requested: ""
+    signal pickerSourceRequested(string src)
+    function openPicker(src) {
+        if (!GlobalStates.wallpaperSelectorOpen) {
+            _requested = src;
+            GlobalStates.wallpaperSelectorOpen = true;
+        } else if (pickerSource === src) {
+            GlobalStates.wallpaperSelectorOpen = false;
+        } else {
+            pickerSourceRequested(src);
+        }
+    }
+    function initialPickerSource() {
+        const r = _requested;
+        _requested = "";
+        return r || (ytPlaying ? "youtube" : pickerSource);
+    }
+    CompositorGlobalShortcut {
+        name: "wallpaperSelectorKpopping"
+        description: "Wallpaper picker on kpopping.com"
+        onPressed: root.openPicker("kpopping")
+    }
+    CompositorGlobalShortcut {
+        name: "wallpaperSelectorYoutube"
+        description: "Wallpaper picker on YouTube"
+        onPressed: root.openPicker("youtube")
+    }
     property var _lastQueries: ({})
     readonly property string lastQuery: _lastQueries[source] || ""   // restored into the search box
     readonly property string sourceName: source === "youtube" ? "YouTube" : "kpopping.com"
@@ -1044,9 +1075,8 @@ Singleton {
     function ytToggleMute() {
         ytMuted = !ytMuted;
         _ytSave();
-        if (ytPlaying)
-            _ytCommand(["set_property", "mute", ytMuted]);
     }
+    onYtMutedChanged: if (ytPlaying) _ytCommand(["set_property", "mute", ytMuted])
     function ytNext() {
         Quickshell.execDetached(["pkill", "-USR1", "-f", "^python3 .*kpopping_bridge.py yt-player"]);
     }
@@ -1134,6 +1164,8 @@ Singleton {
         id: ytFile
         path: root._ytOptionsFile
         printErrors: false
+        watchChanges: true   // the settings window may change "muted"
+        onFileChanged: reload()
         onLoaded: {
             try {
                 const d = JSON.parse(text());

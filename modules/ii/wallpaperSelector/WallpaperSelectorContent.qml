@@ -417,8 +417,18 @@ MouseArea {
                                 { value: "pexels",    displayName: Translation.tr("Pexels") },
                             ]
                             textRole: "displayName"
+                            function pick(src) {
+                                const i = model.findIndex(m => m.value === src);
+                                if (i >= 0) currentIndex = i;
+                            }
+                            Component.onCompleted: pick(Kpopping.initialPickerSource())
+                            Connections {
+                                target: Kpopping
+                                function onPickerSourceRequested(src) { sourceCombo.pick(src) }
+                            }
                             onCurrentIndexChanged: {
                                 root.source = model[currentIndex].value
+                                Kpopping.pickerSource = root.source
                                 if (root.kpSource) Kpopping.setSource(root.source)
                                 root.forceActiveFocus()
                             }
