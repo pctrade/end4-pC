@@ -57,7 +57,7 @@ Singleton {
         const packed = [];
         let rows = Infinity;
         for (const s of loose) {
-            if (rows + s.keybinds.length > maxRows) {
+            if (!packed.length || rows + s.keybinds.length > maxRows) {   // Infinity + n > Infinity is false
                 packed.push({ name: "", keybinds: [], children: [] });
                 rows = 0;
             }
