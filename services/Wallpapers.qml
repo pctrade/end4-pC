@@ -184,8 +184,56 @@ Singleton {
         }
     }
 
-    onEffectiveDirectoryChanged: debounceRebuildTimer.restart()
+    onEffectiveDirectoryChanged: {
+        debounceRebuildTimer.restart();
+        if (root.searching) root.scanNestedFiles();
+    }
     onSearchQueryChanged: debounceFilterTimer.restart()
+
+    // Search looks through every subfolder of the current folder, matching folder names too
+    // (e.g. "twice mina"), not only the files directly in it. Rescanned at the start of each search.
+    readonly property bool searching: searchQuery.trim().length > 0
+    onSearchingChanged: if (searching) scanNestedFiles()
+    property var nestedItems: []
+    property string nestedItemsDir: ""
+
+    function scanNestedFiles() {
+        nestedFilesProc.running = false;
+        nestedFilesProc.dir = root.effectiveDirectory;
+        nestedFilesProc.running = true;
+    }
+
+    Process {
+        id: nestedFilesProc
+        property string dir
+        readonly property string fsDir: { try { return decodeURIComponent(dir); } catch (e) { return dir; } }
+        command: ["find", fsDir, "-type", "f", "(",
+            ...Array.from(root.extensions).reduce((args, ext, i) => args.concat(i ? ["-o"] : [], ["-iname", `*.${ext}`]), []),
+            ")", "-printf", "%T@\\t%s\\t%p\\n"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const base = nestedFilesProc.fsDir;
+                root.nestedItems = text.split("\n").filter(line => line.length > 0).map(line => {
+                    const a = line.indexOf("\t");
+                    const b = line.indexOf("\t", a + 1);
+                    const path = line.slice(b + 1);
+                    const url = "file://" + path;
+                    return {
+                        fileName: path.slice(path.lastIndexOf("/") + 1),
+                        filePath: path,
+                        fileUrl: url,
+                        fileURL: url,
+                        fileIsDir: false,
+                        fileSize: Number(line.slice(a + 1, b)) || 0,
+                        fileModified: new Date(parseFloat(line.slice(0, a)) * 1000).toString(),
+                        searchKey: root.searchKeyFor(path.startsWith(base + "/") ? path.slice(base.length + 1) : path)
+                    };
+                });
+                root.nestedItemsDir = nestedFilesProc.dir;
+                debounceFilterTimer.restart();
+            }
+        }
+    }
 
     ListModel {
         id: wallpaperModel
@@ -379,7 +427,7 @@ Singleton {
     }
 
     function searchKeyFor(name) {
-        return root.normalizeText(name.replace(/\.[^.]+$/, "")).replace(/[_\-.]+/g, " ");
+        return root.normalizeText(name.replace(/\.[^.]+$/, "")).replace(/[_\-./]+/g, " ");
     }
 
     function scoreToken(key, token) {
@@ -446,7 +494,9 @@ Singleton {
         let sorted;
         if (tokens.length > 0) {
             const scored = [];
-            for (const item of root.allItems) {
+            // Until the subfolder scan for this folder is done, search what is already listed
+            const pool = root.nestedItemsDir === root.effectiveDirectory ? root.nestedItems : root.allItems;
+            for (const item of pool) {
                 const score = root.scoreItem(item.searchKey, tokens);
                 if (score >= 0) scored.push({ item: item, score: score });
             }

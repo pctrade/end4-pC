@@ -77,7 +77,8 @@ Item {
                     ThumbnailImage {
                         id: thumbnailImage
                         anchors.fill: parent
-                        generateThumbnail: false
+                        // Search results can come from folders whose thumbnails were never generated
+                        generateThumbnail: Wallpapers.searching
                         sourcePath: (fileModelData && fileModelData.filePath) ? fileModelData.filePath : ""
                         cache: false
                         fillMode: Image.PreserveAspectCrop

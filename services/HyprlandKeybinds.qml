@@ -22,7 +22,7 @@ Singleton {
     property var keybinds: ({
         children: [
             ...root.asColumns(root.withoutUnbound(defaultKeybinds, (userKeybinds.unbinds ?? []).map(root.comboId)), "General"),
-            ...root.asColumns(userKeybinds, "Custom"),
+            ...root.asColumns(userKeybinds, "Custom", Infinity), // one "Yours" chip
         ]
     })
 
@@ -42,7 +42,7 @@ Singleton {
     // The cheatsheet shows top-level children as columns and their children as sections. Binds
     // above the first "--#!" column marker (or in a file without one) would never show, so pack
     // them into columns of at most ~26 rows (the cheatsheet does not scroll).
-    function asColumns(tree, looseName) {
+    function asColumns(tree, looseName, maxRows = 26) {
         const loose = (tree.keybinds?.length ?? 0) ? [{ name: looseName, keybinds: tree.keybinds, children: [] }] : [];
         const columns = [];
         for (const c of tree.children ?? []) {
@@ -57,7 +57,7 @@ Singleton {
         const packed = [];
         let rows = Infinity;
         for (const s of loose) {
-            if (rows + s.keybinds.length > 26) {
+            if (rows + s.keybinds.length > maxRows) {
                 packed.push({ name: "", keybinds: [], children: [] });
                 rows = 0;
             }

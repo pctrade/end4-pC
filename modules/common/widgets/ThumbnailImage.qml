@@ -33,6 +33,8 @@ StyledImage {
         animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
     }
 
+    // Also on creation: if the size is already final then, onSourceSizeChanged never fires
+    Component.onCompleted: if (root.generateThumbnail) thumbnailGeneration.running = true
     onSourceSizeChanged: {
         if (!root.generateThumbnail) return;
         thumbnailGeneration.running = false;

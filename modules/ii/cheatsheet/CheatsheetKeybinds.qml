@@ -82,7 +82,7 @@ Item {
     readonly property var groups: (keybinds.children ?? [])
         .map(column => (column.children ?? []).filter(section => (section.keybinds?.length ?? 0) > 0))
         .filter(sections => sections.length > 0)
-    readonly property var groupIcons: ({ "General": "keyboard_command_key", "Utilities": "construction", "Window": "select_window", "Session": "power_settings_new" })
+    readonly property var groupIcons: ({ "General": "keyboard_command_key", "Utilities": "construction", "Window": "select_window", "Session": "power_settings_new", "Touchpad gestures": "swipe" })
     readonly property var groupChips: groups.map(sections => {
         const yours = sections[0].name.startsWith("Your ");
         return {
