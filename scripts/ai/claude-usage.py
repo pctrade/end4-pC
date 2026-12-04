@@ -56,12 +56,43 @@ def limits():
     return {"percentage": session, "resetsAt": session_reset, "weeklyPercentage": week, "weeklyResetsAt": week_reset}
 
 
+# The endpoint rate-limits hard (it 429s at one call a minute alongside Claude Code's own calls): ask at most
+# every MIN_AGE seconds, wait out a 429, and show the cached numbers meanwhile instead of an error.
+CACHE = os.path.expanduser("~/.cache/quickshell/claude-usage.json")
+MIN_AGE, BACKOFF = 300, 600
+
+
+def cached_limits(now):
+    try:
+        with open(CACHE) as f:
+            cache = json.load(f)
+    except Exception:
+        cache = {}
+    if cache.get("limits") and now - cache.get("at", 0) < MIN_AGE or now < cache.get("retryAt", 0):
+        return cache, True
+    try:
+        cache = {"at": now, "limits": limits()}
+    except urllib.error.HTTPError as e:
+        wait = int(e.headers.get("Retry-After") or 0) if e.code == 429 else 0
+        cache["retryAt"] = now + max(wait, BACKOFF if e.code == 429 else 60)
+        cache["error"] = f"Usage request failed: HTTP {e.code}"
+    except Exception as e:
+        cache["retryAt"] = now + 60
+        cache["error"] = str(e) or type(e).__name__
+    else:
+        cache.pop("error", None)
+    os.makedirs(os.path.dirname(CACHE), exist_ok=True)
+    with open(CACHE + ".tmp", "w") as f:
+        json.dump(cache, f)
+    os.replace(CACHE + ".tmp", CACHE)
+    return cache, False
+
+
 out: dict = {"sessions": sessions()}
-try:
-    out.update(limits())
-except urllib.error.HTTPError as e:
-    out["error"] = f"Usage request failed: HTTP {e.code}"
-except Exception as e:
-    out["error"] = str(e) or type(e).__name__
+cache, _ = cached_limits(int(time.time()))
+if cache.get("limits"):
+    out.update(cache["limits"])   # last good numbers, even while a retry waits
+elif cache.get("error"):
+    out["error"] = cache["error"]
 print(json.dumps(out))
 sys.exit(0)
