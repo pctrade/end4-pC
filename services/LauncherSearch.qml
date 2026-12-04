@@ -690,7 +690,7 @@ Singleton {
             });
         });
         ////////////////// Settings search //////////////////
-        const settingsEntries = Config.options.settings.style === "dashboard" ? [] : SettingsSearchIndex.search(root.query, 8);
+        const settingsEntries = Config.options.settings.style === "dashboard" ? [] : SettingsSearchIndex.search(root.query, 12);
         const settingsResults = settingsEntries.map(entry => {
             const breadcrumb = entry.kind === "page" ? Translation.tr("Settings") : [entry.pageName, entry.kind === "option" ? entry.section : "", entry.kind === "option" ? entry.subsection : ""].filter(part => part).join(" › ");
             return resultComp.createObject(null, {
@@ -833,6 +833,25 @@ Singleton {
             result.push(commandResultObject);
         } else if (startsWithWebSearchPrefix) {
             result.push(webSearchResultObject);
+        }
+
+        //////// Ask AI: only when nothing on this computer matches (like Pixel's search) /////////
+        const aiQuery = trimmedQuery.toLowerCase();
+        const anyPrefix = startsWithNumber || startsWithMathPrefix || startsWithShellCommandPrefix || startsWithWebSearchPrefix;
+        const appMatches = appResultObjects.some(a => [a.name, a.genericName, a.comment, (a.keywords ?? []).join(" ")].join(" ").toLowerCase().includes(aiQuery));
+        if (!anyPrefix && aiQuery.length >= 3 && settingsResults.length === 0 && !appMatches) {
+            result.push(resultComp.createObject(null, {
+                name: Translation.tr("Ask AI: %1").arg(trimmedQuery),
+                comment: Translation.tr("Nothing here matches. Ask the sidebar AI, which knows your settings"),
+                verb: Translation.tr("Ask"),
+                type: Translation.tr("AI Assistant"),
+                iconName: "neurology",
+                iconType: LauncherSearchResult.IconType.Material,
+                execute: () => {
+                    GlobalStates.sidebarLeftOpen = true;
+                    Qt.callLater(() => Ai.sendUserMessage(trimmedQuery));
+                }
+            }));
         }
 
         //////////////// Apps //////////////////

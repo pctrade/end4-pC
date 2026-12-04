@@ -14,17 +14,24 @@ Singleton {
     readonly property var labelledTypes: [
         "ConfigSwitch", "ConfigSpinBox", "ConfigTextArea", "ConfigSelectionArray",
         "ConfigComboBox", "ConfigSlider", "ConfigSelectionShapeArray", "ConfigRow",
-        "ColorSelectionArray", "ContentSubsection"
+        "ColorSelectionArray", "ContentSubsection",
+        "HyprOptionSwitch", "HyprOptionSpinBox", "HyprOptionSelection", "HyprOptionText", "IdleTimerRow"
     ]
 
     function parsePage(source) {
         const typeOpen = /^\s*([A-Z][\w.]*)\s*\{/;
-        const labelProp = /^\s*(title|text):\s*Translation\.tr\(\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)')\s*\)/;
+        const labelProp = /^\s*(title|text|label):\s*Translation\.tr\(\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)')\s*\)/;
+        // choice names, hints and tooltips: extra words for the entry they belong to (the last one found)
+        const keywordProp = /(?:displayName|hint|tooltip|placeholderText):\s*Translation\.tr\(\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)')/g;
         const entries = [];
         const stack = [];
         let section = "";
         let subsection = "";
         for (const line of source.split("\n")) {
+            keywordProp.lastIndex = 0;
+            for (let k = keywordProp.exec(line); k; k = keywordProp.exec(line)) {
+                if (entries.length > 0) entries[entries.length - 1].keywords += " " + (k[1] ?? k[2]).replace(/\\(["'])/g, "$1");
+            }
             const prop = line.match(labelProp);
             const type = stack.length > 0 ? stack[stack.length - 1] : null;
             if (prop && type) {
@@ -32,9 +39,9 @@ Singleton {
                 if (type === "ContentSection" && prop[1] === "title") {
                     section = label;
                     subsection = "";
-                    entries.push({ kind: "section", section: label, subsection: "", label: label });
+                    entries.push({ kind: "section", section: label, subsection: "", label: label, keywords: "" });
                 } else if (root.labelledTypes.includes(type)) {
-                    entries.push({ kind: "option", section: section, subsection: type === "ContentSubsection" ? "" : subsection, label: label });
+                    entries.push({ kind: "option", section: section, subsection: type === "ContentSubsection" ? "" : subsection, label: label, keywords: "" });
                     if (type === "ContentSubsection") subsection = label;
                 }
             }
@@ -70,11 +77,13 @@ Singleton {
             for (const entry of (root.entriesByPage[page.id] ?? [])) {
                 const label = Translation.tr(entry.label);
                 const section = Translation.tr(entry.section);
-                const haystack = (label + " " + entry.label + " " + section + " " + pageName).toLowerCase();
+                const keywords = (entry.keywords ?? "").toLowerCase();
+                const haystack = (label + " " + entry.label + " " + section + " " + (entry.subsection ?? "") + " " + keywords + " " + pageName).toLowerCase();
                 if (!tokens.every(t => haystack.includes(t))) continue;
                 const labelScore = Math.max(
                     root.scoreText(label.toLowerCase(), tokens),
-                    root.scoreText(entry.label.toLowerCase(), tokens)
+                    root.scoreText(entry.label.toLowerCase(), tokens),
+                    root.scoreText(keywords, tokens) / 2
                 );
                 results.push({
                     pageId: page.id, pageName: page.name, icon: page.icon,
