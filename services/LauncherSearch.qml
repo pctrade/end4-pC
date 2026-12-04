@@ -835,14 +835,17 @@ Singleton {
             result.push(webSearchResultObject);
         }
 
-        //////// Ask AI: only when nothing on this computer matches (like Pixel's search) /////////
+        //////// Ask AI: for questions, or when nothing on this computer matches (like Pixel's search) /////////
         const aiQuery = trimmedQuery.toLowerCase();
         const anyPrefix = startsWithNumber || startsWithMathPrefix || startsWithShellCommandPrefix || startsWithWebSearchPrefix;
         const appMatches = appResultObjects.some(a => [a.name, a.genericName, a.comment, (a.keywords ?? []).join(" ")].join(" ").toLowerCase().includes(aiQuery));
-        if (!anyPrefix && aiQuery.length >= 3 && settingsResults.length === 0 && !appMatches) {
+        const isQuestion = /\?$/.test(aiQuery) || aiQuery.split(/\s+/).length >= 4
+            || /^(how|what|why|where|when|which|who|can|could|is|are|does|do|should|turn|change|make|set|help)\b/.test(aiQuery);
+        if (!anyPrefix && aiQuery.length >= 3 && (isQuestion || (settingsResults.length === 0 && !appMatches))) {
             result.push(resultComp.createObject(null, {
                 name: Translation.tr("Ask AI: %1").arg(trimmedQuery),
-                comment: Translation.tr("Nothing here matches. Ask the sidebar AI, which knows your settings"),
+                comment: isQuestion ? Translation.tr("Ask the sidebar AI, which can look at your system")
+                    : Translation.tr("Nothing here matches. Ask the sidebar AI, which knows your settings"),
                 verb: Translation.tr("Ask"),
                 type: Translation.tr("AI Assistant"),
                 iconName: "neurology",

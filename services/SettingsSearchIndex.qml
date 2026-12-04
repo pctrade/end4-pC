@@ -60,14 +60,21 @@ Singleton {
         root.entriesByPage = next;
     }
 
+    // Words that say nothing about which setting ("how do i change the night light") and would match everything
+    readonly property var stopWords: ["how", "do", "does", "i", "can", "could", "you", "where", "is", "are", "the", "a", "an",
+        "to", "my", "me", "what", "which", "change", "set", "turn", "make", "find", "get", "please", "want", "of", "for", "in", "it"]
+    function searchTokens(query) {
+        return query.toLowerCase().trim().split(/[\s?!.,]+/).filter(t => t.length > 1 && !root.stopWords.includes(t));
+    }
+
     function search(query, limit) {
-        const tokens = query.toLowerCase().trim().split(/\s+/).filter(t => t.length > 0);
+        const tokens = root.searchTokens(query);
         if (tokens.length === 0) return [];
 
         const results = [];
         for (const page of SettingsPages.pages) {
             const pageName = page.name.toLowerCase();
-            const pageScore = root.scoreText(pageName, tokens);
+            const pageScore = tokens.every(t => pageName.includes(t)) ? root.scoreText(pageName, tokens) : 0;
             if (pageScore > 0) {
                 results.push({
                     pageId: page.id, pageName: page.name, icon: page.icon,
@@ -78,7 +85,8 @@ Singleton {
                 const label = Translation.tr(entry.label);
                 const section = Translation.tr(entry.section);
                 const keywords = (entry.keywords ?? "").toLowerCase();
-                const haystack = (label + " " + entry.label + " " + section + " " + (entry.subsection ?? "") + " " + keywords + " " + pageName).toLowerCase();
+                let haystack = (label + " " + entry.label + " " + section + " " + (entry.subsection ?? "") + " " + keywords + " " + pageName).toLowerCase();
+                haystack += " " + haystack.replace(/ /g, ""); // "nightlight" finds "Night light"
                 if (!tokens.every(t => haystack.includes(t))) continue;
                 const labelScore = Math.max(
                     root.scoreText(label.toLowerCase(), tokens),
@@ -100,7 +108,10 @@ Singleton {
         let score = 0;
         for (const token of tokens) {
             const at = text.indexOf(token);
-            if (at < 0) continue;
+            if (at < 0) {
+                if (text.replace(/ /g, "").includes(token)) score += 30;
+                continue;
+            }
             if (text === token) score += 100;
             else if (at === 0) score += 60;
             else if (text[at - 1] === " ") score += 40;
