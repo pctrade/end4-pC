@@ -108,10 +108,24 @@ ColumnLayout {
     }
 
     spacing: 0
+    // Qt's MarkdownText can keep a stale bold/italic format from earlier partial text (streaming, or the
+    // markdown toggle), so the whole reply looked bold. Fresh TextAreas render it right: rebuild them then.
+    function rebuildText() {
+        textLinesRepeater.model = null;
+        textLinesRepeater.model = textLinesModel;
+    }
+    onRenderMarkdownChanged: Qt.callLater(rebuildText)
+    Connections {
+        target: root.messageData
+        function onDoneChanged() {
+            if (root.messageData.done) Qt.callLater(root.rebuildText);
+        }
+    }
     Repeater {
         id: textLinesRepeater
         property list<real> textLineOpacities: []
         model: ScriptModel {
+            id: textLinesModel
             // Split by either double newlines or single newlines in a list
             values: root.fadeChunkSplitting ? root.shownText.split(/\n\n(?= {0,2})|\n(?= {0,2}[-\*])/g).filter(line => line.trim() !== "") : [root.shownText]
             onValuesChanged: {
