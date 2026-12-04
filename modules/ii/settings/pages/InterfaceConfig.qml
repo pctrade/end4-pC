@@ -125,7 +125,7 @@ ContentPage {
             GroupedList {
                 ConfigSwitch {
                     buttonIcon: "check"
-                    text: Translation.tr("Enable")
+                    text: Translation.tr("Enable transparency")
                     checked: Config.options.appearance.transparency.enable
                     onCheckedChanged: { Config.options.appearance.transparency.enable = checked }
                 }
@@ -144,7 +144,7 @@ ContentPage {
                 }
                 ConfigSlider {
                     buttonIcon: "layers"
-                    text: Translation.tr("Background")
+                    text: Translation.tr("Panel transparency")
                     enabled: Config.options.appearance.transparency.enable
                             && !Config.options.appearance.transparency.automatic
                     from: 0; to: 0.6
@@ -156,7 +156,7 @@ ContentPage {
                 }
                 ConfigSlider {
                     buttonIcon: "opacity"
-                    text: Translation.tr("Content")
+                    text: Translation.tr("Content transparency")
                     enabled: Config.options.appearance.transparency.enable
                             && !Config.options.appearance.transparency.automatic
                     from: 0; to: 1
@@ -175,7 +175,7 @@ ContentPage {
             title: Translation.tr("Settings Panel")
             GroupedList {
                 ConfigSelectionArray {
-                    text: Translation.tr("Style")
+                    text: Translation.tr("Settings window style")
                     icon: "style"
                     currentValue: Config.options.settings.style
                     onSelected: newValue => { Config.options.settings.style = newValue }
@@ -200,7 +200,7 @@ ContentPage {
                 }
                 ConfigSpinBox {
                     icon: "border_style"
-                    text: Translation.tr("Border width")
+                    text: Translation.tr("Settings window border")
                     value: Config.options.settings.borderSize
                     from: 0
                     to: 10
@@ -209,7 +209,7 @@ ContentPage {
                 }
                 ColorSelectionArray {
                     icon: "format_paint"
-                    text: Translation.tr("Border Color")
+                    text: Translation.tr("Settings window border color")
                     options: ["primary", "secondary", "tertiary", "primaryContainer", "secondaryContainer", "tertiaryContainer", "layer0Border"]
                     currentValue: Config.options.settings.borderColor 
                     onSelected: newValue => {
@@ -259,7 +259,7 @@ ContentPage {
                             bgcolor: Appearance.colors.colLayer2
                             ConfigSwitch {
                                 buttonIcon: "check"
-                                text: Translation.tr("Enable")
+                                text: Translation.tr("Enable media tab")
                                 checked: Config.options.sidebar.media.enable
                                 onCheckedChanged: { Config.options.sidebar.media.enable = checked }
                             }
@@ -414,7 +414,7 @@ ContentPage {
 
                 ConfigSwitch {
                     buttonIcon: "music_note"
-                    text: Translation.tr('Media Player')
+                    text: Translation.tr('Sidebar media player')
                     checked: Config.options.sidebar.mediaPlayer
                     onCheckedChanged: {
                         Config.options.sidebar.mediaPlayer = checked;
@@ -435,7 +435,7 @@ ContentPage {
                 title: Translation.tr("Quick toggles")
                 GroupedList {
                     ConfigSelectionArray {
-                        text: Translation.tr("Style")
+                        text: Translation.tr("Quick toggles style")
                         icon: "toggle_on"
                         Layout.fillWidth: false
                         currentValue: Config.options.sidebar.quickToggles.style
@@ -458,7 +458,7 @@ ContentPage {
                     ConfigSpinBox {
                         enabled: Config.options.sidebar.quickToggles.style === "android"
                         icon: "add_column_left"
-                        text: Translation.tr("Columns")
+                        text: Translation.tr("Quick toggle columns")
                         value: Config.options.sidebar.quickToggles.android.columns
                         from: 1
                         to: 8
@@ -475,7 +475,7 @@ ContentPage {
                 GroupedList {
                     ConfigSwitch {
                         buttonIcon: "check"
-                        text: Translation.tr("Enable")
+                        text: Translation.tr("Enable quick sliders")
                         checked: Config.options.sidebar.quickSliders.enable
                         onCheckedChanged: {
                             Config.options.sidebar.quickSliders.enable = checked;
@@ -521,12 +521,12 @@ ContentPage {
             title: Translation.tr("Hot Corners")
 
             ContentSubsection {
-                title: Translation.tr("Top")
+                title: Translation.tr("Corners that open the sidebars")
 
                 GroupedList {
                     ConfigSwitch {
                         buttonIcon: "check"
-                        text: Translation.tr("Enable")
+                        text: Translation.tr("Enable hot corners")
                         checked: Config.options.sidebar.cornerOpen.enable
                         onCheckedChanged: { Config.options.sidebar.cornerOpen.enable = checked }
                     }
@@ -621,7 +621,7 @@ ContentPage {
             GroupedList {
                 ConfigSwitch {
                     buttonIcon: "check"
-                    text: Translation.tr("Enable")
+                    text: Translation.tr("Enable overview")
                     checked: Config.options.overview.enable
                     onCheckedChanged: {
                         Config.options.overview.enable = checked;
@@ -637,7 +637,7 @@ ContentPage {
                 }
                 ConfigSpinBox {
                     icon: "loupe"
-                    text: Translation.tr("Scale (%)")
+                    text: Translation.tr("Overview scale (%)")
                     value: Config.options.overview.scale * 100
                     from: 1
                     to: 100
@@ -647,7 +647,7 @@ ContentPage {
                     }
                 }
                 ConfigSelectionArray {
-                    text: Translation.tr("Style")
+                    text: Translation.tr("Overview style")
                     icon: "style"
                     currentValue: Config.options.overview.style
                     onSelected: newValue => {
@@ -679,7 +679,7 @@ ContentPage {
                         visible: Config.options.overview.style !== "niri"
                         ConfigSpinBox {
                             icon: "splitscreen_bottom"
-                            text: Translation.tr("Rows")
+                            text: Translation.tr("Overview rows")
                             value: Config.options.overview.rows
                             from: 1
                             to: 20
@@ -690,7 +690,7 @@ ContentPage {
                         }
                         ConfigSpinBox {
                             icon: "splitscreen_right"
-                            text: Translation.tr("Columns")
+                            text: Translation.tr("Overview columns")
                             value: Config.options.overview.columns
                             from: 1
                             to: 20
@@ -757,13 +757,13 @@ ContentPage {
             GroupedList {
                 ConfigSwitch {
                     buttonIcon: "check"
-                    text: Translation.tr("Enable")
+                    text: Translation.tr("Enable dock")
                     checked: Config.options.dock.enable
                     onCheckedChanged: { Config.options.dock.enable = checked }
                 }
                 ConfigSwitch {
                     buttonIcon: "background_dot_small"
-                    text: Translation.tr("Background")
+                    text: Translation.tr("Dock background")
                     checked: Config.options.dock.showBackground
                     onCheckedChanged: { Config.options.dock.showBackground = checked }
                 }
@@ -785,7 +785,7 @@ ContentPage {
                 title: Translation.tr("Appearance")
                 GroupedList {
                     ConfigSelectionArray {
-                        text: Translation.tr("Style")
+                        text: Translation.tr("Dock style")
                         icon: "dock_to_bottom"
                         currentValue: Config.options.dock.style
                         onSelected: newValue => { Config.options.dock.style = newValue }
@@ -796,7 +796,7 @@ ContentPage {
                     }
                     ConfigSwitch {
                         buttonIcon: "zoom_in"
-                        text: Translation.tr("Magnification")
+                        text: Translation.tr("Dock magnification")
                         checked: Config.options.dock.magnify
                         onCheckedChanged: { Config.options.dock.magnify = checked }
                     }
@@ -811,7 +811,7 @@ ContentPage {
                         onValueChanged: { Config.options.dock.magnification = value / 100 }
                     }
                     ConfigSelectionArray {
-                        text: Translation.tr("Position")
+                        text: Translation.tr("Dock position")
                         icon: "dock_to_bottom"
                         currentValue: Config.options.dock.position
                         onSelected: newValue => { Config.options.dock.position = newValue }
@@ -823,7 +823,7 @@ ContentPage {
                     }
                     ConfigSpinBox {
                         icon: "rounded_corner"
-                        text: Translation.tr("Corner radius")
+                        text: Translation.tr("Dock corner radius")
                         value: Config.options.dock.radius
                         from: 0
                         to: 40
@@ -832,7 +832,7 @@ ContentPage {
                     }
                     ColorSelectionArray {
                         icon: "format_paint"
-                        text: Translation.tr("Background color")
+                        text: Translation.tr("Dock background color")
                         options: ["layer0", "layer1", "primaryContainer", "secondaryContainer", "tertiaryContainer", "primary", "secondary", "tertiary"]
                         currentValue: Config.options.dock.backgroundColor
                         onSelected: newValue => { Config.options.dock.backgroundColor = newValue }
@@ -847,14 +847,14 @@ ContentPage {
                     ConfigSwitch {
                         enabled: Config.options.dock.style !== "hug"
                         buttonIcon: "border_style"
-                        text: Translation.tr("Border")
+                        text: Translation.tr("Dock border")
                         checked: Config.options.dock.showBorder
                         onCheckedChanged: { Config.options.dock.showBorder = checked }
                     }
                     ConfigSpinBox {
                         enabled: Config.options.dock.showBorder && Config.options.dock.style !== "hug"
                         icon: "line_weight"
-                        text: Translation.tr("Border width")
+                        text: Translation.tr("Dock border width")
                         value: Config.options.dock.borderWidth
                         from: 1
                         to: 10
@@ -864,7 +864,7 @@ ContentPage {
                     ColorSelectionArray {
                         enabled: Config.options.dock.showBorder && Config.options.dock.style !== "hug"
                         icon: "format_paint"
-                        text: Translation.tr("Border color")
+                        text: Translation.tr("Dock border color")
                         options: ["layer0Border", "primary", "secondary", "tertiary", "primaryContainer", "secondaryContainer", "tertiaryContainer", "layer1"]
                         currentValue: Config.options.dock.borderColor
                         onSelected: newValue => { Config.options.dock.borderColor = newValue }
@@ -896,7 +896,7 @@ ContentPage {
                     }
                     ConfigSpinBox {
                         icon: "photo_size_select_large"
-                        text: Translation.tr("Icon size")
+                        text: Translation.tr("Dock icon size")
                         value: Config.options.dock.iconSize
                         from: 20
                         to: 48
@@ -905,7 +905,7 @@ ContentPage {
                     }
                     ConfigSpinBox {
                         icon: "space_bar"
-                        text: Translation.tr("Icon spacing")
+                        text: Translation.tr("Dock icon spacing")
                         value: Config.options.dock.iconSpacing
                         from: 0
                         to: 12
@@ -920,7 +920,7 @@ ContentPage {
                 GroupedList {
                     ConfigSwitch {
                         buttonIcon: "music_note"
-                        text: Translation.tr("Media Player")
+                        text: Translation.tr("Dock media player")
                         checked: Config.options.dock.showMedia
                         onCheckedChanged: { Config.options.dock.showMedia = checked }
                     }
@@ -938,7 +938,7 @@ ContentPage {
                     }
                     ConfigSwitch {
                         buttonIcon: "colors"
-                        text: Translation.tr("Tint app icons")
+                        text: Translation.tr("Tint dock icons")
                         checked: Config.options.dock.monochromeIcons
                         onCheckedChanged: { Config.options.dock.monochromeIcons = checked }
                     }
@@ -960,7 +960,7 @@ ContentPage {
                 }
                 ConfigSwitch {
                     buttonIcon: "account_circle"
-                    text: Translation.tr("Launch on startup")
+                    text: Translation.tr("Lock on startup")
                     checked: Config.options.lock.launchOnStartup
                     onCheckedChanged: { Config.options.lock.launchOnStartup = checked }
                 }
@@ -1033,13 +1033,13 @@ ContentPage {
                 GroupedList {
                     ConfigSwitch {
                         buttonIcon: "blur_on"
-                        text: Translation.tr("Enable blur")
+                        text: Translation.tr("Enable lock screen blur")
                         checked: Config.options.lock.blur.enable
                         onCheckedChanged: { Config.options.lock.blur.enable = checked }
                     }
                     ConfigSpinBox {
                         icon: "deblur"
-                        text: Translation.tr("Samples")
+                        text: Translation.tr("Blur samples")
                         value: Config.options.lock.blur.size
                         from: 20; to: 200; stepSize: 10
                         onValueChanged: { Config.options.lock.blur.size = value }
@@ -1243,7 +1243,7 @@ ContentPage {
                 GroupedList {
                     ConfigSpinBox {
                         icon: "eraser_size_3"
-                        text: Translation.tr("Stroke width")
+                        text: Translation.tr("Circle stroke width")
                         value: Config.options.regionSelector.circle.strokeWidth
                         from: 1
                         to: 20
@@ -1255,7 +1255,7 @@ ContentPage {
 
                     ConfigSpinBox {
                         icon: "screenshot_frame_2"
-                        text: Translation.tr("Padding")
+                        text: Translation.tr("Circle padding")
                         value: Config.options.regionSelector.circle.padding
                         from: 0
                         to: 100
@@ -1275,7 +1275,7 @@ ContentPage {
             GroupedList {
                 ConfigSpinBox {
                     icon: "av_timer"
-                    text: Translation.tr("Timeout (ms)")
+                    text: Translation.tr("Volume/brightness popup timeout (ms)")
                     value: Config.options.osd.timeout
                     from: 100
                     to: 3000
@@ -1469,7 +1469,7 @@ ContentPage {
         ContentSection {
             icon: "text_format"
             shape: MaterialShape.Shape.Arrow
-            title: Translation.tr("Fonts")
+            title: Translation.tr("Shell fonts")
 
             GroupedList {
                 ConfigComboBox {
@@ -1508,7 +1508,7 @@ ContentPage {
                 ConfigComboBox {
                     Layout.fillWidth: true
                     buttonIcon: "space_bar"
-                    text: Translation.tr("Monospace font")
+                    text: Translation.tr("Shell monospace font")
                     fieldWidth: 260
                     fixedWidth: true
                     searchable: true

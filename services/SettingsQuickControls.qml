@@ -80,8 +80,8 @@ Singleton {
 
     readonly property var controls: ({
         "desktop:Preview wallpaper": root.optionSwitch("background.enableWallpaperPreview"),
-        "desktop:Blur wall": root.optionSwitch("background.showBlur"),
-        "desktop:Blur Size": root.optionSlider("background.blurRadius", 1, 64, [32], false),
+        "desktop:Blur desktop wallpaper": root.optionSwitch("background.showBlur"),
+        "desktop:Wallpaper blur size": root.optionSlider("background.blurRadius", 1, 64, [32], false),
         "desktop:Split blur amount": root.optionSelect("background.splitRatio", [
             { displayName: "25%", icon: "thumbnail_bar", value: "25" },
             { displayName: "50%", icon: "side_navigation", value: "50" },
@@ -96,11 +96,11 @@ Singleton {
             value => { Config.options.wallpaperSelector.changeInterval = value * 60000; },
             0, 1440, 5
         ),
-        "desktop:Wallpaper/Centered wallpaper/Enable": root.optionSwitch("background.centeredWallpaper"),
-        "desktop:Wallpaper/Centered wallpaper/Show only when locked": root.optionSwitch("background.centeredWallpaperOnlyWhenLocked"),
-        "desktop:Wallpaper/Centered wallpaper/Size": root.optionSlider("background.centeredWallpaperSize", 400, 800, [400], false),
-        "desktop:Clock/Enable": root.optionSwitch("background.widgets.clock.enable"),
-        "desktop:Clock/Show only when locked": root.optionSwitch("background.widgets.clock.showOnlyWhenLocked"),
+        "desktop:Wallpaper/Centered wallpaper/Enable centered wallpaper": root.optionSwitch("background.centeredWallpaper"),
+        "desktop:Wallpaper/Centered wallpaper/Centered wallpaper only when locked": root.optionSwitch("background.centeredWallpaperOnlyWhenLocked"),
+        "desktop:Wallpaper/Centered wallpaper/Centered wallpaper size": root.optionSlider("background.centeredWallpaperSize", 400, 800, [400], false),
+        "desktop:Clock/Enable desktop clock": root.optionSwitch("background.widgets.clock.enable"),
+        "desktop:Clock/Clock only when locked": root.optionSwitch("background.widgets.clock.showOnlyWhenLocked"),
         "desktop:Placement strategy": root.optionSelect("background.widgets.clock.placementStrategy", [
             { displayName: Translation.tr("Draggable"), icon: "drag_pan", value: "free" },
             { displayName: Translation.tr("Least busy"), icon: "category", value: "leastBusy" },
@@ -118,7 +118,7 @@ Singleton {
             { displayName: Translation.tr("Daily"), icon: "today", value: "daily" },
             { displayName: Translation.tr("Pixel"), icon: "grid_view", value: "pixel" }
         ]),
-        "desktop:Vertical": root.optionSwitch("background.widgets.clock.digital.vertical"),
+        "desktop:Vertical clock": root.optionSwitch("background.widgets.clock.digital.vertical"),
         "desktop:Show date": root.optionSwitch("background.widgets.clock.digital.showDate"),
         "desktop:Animate time change": root.optionSwitch("background.widgets.clock.digital.animateChange"),
         "desktop:Use adaptive alignment": root.optionSwitch("background.widgets.clock.digital.adaptiveAlignment"),
@@ -128,7 +128,7 @@ Singleton {
         "desktop:Font roundness": root.optionSlider("background.widgets.clock.digital.font.roundness", 0, 100, [], false),
         "desktop:Auto styling with Gemini": root.optionSwitch("background.widgets.clock.cookie.aiStyling"),
         "desktop:Use old sine wave cookie implementation": root.optionSwitch("background.widgets.clock.cookie.useSineCookie"),
-        "desktop:Sides": root.optionSpin("background.widgets.clock.cookie.sides", 0, 40, 1),
+        "desktop:Cookie clock sides": root.optionSpin("background.widgets.clock.cookie.sides", 0, 40, 1),
         "desktop:Constantly rotate": root.optionSwitch("background.widgets.clock.cookie.constantlyRotate"),
         "desktop:Hour marks": root.optionSwitch("background.widgets.clock.cookie.hourMarks"),
         "desktop:Digits in the middle": root.optionSwitch("background.widgets.clock.cookie.timeIndicators"),
@@ -168,23 +168,23 @@ Singleton {
             { displayName: Translation.tr("Horizontal"), icon: "swap_horiz", value: "horizontal" },
             { displayName: Translation.tr("Vertical"), icon: "swap_vert", value: "vertical" }
         ]),
-        "desktop:Clock/Quote/Enable": root.optionSwitch("background.widgets.clock.quote.enable"),
+        "desktop:Clock/Quote/Enable quote": root.optionSwitch("background.widgets.clock.quote.enable"),
         "desktop:Follow Clock Font": root.optionSwitch("background.widgets.clock.quote.followClock"),
-        "desktop:Custom Image/Enable": root.optionSwitch("background.widgets.customImage.enable"),
+        "desktop:Custom Image/Enable custom image": root.optionSwitch("background.widgets.customImage.enable"),
         "desktop:Image card/Enable": root.optionSwitch("background.widgets.imageCard.enable"),
         "desktop:Show alignment grid while dragging": root.optionSwitch("background.showGrid"),
         "desktop:Show snap lines when dropping": root.optionSwitch("background.showSnapLines"),
 
-        "interface:Transparency/Enable": root.optionSwitch("appearance.transparency.enable"),
+        "interface:Transparency/Enable transparency": root.optionSwitch("appearance.transparency.enable"),
         "interface:Automatic (from wallpaper)": root.optionSwitch("appearance.transparency.automatic"),
-        "interface:Transparency/Background": root.optionSlider("appearance.transparency.backgroundTransparency", 0, 0.6, [0.11]),
-        "interface:Transparency/Content": root.optionSlider("appearance.transparency.contentTransparency", 0, 1, [0.57]),
-        "interface:Settings Panel/Style": root.optionSelect("settings.style", [
+        "interface:Transparency/Panel transparency": root.optionSlider("appearance.transparency.backgroundTransparency", 0, 0.6, [0.11]),
+        "interface:Transparency/Content transparency": root.optionSlider("appearance.transparency.contentTransparency", 0, 1, [0.57]),
+        "interface:Settings Panel/Settings window style": root.optionSelect("settings.style", [
             { displayName: Translation.tr("Default"), icon: "settings_panorama", value: "default" },
             { displayName: Translation.tr("Minimal"), icon: "settings_heart", value: "minimal" }
         ]),
-        "interface:Border width": root.optionSpin("settings.borderSize", 0, 10, 1),
-        "interface:Left Sidebar/Enable": root.optionSwitch("sidebar.media.enable"),
+        "interface:Settings window border": root.optionSpin("settings.borderSize", 0, 10, 1),
+        "interface:Left Sidebar/Enable media tab": root.optionSwitch("sidebar.media.enable"),
         "interface:Follow Album Colors": root.optionSwitch("sidebar.media.artColors"),
         "interface:Enable Translator": root.optionSwitch("sidebar.translator.enable"),
         "interface:Enable Football": root.optionSwitch("sidebar.football.enable"),
@@ -199,18 +199,18 @@ Singleton {
         "interface:Football/Volume": root.optionSpin("sidebar.football.soundVolume", 0, 100, 5),
         "interface:Banner": root.optionSwitch("sidebar.banner"),
         "interface:Bottom Group": root.optionSwitch("sidebar.bottomGroup"),
-        "interface:Right Sidebar/Media Player": root.optionSwitch("sidebar.mediaPlayer"),
+        "interface:Right Sidebar/Sidebar media player": root.optionSwitch("sidebar.mediaPlayer"),
         "interface:Keep right sidebar loaded": root.optionSwitch("sidebar.keepRightSidebarLoaded"),
-        "interface:Right Sidebar/Style": root.optionSelect("sidebar.quickToggles.style", [
+        "interface:Right Sidebar/Quick toggles style": root.optionSelect("sidebar.quickToggles.style", [
             { displayName: Translation.tr("Classic"), icon: "password_2", value: "classic" },
             { displayName: Translation.tr("Android"), icon: "action_key", value: "android" }
         ]),
-        "interface:Right Sidebar/Columns": root.optionSpin("sidebar.quickToggles.android.columns", 1, 8, 1),
-        "interface:Right Sidebar/Enable": root.optionSwitch("sidebar.quickSliders.enable"),
+        "interface:Right Sidebar/Quick toggle columns": root.optionSpin("sidebar.quickToggles.android.columns", 1, 8, 1),
+        "interface:Right Sidebar/Enable quick sliders": root.optionSwitch("sidebar.quickSliders.enable"),
         "interface:Brightness": root.optionSwitch("sidebar.quickSliders.showBrightness"),
         "interface:Volume": root.optionSwitch("sidebar.quickSliders.showVolume"),
         "interface:Microphone": root.optionSwitch("sidebar.quickSliders.showMic"),
-        "interface:Hot Corners/Enable": root.optionSwitch("sidebar.cornerOpen.enable"),
+        "interface:Hot Corners/Enable hot corners": root.optionSwitch("sidebar.cornerOpen.enable"),
         "interface:Hover to trigger": root.optionSwitch("sidebar.cornerOpen.clickless"),
         "interface:Place at bottom": root.optionSwitch("sidebar.cornerOpen.bottom"),
         "interface:Value scroll": root.optionSwitch("sidebar.cornerOpen.valueScroll"),
@@ -219,25 +219,25 @@ Singleton {
         "interface:Vertical offset": root.optionSpin("sidebar.cornerOpen.clicklessCornerVerticalOffset", 0, 20, 1),
         "interface:Region width": root.optionSpin("sidebar.cornerOpen.cornerRegionWidth", 1, 300, 1),
         "interface:Region height": root.optionSpin("sidebar.cornerOpen.cornerRegionHeight", 1, 300, 1),
-        "interface:Overview/Enable": root.optionSwitch("overview.enable"),
+        "interface:Overview/Enable overview": root.optionSwitch("overview.enable"),
         "interface:Center icons": root.optionSwitch("overview.centerIcons"),
-        "interface:Scale (%)": root.optionScaledSpin("overview.scale", 1, 100, 1, 100),
-        "interface:Overview/Style": root.optionSelect("overview.style", [
+        "interface:Overview scale (%)": root.optionScaledSpin("overview.scale", 1, 100, 1, 100),
+        "interface:Overview/Overview style": root.optionSelect("overview.style", [
             { displayName: Translation.tr("Default"), icon: "grid_on", value: "default" },
             { displayName: Translation.tr("Niri Like"), icon: "mobiledata_arrows", value: "niri" }
         ]),
-        "interface:Rows": root.optionSpin("overview.rows", 1, 20, 1),
-        "interface:Overview/Columns": root.optionSpin("overview.columns", 1, 20, 1),
-        "interface:Dock/Enable": root.optionSwitch("dock.enable"),
-        "interface:Dock/Background": root.optionSwitch("dock.showBackground"),
+        "interface:Overview rows": root.optionSpin("overview.rows", 1, 20, 1),
+        "interface:Overview/Overview columns": root.optionSpin("overview.columns", 1, 20, 1),
+        "interface:Dock/Enable dock": root.optionSwitch("dock.enable"),
+        "interface:Dock/Dock background": root.optionSwitch("dock.showBackground"),
         "interface:Hover to reveal": root.optionSwitch("dock.hoverToReveal"),
         "interface:Pinned on startup": root.optionSwitch("dock.pinnedOnStartup"),
-        "interface:Dock/Media Player": root.optionSwitch("dock.showMedia"),
+        "interface:Dock/Dock media player": root.optionSwitch("dock.showMedia"),
         "interface:Show Pin Button": root.optionSwitch("dock.showPinButton"),
         "interface:Show Apps Button": root.optionSwitch("dock.showAppsButton"),
-        "interface:Tint app icons": root.optionSwitch("dock.monochromeIcons"),
+        "interface:Tint dock icons": root.optionSwitch("dock.monochromeIcons"),
         "interface:Use Hyprlock (instead of Quickshell)": root.optionSwitch("lock.useHyprlock"),
-        "interface:Launch on startup": root.optionSwitch("lock.launchOnStartup"),
+        "interface:Lock on startup": root.optionSwitch("lock.launchOnStartup"),
         "interface:Show Widgets": root.optionSwitch("lock.showWidgets"),
         "interface:Show Toolbars": root.optionSwitch("lock.showToolbars"),
         "interface:Show media player info": root.optionSwitch("lock.showMedia"),
@@ -246,8 +246,8 @@ Singleton {
         "interface:Center clock": root.optionSwitch("lock.centerClock"),
         "interface:Show \"Locked\" text": root.optionSwitch("lock.showLockedText"),
         "interface:Use varying shapes for password characters": root.optionSwitch("lock.materialShapeChars"),
-        "interface:Enable blur": root.optionSwitch("lock.blur.enable"),
-        "interface:Samples": root.optionSpin("lock.blur.size", 20, 200, 10),
+        "interface:Enable lock screen blur": root.optionSwitch("lock.blur.enable"),
+        "interface:Blur samples": root.optionSpin("lock.blur.size", 20, 200, 10),
         "interface:Extra wallpaper zoom (%)": root.optionScaledSpin("lock.blur.extraZoom", 1, 150, 2, 100),
         "interface:Enable opening zoom animation": root.optionSwitch("overlay.openingZoomAnimation"),
         "interface:Darken screen": root.optionSwitch("overlay.darkenScreen"),
@@ -255,9 +255,9 @@ Singleton {
         "interface:Region selector (screen snipping/Google Lens)/Layers": root.optionSwitch("regionSelector.targetRegions.layers"),
         "interface:Region selector (screen snipping/Google Lens)/Content": root.optionSwitch("regionSelector.targetRegions.content"),
         "interface:Show aim lines": root.optionSwitch("regionSelector.rect.showAimLines"),
-        "interface:Stroke width": root.optionSpin("regionSelector.circle.strokeWidth", 1, 20, 1),
-        "interface:Padding": root.optionSpin("regionSelector.circle.padding", 0, 100, 5),
-        "interface:Timeout (ms)": root.optionSpin("osd.timeout", 100, 3000, 100),
+        "interface:Circle stroke width": root.optionSpin("regionSelector.circle.strokeWidth", 1, 20, 1),
+        "interface:Circle padding": root.optionSpin("regionSelector.circle.padding", 0, 100, 5),
+        "interface:Volume/brightness popup timeout (ms)": root.optionSpin("osd.timeout", 100, 3000, 100),
         "interface:Use system file picker": root.optionSwitch("wallpaperSelector.useSystemFileDialog"),
         "interface:Show home directory in quick access": root.optionSwitch("wallpaperSelector.showHomePath"),
         "interface:Close after selection": root.optionSwitch("wallpaperSelector.closeAfterSelection"),
@@ -285,13 +285,13 @@ Singleton {
             ]
         ),
 
-        "bar:Show Background": root.optionSwitch("bar.showBackground"),
+        "bar:Show bar background": root.optionSwitch("bar.showBackground"),
         "bar:Overlap windows when center-only": root.optionSwitch("bar.centerOnlyReserveFrame"),
         "bar:Follow Frame Color": root.optionSwitch("bar.followFrameColor"),
         "bar:Show media controls": root.optionSwitch("bar.dynamicIsland.showMediaControls"),
         "bar:Unread indicator: show count": root.optionSwitch("bar.indicators.notifications.showUnreadCount"),
-        "bar:Make icons pinned by default": root.optionSwitch("tray.invertPinnedItems"),
-        "bar:Tint icons": root.optionSwitch("tray.monochromeIcons"),
+        "bar:Make tray icons pinned by default": root.optionSwitch("tray.invertPinnedItems"),
+        "bar:Tint tray icons": root.optionSwitch("tray.monochromeIcons"),
         "bar:Screen snip": root.optionSwitch("bar.utilButtons.showScreenSnip"),
         "bar:Color picker": root.optionSwitch("bar.utilButtons.showColorPicker"),
         "bar:Keyboard toggle": root.optionSwitch("bar.utilButtons.showKeyboardToggle"),
@@ -301,18 +301,18 @@ Singleton {
         "bar:Record Screen": root.optionSwitch("bar.utilButtons.showScreenRecord"),
         "bar:Wallpapers Toggle": root.optionSwitch("bar.utilButtons.showWallpaperToggle"),
         "bar:Always show numbers": root.optionSwitch("bar.workspaces.alwaysShowNumbers"),
-        "bar:Show app icons": root.optionSwitch("bar.workspaces.showAppIcons"),
+        "bar:Show app icons in workspaces": root.optionSwitch("bar.workspaces.showAppIcons"),
         "bar:CPU": root.optionSwitch("bar.resources.alwaysShowCpu"),
         "bar:CPU Temperature": root.optionSwitch("bar.resources.alwaysShowCpuTemp"),
         "bar:RAM": root.optionSwitch("bar.resources.alwaysShowRam"),
         "bar:Disk": root.optionSwitch("bar.resources.alwaysShowDisk"),
         "bar:Swap": root.optionSwitch("bar.resources.alwaysShowSwap"),
-        "bar:Show Percentage": root.optionSwitch("bar.resources.showValue"),
+        "bar:Show resource percentages": root.optionSwitch("bar.resources.showValue"),
         "bar:Pin media controls": root.optionSwitch("bar.media.alwaysVisible"),
         "bar:Show only title": root.optionSwitch("bar.media.onlyTitle"),
-        "bar:Tooltips/Enable": root.optionSwitch("bar.tooltips.enable"),
-        "bar:Click to show": root.optionSwitch("bar.tooltips.clickToShow"),
-        "bar:Tooltips/Style": root.optionSelect("bar.tooltips.style", [
+        "bar:Tooltips/Enable tooltips": root.optionSwitch("bar.tooltips.enable"),
+        "bar:Click to show tooltips": root.optionSwitch("bar.tooltips.clickToShow"),
+        "bar:Tooltips/Tooltip style": root.optionSelect("bar.tooltips.style", [
             { displayName: Translation.tr("Default"), icon: "tooltip", value: "default" },
             { displayName: Translation.tr("Morph"), icon: "join_inner", value: "morph" }
         ]),
@@ -325,9 +325,9 @@ Singleton {
         ),
         "bar:Frame thickness": root.optionSpin("bar.frameThickness", 2, 10, 1),
         "bar:Timeout duration (if not defined by notification) (ms)": root.optionSpin("notifications.timeout", 1000, 60000, 1000),
-        "bar:Space width (px)": root.optionSpin("bar.divider.spacing", 4, 400, 2),
+        "bar:Divider space width (px)": root.optionSpin("bar.divider.spacing", 4, 400, 2),
         "bar:Workspaces shown": root.optionSpin("bar.workspaces.shown", 1, 30, 1),
-        "bar:Polling interval (ms)": root.optionSpin("resources.updateInterval", 100, 10000, 100),
+        "bar:Resources polling interval (ms)": root.optionSpin("resources.updateInterval", 100, 10000, 100),
         "bar:Max media width": root.optionSpin("bar.media.maxWidth", 100, 500, 10),
         "bar:Group style": Object.assign(root.optionSelect("bar.borderless", [
             { displayName: Translation.tr(""), icon: "block", value: "transparent" },
@@ -342,13 +342,13 @@ Singleton {
             { displayName: Translation.tr("No"), icon: "close", value: false },
             { displayName: Translation.tr("Yes"), icon: "check", value: true }
         ]),
-        "bar:Left widget": root.optionSelect("bar.dynamicIsland.leftWidget", [
+        "bar:Island left widget": root.optionSelect("bar.dynamicIsland.leftWidget", [
             { displayName: Translation.tr(""), icon: "block", value: "none" },
             { displayName: Translation.tr("Clock"), icon: "schedule", value: "clockWidget" },
             { displayName: Translation.tr("Weather"), icon: "partly_cloudy_day", value: "weatherBar" },
             { displayName: Translation.tr("Updates"), icon: "update", value: "updatesCount" }
         ]),
-        "bar:Right widget": root.optionSelect("bar.dynamicIsland.rightWidget", [
+        "bar:Island right widget": root.optionSelect("bar.dynamicIsland.rightWidget", [
             { displayName: Translation.tr(""), icon: "block", value: "none" },
             { displayName: Translation.tr("System icons"), icon: "settings", value: "systemIcons" },
             { displayName: Translation.tr("Tray"), icon: "apps", value: "sysTray" },
@@ -359,12 +359,12 @@ Singleton {
             { displayName: Translation.tr("Dots"), icon: "steppers", value: "dots" },
             { displayName: Translation.tr("Wave"), icon: "ssid_chart", value: "wave" }
         ]),
-        "bar:Divider/Style": root.optionSelect("bar.divider.style", [
+        "bar:Divider/Divider style": root.optionSelect("bar.divider.style", [
             { displayName: Translation.tr("Line"), icon: "more_vert", value: "rect" },
             { displayName: Translation.tr("Dot"), icon: "fiber_manual_record", value: "dot" },
             { displayName: Translation.tr("Space"), icon: "space_bar", value: "space" }
         ]),
-        "bar:Indicator style": root.optionSelect("bar.workspaces.indicatorStyle", [
+        "bar:Workspace indicator style": root.optionSelect("bar.workspaces.indicatorStyle", [
             { displayName: Translation.tr("Dots"), icon: "radio_button_checked", value: "dot" },
             { displayName: Translation.tr("Icons"), icon: "interests", value: "icon" }
         ]),
@@ -377,11 +377,11 @@ Singleton {
             { displayName: "macOS", icon: "laptop_mac", value: "macos" },
             { displayName: "Windows", icon: "desktop_windows", value: "windows" }
         ]),
-        "bar:Battery/Show percentage": root.optionSwitch("bar.battery.showPercentage"),
+        "bar:Battery indicator/Show battery percentage": root.optionSwitch("bar.battery.showPercentage"),
         "bar:Battery/Show charging": root.optionSwitch("bar.battery.showCharging"),
-        "interface:Dock/Magnify": root.optionSwitch("dock.magnify"),
+        "interface:Dock/Dock magnification": root.optionSwitch("dock.magnify"),
         "interface:Dock/Magnification": root.optionScaledSpin("dock.magnification", 110, 220, 10, 100),
-        "bar:Resources/Style": root.optionSelect("bar.resources.style", [
+        "bar:Resources/Resources style": root.optionSelect("bar.resources.style", [
             { displayName: Translation.tr("Filled"), icon: "incomplete_circle", value: "filled" },
             { displayName: Translation.tr("Outline"), icon: "circles", value: "outline" },
             { displayName: Translation.tr("Text"), icon: "text_fields", value: "text" }
@@ -410,7 +410,7 @@ Singleton {
         ),
 
 
-        "general:Format": root.select(
+        "general:Time format": root.select(
             () => Config.options.time.format,
             value => {
                 const hyprlock = FileUtils.trimFileProtocol(Directories.config) + "/hypr/hyprlock.conf";
@@ -426,15 +426,15 @@ Singleton {
         ),
         "general:Second precision": root.toggle(() => Config.options.time.secondPrecision, v => Config.options.time.secondPrecision = v),
         "general:Show date": root.toggle(() => Config.options.time.showDate, v => Config.options.time.showDate = v),
-        "general:Low warning": root.spin(() => Config.options.battery.low, v => Config.options.battery.low = v, 0, 100, 5),
-        "general:Critical warning": root.spin(() => Config.options.battery.critical, v => Config.options.battery.critical = v, 0, 100, 5),
+        "general:Low battery warning": root.spin(() => Config.options.battery.low, v => Config.options.battery.low = v, 0, 100, 5),
+        "general:Critical battery warning": root.spin(() => Config.options.battery.critical, v => Config.options.battery.critical = v, 0, 100, 5),
         "general:Automatic suspend": root.toggle(() => Config.options.battery.automaticSuspend, v => Config.options.battery.automaticSuspend = v),
-        "general:Full warning": root.spin(() => Config.options.battery.full, v => Config.options.battery.full = v, 0, 101, 5),
+        "general:Full battery warning": root.spin(() => Config.options.battery.full, v => Config.options.battery.full = v, 0, 101, 5),
         "general:Earbang protection": root.toggle(() => Config.options.audio.protection.enable, v => Config.options.audio.protection.enable = v),
         "general:Max allowed increase": root.spin(() => Config.options.audio.protection.maxAllowedIncrease, v => Config.options.audio.protection.maxAllowedIncrease = v, 0, 100, 2),
         "general:Volume limit": root.spin(() => Config.options.audio.protection.maxAllowed, v => Config.options.audio.protection.maxAllowed = v, 0, 154, 2),
-        "general:Sounds/Battery": root.toggle(() => Config.options.sounds.battery, v => Config.options.sounds.battery = v),
-        "general:Sounds/Pomodoro": root.toggle(() => Config.options.sounds.pomodoro, v => Config.options.sounds.pomodoro = v),
+        "general:Sounds/Low-battery sound": root.toggle(() => Config.options.sounds.battery, v => Config.options.sounds.battery = v),
+        "general:Sounds/Pomodoro sound": root.toggle(() => Config.options.sounds.pomodoro, v => Config.options.sounds.pomodoro = v),
         "general:Hide clipboard images copied from sussy sources": root.toggle(() => Config.options.workSafety.enable.clipboard, v => Config.options.workSafety.enable.clipboard = v),
         "general:Hide sussy/anime wallpapers": root.toggle(() => Config.options.workSafety.enable.wallpaper, v => Config.options.workSafety.enable.wallpaper = v),
 
@@ -449,10 +449,10 @@ Singleton {
         "services:Enable GPS based location": root.toggle(() => Config.options.bar.weather.enableGPS, v => Config.options.bar.weather.enableGPS = v),
         "services:Fahrenheit unit": root.toggle(() => Config.options.bar.weather.useUSCS, v => Config.options.bar.weather.useUSCS = v),
 
-        "services:Total duration timeout (s)": root.spin(() => Config.options.musicRecognition.timeout, v => Config.options.musicRecognition.timeout = v, 10, 100, 2),
-        "services:Polling interval (s)": root.spin(() => Config.options.musicRecognition.interval, v => Config.options.musicRecognition.interval = v, 2, 10, 1),
+        "services:Music recognition timeout (s)": root.spin(() => Config.options.musicRecognition.timeout, v => Config.options.musicRecognition.timeout = v, 10, 100, 2),
+        "services:Music recognition interval (s)": root.spin(() => Config.options.musicRecognition.interval, v => Config.options.musicRecognition.interval = v, 2, 10, 1),
         "services:Check interval (mins)": root.spin(() => Config.options.updates.checkInterval, v => Config.options.updates.checkInterval = v, 60, 1440, 60),
-        "services:Polling interval (m)": root.spin(() => Config.options.bar.weather.fetchInterval, v => Config.options.bar.weather.fetchInterval = v, 5, 50, 5),
+        "services:Weather polling interval (m)": root.spin(() => Config.options.bar.weather.fetchInterval, v => Config.options.bar.weather.fetchInterval = v, 5, 50, 5),
 
         "hyprland:Numlock by default": hyprSwitch(() => root.hypr.input.numlock, v => root.hypr.input.numlock = v, "input:numlock_by_default"),
         "hyprland:Natural scroll": hyprSwitch(() => root.hypr.input.touchpad.naturalScroll, v => root.hypr.input.touchpad.naturalScroll = v, "input:touchpad:natural_scroll"),
@@ -460,7 +460,7 @@ Singleton {
         "hyprland:Clickfinger behavior": hyprSwitch(() => root.hypr.input.touchpad.clickfingerBehavior, v => root.hypr.input.touchpad.clickfingerBehavior = v, "input:touchpad:clickfinger_behavior"),
         "hyprland:Blur": hyprSwitch(() => root.hypr.decoration.blur.enabled, v => root.hypr.decoration.blur.enabled = v, "decoration:blur:enabled"),
         "hyprland:Focus on activate": hyprSwitch(() => root.hypr.misc.focusOnActivate, v => root.hypr.misc.focusOnActivate = v, "misc:focus_on_activate"),
-        "hyprland:Enable": hyprSwitch(() => root.hypr.animations.enable, v => root.hypr.animations.enable = v, "animations:enabled"),
+        "hyprland:Enable animations": hyprSwitch(() => root.hypr.animations.enable, v => root.hypr.animations.enable = v, "animations:enabled"),
         "hyprland:Custom border colors": root.toggle(
             () => root.hypr.general.borderColor.enable,
             value => {
@@ -507,7 +507,7 @@ Singleton {
                 { displayName: Translation.tr("Explicit"), icon: "ads_click", value: 3 }
             ]
         ),
-        "hyprland:Presets": root.select(
+        "hyprland:Animation presets": root.select(
             () => root.hypr.animations.animation,
             value => {
                 root.hypr.animations.animation = value;

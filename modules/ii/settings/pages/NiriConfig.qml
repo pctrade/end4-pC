@@ -619,7 +619,7 @@ rm -f "$tmp"`]
 
                 ConfigSwitch {
                     buttonIcon: "keyboard_hide"
-                    text: Translation.tr("Hide while typing")
+                    text: Translation.tr("Hide cursor while typing")
                     checked: NiriConfig.options.cursor.hideWhenTyping
                     onCheckedChanged: {
                         if (checked === NiriConfig.options.cursor.hideWhenTyping) return
@@ -637,7 +637,7 @@ rm -f "$tmp"`]
             GroupedList {
                 ConfigSwitch {
                     buttonIcon: "check"
-                    text: Translation.tr("Enable")
+                    text: Translation.tr("Enable animations")
                     checked: NiriConfig.options.animations.enable
                     onCheckedChanged: {
                         if (checked === NiriConfig.options.animations.enable) return

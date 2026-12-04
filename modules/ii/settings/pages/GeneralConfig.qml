@@ -135,7 +135,7 @@ ContentPage {
                 ConfigComboBox {
                     Layout.fillWidth: true
                     buttonIcon: "terminal"
-                    text: Translation.tr("Monospace font")
+                    text: Translation.tr("App monospace font")
                     fieldWidth: 260
                     fixedWidth: true
                     searchable: true
@@ -145,7 +145,7 @@ ContentPage {
                 }
                 ConfigSpinBox {
                     icon: "format_size"
-                    text: Translation.tr("Monospace font size")
+                    text: Translation.tr("App monospace font size")
                     value: SystemAppearance.monoSize
                     from: 8
                     to: 20
@@ -236,7 +236,7 @@ ContentPage {
             GroupedList {
                 Layout.topMargin: -2
                 ConfigSelectionArray {
-                    text: Translation.tr("Format")
+                    text: Translation.tr("Time format")
                     icon: "schedule"
                     currentValue: Config.options.time.format
                     onSelected: newValue => {
@@ -296,14 +296,14 @@ ContentPage {
         ContentSection {
             icon: "mouse"
             shape: MaterialShape.Shape.Cookie7Sided
-            title: Translation.tr("Device batteries")
+            title: Translation.tr("Bluetooth device batteries")
 
             GroupedList {
                 ConfigRow {
                     uniform: true
                     ConfigSpinBox {
                         icon: "warning"
-                        text: Translation.tr("Low warning")
+                        text: Translation.tr("Device low warning")
                         value: Config.options.battery.peripheralLow
                         from: 0
                         to: 100
@@ -314,7 +314,7 @@ ContentPage {
                     }
                     ConfigSpinBox {
                         icon: "dangerous"
-                        text: Translation.tr("Critical warning")
+                        text: Translation.tr("Device critical warning")
                         value: Config.options.battery.peripheralCritical
                         from: 0
                         to: 100
@@ -338,7 +338,7 @@ ContentPage {
         ContentSection {
             icon: "battery_android_full"
             shape: MaterialShape.Shape.SemiCircle
-            title: Translation.tr("Battery")
+            title: Translation.tr("Laptop battery")
             visible: Battery.available
 
             GroupedList {
@@ -346,7 +346,7 @@ ContentPage {
                     uniform: true
                     ConfigSpinBox {
                         icon: "warning"
-                        text: Translation.tr("Low warning")
+                        text: Translation.tr("Low battery warning")
                         value: Config.options.battery.low
                         from: 0
                         to: 100
@@ -357,7 +357,7 @@ ContentPage {
                     }
                     ConfigSpinBox {
                         icon: "dangerous"
-                        text: Translation.tr("Critical warning")
+                        text: Translation.tr("Critical battery warning")
                         value: Config.options.battery.critical
                         from: 0
                         to: 100
@@ -379,7 +379,7 @@ ContentPage {
                     }
                     ConfigSpinBox {
                         enabled: Config.options.battery.automaticSuspend
-                        text: Translation.tr("at")
+                        text: Translation.tr("Suspend at (%)")
                         value: Config.options.battery.suspend
                         from: 0
                         to: 100
@@ -393,7 +393,7 @@ ContentPage {
                     uniform: true
                     ConfigSpinBox {
                         icon: "charger"
-                        text: Translation.tr("Full warning")
+                        text: Translation.tr("Full battery warning")
                         value: Config.options.battery.full
                         from: 0
                         to: 101
@@ -454,7 +454,7 @@ ContentPage {
             GroupedList {
                 ConfigSwitch {
                     buttonIcon: "battery_android_full"
-                    text: Translation.tr("Battery")
+                    text: Translation.tr("Low-battery sound")
                     enabled: Battery.available
                     checked: Config.options.sounds.battery
                     onCheckedChanged: {
@@ -463,7 +463,7 @@ ContentPage {
                 }
                 ConfigSwitch {
                     buttonIcon: "av_timer"
-                    text: Translation.tr("Pomodoro")
+                    text: Translation.tr("Pomodoro sound")
                     checked: Config.options.sounds.pomodoro
                     onCheckedChanged: {
                         Config.options.sounds.pomodoro = checked;

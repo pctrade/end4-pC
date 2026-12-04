@@ -290,7 +290,7 @@ ContentPage {
                     uniform: true
                     ConfigSwitch {
                         buttonIcon: "variable_insert"
-                        text: Translation.tr("Show Background")
+                        text: Translation.tr("Show bar background")
                         enabled: Config.options.bar.cornerStyle === 0 || Config.options.bar.cornerStyle === 1
                         checked: Config.options.bar.showBackground
                         onCheckedChanged: { Config.options.bar.showBackground = checked; }
@@ -368,7 +368,7 @@ ContentPage {
 
             GroupedList {
                 ConfigSelectionArray {
-                    text: Translation.tr("Left widget")
+                    text: Translation.tr("Island left widget")
                     icon: "right_panel_open"
                     currentValue: Config.options.bar.dynamicIsland.leftWidget
                     onSelected: newValue => { Config.options.bar.dynamicIsland.leftWidget = newValue; }
@@ -380,7 +380,7 @@ ContentPage {
                     ]
                 }
                 ConfigSelectionArray {
-                    text: Translation.tr("Right widget")
+                    text: Translation.tr("Island right widget")
                     icon: "left_panel_open"
                     currentValue: Config.options.bar.dynamicIsland.rightWidget
                     onSelected: newValue => { Config.options.bar.dynamicIsland.rightWidget = newValue; }
@@ -486,12 +486,12 @@ ContentPage {
             visible: page.isUsed("sysTray")
             GroupedList {
                 ConfigSwitch {
-                    buttonIcon: "keep"; text: Translation.tr("Make icons pinned by default")
+                    buttonIcon: "keep"; text: Translation.tr("Make tray icons pinned by default")
                     checked: Config.options.tray.invertPinnedItems
                     onCheckedChanged: { Config.options.tray.invertPinnedItems = checked; }
                 }
                 ConfigSwitch {
-                    buttonIcon: "colors"; text: Translation.tr("Tint icons")
+                    buttonIcon: "colors"; text: Translation.tr("Tint tray icons")
                     checked: Config.options.tray.monochromeIcons
                     onCheckedChanged: { Config.options.tray.monochromeIcons = checked; }
                 }
@@ -553,7 +553,7 @@ ContentPage {
                 }
                 ConfigSwitch {
                     buttonIcon: "colors"
-                    text: Translation.tr("Colorize icon")
+                    text: Translation.tr("Tint left-sidebar button icon")
                     checked: Config.options.custom.colorizeIcon
                     onCheckedChanged: { Config.options.custom.colorizeIcon = checked }
                 }
@@ -561,7 +561,7 @@ ContentPage {
                     enabled: Config.options.custom.colorizeIcon
                     opacity: enabled ? 1 : 0.4
                     icon: "palette"
-                    text: Translation.tr("Icon color")
+                    text: Translation.tr("Left-sidebar button icon color")
                     options: ["onLayer0", "primary", "secondary", "tertiary", "onPrimaryContainer", "onSecondaryContainer", "onTertiaryContainer"]
                     currentValue: Config.options.custom.iconColor
                     onSelected: newValue => { Config.options.custom.iconColor = newValue }
@@ -577,7 +577,7 @@ ContentPage {
 
             GroupedList {
                 ConfigSelectionArray {
-                    text: Translation.tr("Style")
+                    text: Translation.tr("Divider style")
                     icon: "style"
                     currentValue: Config.options.bar.divider.style
                     onSelected: newValue => { Config.options.bar.divider.style = newValue; }
@@ -590,7 +590,7 @@ ContentPage {
                 ConfigSpinBox {
                     icon: "width"
                     enabled: Config.options.bar.divider.style === "space"
-                    text: Translation.tr("Space width (px)")
+                    text: Translation.tr("Divider space width (px)")
                     value: Config.options.bar.divider.spacing
                     from: 4
                     to: 400
@@ -678,7 +678,7 @@ ContentPage {
             visible: page.isUsed("workspaces")
             GroupedList {
                 ConfigSelectionArray {
-                    text: Translation.tr("Style")
+                    text: Translation.tr("Workspace style")
                     icon: "style"
                     currentValue: Config.options.bar.workspaces.style ?? "default"
                     onSelected: newValue => {
@@ -720,14 +720,14 @@ ContentPage {
                 }
                 ConfigSwitch {
                     enabled: page.defaultWorkspacesDesign
-                    buttonIcon: "award_star"; text: Translation.tr("Show app icons")
+                    buttonIcon: "award_star"; text: Translation.tr("Show app icons in workspaces")
                     checked: Config.options.bar.workspaces.showAppIcons
                     onCheckedChanged: { Config.options.bar.workspaces.showAppIcons = checked; }
                 }
                 ConfigSelectionArray {
                     enabled: page.defaultWorkspacesDesign
                     opacity: page.defaultWorkspacesDesign ? 1 : 0.5
-                    text: Translation.tr("Indicator style")
+                    text: Translation.tr("Workspace indicator style")
                     icon: "page_control"
                     currentValue: Config.options.bar.workspaces.indicatorStyle ?? "icon"
                     onSelected: newValue => {
@@ -743,7 +743,7 @@ ContentPage {
 
         ContentSection {
             icon: "battery_android_full"
-            title: Translation.tr("Battery")
+            title: Translation.tr("Battery indicator")
             visible: page.isUsed("batteryIndicator")
 
             GroupedList {
@@ -767,7 +767,7 @@ ContentPage {
                 }
                 ConfigSwitch {
                     buttonIcon: "percent"
-                    text: Translation.tr("Show percentage")
+                    text: Translation.tr("Show battery percentage")
                     checked: Config.options.bar.battery.showPercentage
                     onCheckedChanged: { Config.options.bar.battery.showPercentage = checked }
                 }
@@ -827,7 +827,7 @@ ContentPage {
                     }
                 }
                 ConfigSelectionArray {
-                    text: Translation.tr("Style")
+                    text: Translation.tr("Resources style")
                     icon: "style"
                     currentValue: Config.options.bar.resources.style
                     onSelected: newValue => { Config.options.bar.resources.style = newValue; }
@@ -838,13 +838,13 @@ ContentPage {
                     ]
                 }
                 ConfigSwitch {
-                    buttonIcon: "decimal_increase"; text: Translation.tr("Show Percentage")
+                    buttonIcon: "decimal_increase"; text: Translation.tr("Show resource percentages")
                     checked: Config.options.bar.resources.showValue
                     onCheckedChanged: { Config.options.bar.resources.showValue = checked; }
                 }
                 ConfigSpinBox {
                     icon: "av_timer"
-                    text: Translation.tr("Polling interval (ms)")
+                    text: Translation.tr("Resources polling interval (ms)")
                     value: Config.options.resources.updateInterval
                     from: 100
                     to: 10000
@@ -932,18 +932,18 @@ ContentPage {
             icon: "tooltip"; title: Translation.tr("Tooltips")
             GroupedList {
                 ConfigSwitch {
-                    buttonIcon: "visibility"; text: Translation.tr("Enable")
+                    buttonIcon: "visibility"; text: Translation.tr("Enable tooltips")
                     checked: Config.options.bar.tooltips.enable
                     onCheckedChanged: { Config.options.bar.tooltips.enable = checked; }
                 }
                 ConfigSwitch {
-                    buttonIcon: "ads_click"; text: Translation.tr("Click to show")
+                    buttonIcon: "ads_click"; text: Translation.tr("Click to show tooltips")
                     checked: Config.options.bar.tooltips.clickToShow
                     onCheckedChanged: { Config.options.bar.tooltips.clickToShow = checked; }
                     enabled: Config.options.bar.tooltips.enable
                 }
                 ConfigSelectionArray {
-                    text: Translation.tr("Style")
+                    text: Translation.tr("Tooltip style")
                     icon: "tooltip"
                     enabled: Config.options.bar.tooltips.enable
                     currentValue: Config.options.bar.tooltips.style

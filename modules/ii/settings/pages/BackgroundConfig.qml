@@ -183,7 +183,7 @@ ContentPage {
                 ConfigSwitch {
                     id: syncWallpaperSwitch
                     buttonIcon: "sync"
-                    text: Translation.tr("Use same wallpaper for both")
+                    text: Translation.tr("Use same wallpaper for desktop and lock screen")
                     checked: Config.options.background.lockWall === ""
                     onCheckedChanged: {
                         if (checked) {
@@ -203,7 +203,7 @@ ContentPage {
 
                 ConfigSwitch {
                     buttonIcon: "blur_on"
-                    text: Translation.tr("Blur wall")
+                    text: Translation.tr("Blur desktop wallpaper")
                     checked: Config.options.background.showBlur
                     onCheckedChanged: {
                         Config.options.background.showBlur = checked;
@@ -212,7 +212,7 @@ ContentPage {
 
                 ConfigSlider {
                     Layout.fillWidth: true
-                    text: Translation.tr("Blur Size")
+                    text: Translation.tr("Wallpaper blur size")
                     value: Config.options.background.blurRadius ?? 32
                     usePercentTooltip: false
                     buttonIcon: "aspect_ratio"
@@ -264,7 +264,7 @@ ContentPage {
                 ConfigComboBox {
                     Layout.fillWidth: true
                     buttonIcon: "texture"
-                    text: Translation.tr("Transitions")
+                    text: Translation.tr("Wallpaper transitions")
                     fieldWidth: 50
                     model: [
                         { displayName: Translation.tr("None"), icon: "block", value: "" },
@@ -334,7 +334,7 @@ ContentPage {
                     ConfigSwitch {
                         Layout.fillWidth: true
                         buttonIcon: "check"
-                        text: Translation.tr("Enable")
+                        text: Translation.tr("Enable centered wallpaper")
                         checked: Config.options.background.centeredWallpaper
                         onClicked: {
                             Config.options.background.centeredWallpaper = !Config.options.background.centeredWallpaper;
@@ -343,7 +343,7 @@ ContentPage {
                     ConfigSwitch {
                         Layout.fillWidth: true
                         buttonIcon: "lock"
-                        text: Translation.tr("Show only when locked")
+                        text: Translation.tr("Centered wallpaper only when locked")
                         checked: Config.options.background.centeredWallpaperOnlyWhenLocked
                         onCheckedChanged: {
                             Config.options.background.centeredWallpaperOnlyWhenLocked = checked;
@@ -373,7 +373,7 @@ ContentPage {
                     ColorSelectionArray {
                         visible: Config.options.background.centeredWallpaper
                         icon: "palette"
-                        text: Translation.tr("Background Color")
+                        text: Translation.tr("Centered wallpaper background")
                         currentValue: Config.options.background.centeredWallpaperColor
                         onSelected: newValue => {
                             Config.options.background.centeredWallpaperColor = newValue
@@ -381,7 +381,7 @@ ContentPage {
                     }
                     ConfigSlider {
                         visible: Config.options.background.centeredWallpaper
-                        text: Translation.tr("Size")
+                        text: Translation.tr("Centered wallpaper size")
                         value: Config.options.background.centeredWallpaperSize
                         usePercentTooltip: false
                         buttonIcon: "aspect_ratio"
@@ -404,7 +404,7 @@ ContentPage {
             GroupedList {
                 ConfigSwitch {
                     buttonIcon: "dashboard"
-                    text: Translation.tr("Enable")
+                    text: Translation.tr("Enable multiple wallpapers")
                     checked: Config.options.background.collage.enable
                     onCheckedChanged: {
                         if (checked && !Config.options.background.collage.enable) Collage.reset()
@@ -414,7 +414,7 @@ ContentPage {
                 ConfigComboBox {
                     Layout.fillWidth: true
                     buttonIcon: "dashboard_customize"
-                    text: Translation.tr("Layout")
+                    text: Translation.tr("Tile layout")
                     fieldWidth: 220
                     fixedWidth: true
                     model: Collage.presetOptions
@@ -423,7 +423,7 @@ ContentPage {
                 }
                 ConfigSpinBox {
                     icon: "space_bar"
-                    text: Translation.tr("Spacing")
+                    text: Translation.tr("Tile spacing")
                     value: Config.options.background.collage.gap
                     from: 0
                     to: 80
@@ -432,7 +432,7 @@ ContentPage {
                 }
                 ConfigSpinBox {
                     icon: "crop_free"
-                    text: Translation.tr("Outer margin")
+                    text: Translation.tr("Tile outer margin")
                     value: Config.options.background.collage.margin
                     from: 0
                     to: 120
@@ -441,7 +441,7 @@ ContentPage {
                 }
                 ConfigSpinBox {
                     icon: "rounded_corner"
-                    text: Translation.tr("Corner radius")
+                    text: Translation.tr("Tile corner radius")
                     value: Config.options.background.collage.radius
                     from: 0
                     to: 80
@@ -497,7 +497,7 @@ ContentPage {
                 ConfigSwitch {
                     Layout.fillWidth: false
                     buttonIcon: "check"
-                    text: Translation.tr("Enable")
+                    text: Translation.tr("Enable desktop clock")
                     checked: Config.options.background.widgets.clock.enable
                     onCheckedChanged: {
                         Config.options.background.widgets.clock.enable = checked;
@@ -506,7 +506,7 @@ ContentPage {
 
                 ConfigSwitch {
                     buttonIcon: "lock_clock"
-                    text: Translation.tr("Show only when locked")
+                    text: Translation.tr("Clock only when locked")
                     enabled: WM.compositor !== "niri"
                     checked: Config.options.background.widgets.clock.showOnlyWhenLocked
                     onCheckedChanged: {
@@ -610,7 +610,7 @@ ContentPage {
                         uniform: true
                         ConfigSwitch {
                             buttonIcon: "vertical_distribute"
-                            text: Translation.tr("Vertical")
+                            text: Translation.tr("Vertical clock")
                             checked: Config.options.background.widgets.clock.digital.vertical
                             onCheckedChanged: { Config.options.background.widgets.clock.digital.vertical = checked }
                         }
@@ -642,7 +642,7 @@ ContentPage {
                     ConfigSwitch {
                         id: autoColorSwitch
                         buttonIcon: "auto_awesome"
-                        text: Translation.tr("Automatic colors")
+                        text: Translation.tr("Automatic clock colors")
                         checked: Config.options.background.widgets.clock.color === ""
                         onCheckedChanged: {
                             if (checked) {
@@ -653,7 +653,7 @@ ContentPage {
 
                     ColorSelectionArray {
                         icon: "palette"
-                        text: Translation.tr("Color")
+                        text: Translation.tr("Clock color")
                         currentValue: Config.options.background.widgets.clock.color
                         onSelected: newValue => {
                             Config.options.background.widgets.clock.color = newValue
@@ -750,7 +750,7 @@ ContentPage {
 
                     ConfigSpinBox {
                         icon: "add_triangle"
-                        text: Translation.tr("Sides")
+                        text: Translation.tr("Cookie clock sides")
                         value: Config.options.background.widgets.clock.cookie.sides
                         from: 0
                         to: 40
@@ -1000,7 +1000,7 @@ ContentPage {
                 GroupedList {
                     ConfigSwitch {
                         buttonIcon: "check"
-                        text: Translation.tr("Enable")
+                        text: Translation.tr("Enable quote")
                         checked: Config.options.background.widgets.clock.quote.enable
                         onCheckedChanged: {
                             Config.options.background.widgets.clock.quote.enable = checked;
@@ -1020,7 +1020,7 @@ ContentPage {
                         Layout.fillWidth: true
                         fieldWidth: 300
                         buttonIcon: "format_quote"
-                        text: Translation.tr("Quote")
+                        text: Translation.tr("Quote text")
                         placeholderText: Translation.tr("Quote")
                         value: Config.options.background.widgets.clock.quote.text
                         onValueChanged: {
@@ -1048,7 +1048,7 @@ ContentPage {
                 ConfigSwitch {
                     Layout.fillWidth: true
                     buttonIcon: "check"
-                    text: Translation.tr("Enable")
+                    text: Translation.tr("Enable custom image")
                     checked: Config.options.background.widgets.customImage.enable
                     onCheckedChanged: {
                         Config.options.background.widgets.customImage.enable = checked;
@@ -1110,14 +1110,14 @@ ContentPage {
                 ConfigSwitch {
                     Layout.fillWidth: true
                     buttonIcon: "check"
-                    text: Translation.tr("Enable")
+                    text: Translation.tr("Enable visualizer")
                     checked: settingsVisualizer.entry.enable
                     onCheckedChanged: {
                         settingsVisualizer.entry.enable = checked;
                     }
                 }
                 ConfigSelectionArray {
-                    text: Translation.tr("Style")
+                    text: Translation.tr("Visualizer style")
                     icon: "style"
                     currentValue: settingsVisualizer.entry.style
                     onSelected: newValue => {
@@ -1153,7 +1153,7 @@ ContentPage {
                 }
 
                 ConfigSelectionArray {
-                    text: Translation.tr("Colors")
+                    text: Translation.tr("Visualizer colors")
                     icon: "palette"
                     enabled: settingsVisualizer.entry.style !== "bars"
                     currentValue: settingsVisualizer.entry.colorSource
@@ -1175,7 +1175,7 @@ ContentPage {
                 }
         
                 ConfigSlider {
-                    text: Translation.tr("Sensitivity (%)")
+                    text: Translation.tr("Visualizer sensitivity (%)")
                     buttonIcon: "tune"
                     usePercentTooltip: false
                     enabled: settingsVisualizer.entry.style !== "bars"
@@ -1188,7 +1188,7 @@ ContentPage {
                     }
                 }
                 ConfigSlider {
-                    text: Translation.tr("Height")
+                    text: Translation.tr("Visualizer height")
                     buttonIcon: "height"
                     usePercentTooltip: false
                     enabled: settingsVisualizer.entry.style !== "bars" && settingsVisualizer.bandStyle
@@ -1201,7 +1201,7 @@ ContentPage {
                     }
                 }
                 ConfigSlider {
-                    text: Translation.tr("Size")
+                    text: Translation.tr("Visualizer size")
                     buttonIcon: "aspect_ratio"
                     usePercentTooltip: false
                     enabled: settingsVisualizer.entry.style === "ring"
@@ -1228,7 +1228,7 @@ ContentPage {
                 ConfigSwitch {
                     Layout.fillWidth: true
                     buttonIcon: "check"
-                    text: Translation.tr("Enable")
+                    text: Translation.tr("Enable desktop text")
                     checked: settingsCustomText.entry.enable
                     onCheckedChanged: {
                         settingsCustomText.entry.enable = checked;
@@ -1237,7 +1237,7 @@ ContentPage {
                 ConfigSwitch {
                     Layout.fillWidth: true
                     buttonIcon: "shadow"
-                    text: Translation.tr("Shadow")
+                    text: Translation.tr("Text shadow")
                     checked: settingsCustomText.entry.shadow
                     onCheckedChanged: {
                         settingsCustomText.entry.shadow = checked;
@@ -1323,7 +1323,7 @@ ContentPage {
                     }
 
                     ConfigSelectionArray {
-                        text: Translation.tr("Alignment")
+                        text: Translation.tr("Text alignment")
                         icon: "format_align_center"
                         currentValue: settingsCustomText.entry.alignment
                         onSelected: newValue => {
@@ -1358,7 +1358,7 @@ ContentPage {
                     ConfigSwitch {
                         id: customTextAutoColorSwitch
                         buttonIcon: "auto_awesome"
-                        text: Translation.tr("Automatic colors")
+                        text: Translation.tr("Automatic text colors")
                         checked: settingsCustomText.entry.color === ""
                         onCheckedChanged: {
                             if (checked) {
@@ -1369,7 +1369,7 @@ ContentPage {
 
                     ColorSelectionArray {
                         icon: "palette"
-                        text: Translation.tr("Color")
+                        text: Translation.tr("Text color")
                         currentValue: settingsCustomText.entry.color
                         onSelected: newValue => {
                             settingsCustomText.entry.color = newValue

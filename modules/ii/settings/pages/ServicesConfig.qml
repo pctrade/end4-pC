@@ -57,7 +57,7 @@ ContentPage {
             GroupedList {
                 ConfigSpinBox {
                     icon: "timer_off"
-                    text: Translation.tr("Total duration timeout (s)")
+                    text: Translation.tr("Music recognition timeout (s)")
                     value: Config.options.musicRecognition.timeout
                     from: 10
                     to: 100
@@ -68,7 +68,7 @@ ContentPage {
                 }
                 ConfigSpinBox {
                     icon: "av_timer"
-                    text: Translation.tr("Polling interval (s)")
+                    text: Translation.tr("Music recognition interval (s)")
                     value: Config.options.musicRecognition.interval
                     from: 2
                     to: 10
@@ -263,7 +263,7 @@ ContentPage {
                         Layout.fillWidth: true
                         fieldWidth: 320
                         buttonIcon: "travel_explore"
-                        text: Translation.tr("Base URL")
+                        text: Translation.tr("Web search base URL")
                         value: Config.options.search.engineBaseUrl
                         onValueChanged: {
                             baseUrlDebounceTimer.restart();
@@ -476,7 +476,7 @@ ContentPage {
                 }
                 ConfigSpinBox {
                     icon: "av_timer"
-                    text: Translation.tr("Polling interval (m)")
+                    text: Translation.tr("Weather polling interval (m)")
                     value: Config.options.bar.weather.fetchInterval
                     from: 5
                     to: 50

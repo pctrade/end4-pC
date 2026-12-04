@@ -1177,7 +1177,7 @@ ContentPage {
             GroupedList {
                 ConfigSwitch {
                     buttonIcon: "check"
-                    text: Translation.tr("Enable")
+                    text: Translation.tr("Enable animations")
                     checked: Config.options.hyprland.animations.enable
                     onCheckedChanged: {
                         if (checked === Config.options.hyprland.animations.enable) return
@@ -1186,7 +1186,7 @@ ContentPage {
                     }
                 }
                 ConfigSelectionArray {
-                    text: Translation.tr("Presets")
+                    text: Translation.tr("Animation presets")
                     icon: "present_to_all"
                     currentValue: Config.options.hyprland.animations.animation
                     onSelected: newValue => {
