@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs
+import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.widgets.widgetCanvas
@@ -43,12 +44,32 @@ Item {
         interval: 300
         onTriggered: root._layout()
     }
+    function savePosition(widget) {
+        WidgetPositions.set(WidgetPositions.currentWallpaper, root.screen.name, widget.configEntryName, [widget.x, widget.y]);
+    }
+    Connections {
+        target: WidgetPositions
+        function onPositionsChanged() { root.requestLayout(); }   // e.g. reset
+    }
     function _layout() {
         const all = [];
         for (let i = 0; i < widgetRepeater.count; i++) {
             const w = widgetRepeater.itemAt(i)?.item;
             if (w && "placer" in w)
                 all.push(w);
+        }
+        // spots you dragged widgets to on this wallpaper
+        for (const w of all) {
+            if (w.placementStrategy === "free")
+                continue;
+            const xy = WidgetPositions.get(WidgetPositions.currentWallpaper, root.screen.name, w.configEntryName);
+            if (xy) {
+                w.movedByHand = true;
+                w.targetX = Math.max(0, Math.min(xy[0], w.scaledScreenWidth - w.width));
+                w.targetY = Math.max(0, Math.min(xy[1], w.scaledScreenHeight - w.height));
+            } else if (w.movedByHand) {
+                w.movedByHand = false;   // forgotten (reset): auto again
+            }
         }
         const auto = all.filter(w => w.placementStrategy !== "free" && !w.movedByHand);
         const path = auto[0]?.wallpaperPath ?? "";

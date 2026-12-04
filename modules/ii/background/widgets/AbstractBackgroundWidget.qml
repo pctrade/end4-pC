@@ -48,8 +48,8 @@ AbstractWidget {
         root.z = Qt.binding(() => root.targetZ);
     }
 
-    // An auto-placed widget you drag keeps that spot (and the others work around it) until the wallpaper
-    // or its placement setting changes; nothing is saved to the config.
+    // An auto-placed widget you drag keeps that spot, remembered for this wallpaper (WidgetPositions);
+    // the others are auto-placed around it.
     property bool movedByHand: false
     function commitPosition() {
         if (root.placer && root.placementStrategy !== "free") {
@@ -57,6 +57,7 @@ AbstractWidget {
                 root.movedByHand = true;
                 root.targetX = root.x;
                 root.targetY = root.y;
+                root.placer.savePosition(root);
             }
             root.restoreXYBinding();
             return;
