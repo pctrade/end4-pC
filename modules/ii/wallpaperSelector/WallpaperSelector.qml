@@ -138,7 +138,7 @@ Scope {
                 id: previewStrip
                 visible: Kpopping.previewActive
                 anchors.centerIn: parent
-                height: Appearance.sizes.barHeight - 4   // as tall as the bar's centre pill it covers
+                height: Appearance.sizes.baseBarHeight - 8   // the bar's centre pill: 4 px in from the bar's edges (BarGroup)
                 padding: 2
                 focus: Kpopping.previewActive
                 // opaque: it covers the bar's centre pill
@@ -159,27 +159,24 @@ Scope {
                     font.pixelSize: Appearance.font.pixelSize.small
                 }
                 IconToolbarButton {
-                    implicitWidth: 32
-                    implicitHeight: 32
+                    implicitWidth: 28
+                    implicitHeight: 28
                     enabled: !Kpopping.previewPending
                     text: "aspect_ratio"
                     onClicked: WallpaperFit.next()
-                    StyledToolTip { text: Translation.tr("Fit: Fill, Fit, Center, Stretch (Super+Alt+F)") }
                 }
                 IconToolbarButton {
-                    implicitWidth: 32
-                    implicitHeight: 32
+                    implicitWidth: 28
+                    implicitHeight: 28
                     enabled: !Kpopping.previewPending
                     text: "check"
                     onClicked: Kpopping.savePreview()
-                    StyledToolTip { text: Translation.tr("Keep: save and set as wallpaper (Enter)") }
                 }
                 IconToolbarButton {
-                    implicitWidth: 32
-                    implicitHeight: 32
+                    implicitWidth: 28
+                    implicitHeight: 28
                     text: "close"
                     onClicked: Kpopping.discardPreview()
-                    StyledToolTip { text: Translation.tr("Back to your wallpaper and the picker (Esc)") }
                 }
             }
         }

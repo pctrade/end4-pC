@@ -588,10 +588,11 @@ Singleton {
     }
 
     function _setWallpaper(path) {
-        // like the local grid: drop the preview first, so the switch plays the real transition
+        // apply first, then drop the preview: the background goes straight from the preview to the
+        // saved copy (same picture) instead of flashing back to your old wallpaper in between
+        Wallpapers.apply(path, Appearance.m3colors.darkmode);
         Wallpapers.stopPreview();
         _clearPreview();
-        Wallpapers.select(path, Appearance.m3colors.darkmode);
     }
 
     // ── desktop preview ─────────────────────────────────────────────────
