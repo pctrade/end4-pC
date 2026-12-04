@@ -9,6 +9,8 @@ Item { // Model indicator
     property string icon: "api"
     property string text: ""
     property string tooltipText: ""
+    property bool clickable: false
+    signal clicked()
     implicitHeight: rowLayout.implicitHeight + 4 * 2
     implicitWidth: rowLayout.implicitWidth + 4 * 2
 
@@ -36,6 +38,8 @@ Item { // Model indicator
         sourceComponent: MouseArea {
             id: mouseArea
             hoverEnabled: true
+            cursorShape: root.clickable ? Qt.PointingHandCursor : Qt.ArrowCursor
+            onClicked: if (root.clickable) root.clicked()
 
             StyledToolTip {
                 id: toolTip

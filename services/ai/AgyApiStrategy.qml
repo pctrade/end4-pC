@@ -1,4 +1,5 @@
 import QtQuick
+import qs.modules.common
 
 /**
  * Antigravity CLI (`agy`) as a sidebar model: an agent that looks things up on this computer itself
@@ -10,6 +11,9 @@ ApiStrategy {
 
     property string conversationId: ""
     property string prompt: ""
+    property string family: ""                      // picker entry's agy model family ("" = agy's default)
+    property var modelIds: []                       // from `agy models` (Ai.qml)
+    readonly property string effort: Persistent.states.ai.agyEffort
     property string answer: ""     // agent text so far (all its response steps)
     property int answerStep: -1
     property string lastTool: ""
@@ -33,26 +37,57 @@ ApiStrategy {
     function buildEndpoint(model) { return ""; }
     function buildAuthorizationHeader(apiKeyEnvVarName) { return ""; }
 
+    // family + effort -> an agy model id: that effort, else the nearest one the family has
+    function modelId() {
+        if (!strategy.family || strategy.modelIds.includes(strategy.family)) return strategy.family;
+        const order = ["low", "medium", "high", "xhigh"];
+        const want = Math.max(0, order.indexOf(strategy.effort));
+        const byDistance = order.map((e, i) => ({ e, d: Math.abs(i - want) + (i > want ? 0.5 : 0) })).sort((a, b) => a.d - b.d);
+        for (const c of byDistance) {
+            if (strategy.modelIds.includes(`${strategy.family}-${c.e}`)) return `${strategy.family}-${c.e}`;
+        }
+        return strategy.family;
+    }
+
     function buildRequestData(model, messages, systemPrompt, temperature, tools, filePath) {
-        const users = messages.filter(m => m.role === "user");
+        strategy.family = model.model === "agy" ? "" : model.model;
+        const last = messages.length > 0 ? messages[messages.length - 1] : null;
+        if (last && last.functionName === "run_shell_command" && strategy.conversationId !== "") {
+            // The user answered a proposed change: tell agy what happened so it can check and report
+            const rejected = (last.functionResponse ?? "").includes("rejected by user");
+            strategy.prompt = rejected
+                ? "[The user rejected the proposed change; nothing ran.] Acknowledge briefly; offer another way only if there is one."
+                : "[The user approved the proposed change and it ran. Its output:]\n" + (last.functionResponse ?? "")
+                  + "\n[Check with read-only commands that it worked, then tell the user the result in 1-3 sentences.]";
+            return {};
+        }
+        const users = messages.filter(m => m.role === "user" && !m.functionName);
         const question = users.length > 0 ? users[users.length - 1].rawContent || users[users.length - 1].content : "";
         // First turn of an agy conversation: say where it is and what it may do (the chat's system prompt
         // with the settings list comes along). Follow-ups continue the conversation, so just the question.
         strategy.prompt = strategy.conversationId !== "" ? question
             : "[From the desktop's AI sidebar, not typed by the user]\n"
               + "You are the AI in the user's desktop sidebar. Answer questions about this computer and its setup by "
-              + "looking things up yourself (read files, run read-only commands) instead of guessing. Never change, "
-              + "create or delete anything, and don't write plans or files: only commands like cat, ls, grep, find, jq "
-              + "and read-only hyprctl/systemctl/git queries are allowed, others are refused. Their setup notes: "
-              + "~/end4-pc-setup.md and ~/AGENTS.md. Answer briefly in plain markdown.\n\n"
+              + "looking things up yourself (read files, run read-only commands) instead of guessing. You can't change, "
+              + "create or delete anything yourself and must not write plans or files: only commands like cat, ls, grep, "
+              + "find, jq and read-only hyprctl/systemctl/git queries are allowed, others are refused. Their setup notes: "
+              + "~/end4-pc-setup.md and ~/AGENTS.md (follow its rules, e.g. Hyprland changes go only in "
+              + "~/.config/hypr/custom/*.lua, shell settings in ~/.config/illogical-impulse/config.json).\n"
+              + "When the user asks you to change something: investigate first, then say in 1-3 sentences exactly what you "
+              + "will change and how that does what they asked, and end your reply with ONE fenced block:\n"
+              + "```proposed-change\n<the bash commands that make the change>\n```\n"
+              + "The desktop shows it to the user with Approve/Reject; if approved it runs and you get its output. Keep "
+              + "changes minimal and reversible (back up a file before editing it). Answer briefly in plain markdown.\n\n"
               + systemPrompt + "\n\n[Question]\n" + question;
         return {};
     }
 
     function finalizeScriptContent(scriptContent) {
         const settings = { permissions: { allow: strategy.allowedCommands.map(c => `command(${c})`) } };
+        const id = strategy.modelId();
         return "#!/usr/bin/env bash\ncd \"$HOME\" || exit 1\n"
             + "exec agy -p " + shellQuote(strategy.prompt)
+            + (id ? " --model " + shellQuote(id) : " --effort " + shellQuote(strategy.effort))
             + " --output-format stream-json --print-timeout 300s"
             + " --settings " + shellQuote(JSON.stringify(settings))
             + (strategy.conversationId ? " --conversation " + shellQuote(strategy.conversationId) : "")
@@ -103,6 +138,14 @@ ApiStrategy {
             if (strategy.answer.trim().length === 0 && r.response) strategy.answer = r.response;
             if (r.status && r.status !== "SUCCESS" && strategy.answer.trim().length === 0) strategy.answer = `agy: ${r.status}`;
             strategy.lastTool = "";
+            // A proposed change: show the explanation, hand the commands to the sidebar's Approve/Reject
+            const change = /```proposed-change\n([\s\S]*?)```/.exec(strategy.answer);
+            if (change && change[1].trim().length > 0) {
+                strategy.answer = strategy.answer.replace(change[0], "").trim();
+                strategy.show(message);
+                message.functionName = "run_shell_command";
+                return { finished: true, functionCall: { name: "run_shell_command", args: { command: change[1].trim() } } };
+            }
             strategy.show(message);
             return { finished: true };
         }

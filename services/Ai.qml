@@ -280,7 +280,7 @@ Singleton {
     // - extraParams: Extra parameters to be passed to the model. This is a JSON object.
     property var models: Config.options.policies.ai === 2 ? {} : {
         "agy": aiModelComponent.createObject(this, {
-            "name": "Antigravity (agy)",
+            "name": "Antigravity (agy default)",
             "icon": "google-gemini-symbolic",
             "description": Translation.tr("Agent | Your agy CLI login, no API key\nLooks things up on this computer itself (read-only commands), so it knows your setup. Slower: it investigates first"),
             "homepage": "https://antigravity.google",
@@ -483,7 +483,55 @@ Singleton {
         }
     }
 
+    // Antigravity (agy): one picker entry per model family; the effort (/effort) picks the variant
+    readonly property var agyEfforts: ["low", "medium", "high", "xhigh"]
+    function setAgyEffort(effort) {
+        effort = (effort ?? "").toLowerCase();
+        if (!root.agyEfforts.includes(effort)) {
+            root.addMessage(Translation.tr("Effort is one of: %1 (now %2)").arg(root.agyEfforts.join(", ")).arg(Persistent.states.ai.agyEffort), root.interfaceRole);
+            return;
+        }
+        Persistent.states.ai.agyEffort = effort;
+        root.addMessage(Translation.tr("Effort set to %1").arg(effort), root.interfaceRole);
+    }
+    function cycleAgyEffort() {
+        const i = root.agyEfforts.indexOf(Persistent.states.ai.agyEffort);
+        Persistent.states.ai.agyEffort = root.agyEfforts[(i + 1) % root.agyEfforts.length];
+    }
+    Process {
+        id: getAgyModels
+        running: true
+        command: ["bash", "-c", "command -v agy >/dev/null && agy models 2>/dev/null"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const ids = [], families = {};
+                for (const line of text.split("\n")) {
+                    const [id, name] = line.split("\t");
+                    if (!id || !name) continue;
+                    ids.push(id);
+                    const family = id.replace(/-(low|medium|high|xhigh)$/, "");
+                    families[family] = families[family] ?? name.replace(/\s*\((Low|Medium|High|XHigh)\)$/, "");
+                }
+                root.apiStrategies.agy.modelIds = ids;
+                for (const family in families) {
+                    root.addModel(`agy-${family}`, {
+                        "name": `agy · ${families[family]}`,
+                        "icon": family.startsWith("claude") ? "claude-symbolic" : "google-gemini-symbolic",
+                        "description": Translation.tr("Agent via Antigravity | %1\nLooks things up on this computer itself. Effort: /effort").arg(families[family]),
+                        "homepage": "https://antigravity.google",
+                        "model": family,
+                        "requires_key": false,
+                        "api_format": "agy",
+                    });
+                }
+                root.modelList = Object.keys(root.models);
+            }
+        }
+    }
+
     function refreshLocalModels() {
+        getAgyModels.running = false;
+        getAgyModels.running = true;
         getOllamaModels.running = false;
         getOllamaModels.running = true;
         getVllmModels.running = false;
@@ -872,6 +920,7 @@ Singleton {
         if (!message.functionPending) return;
         message.functionPending = false; // User decided, no more "thinking"
         addFunctionOutputMessage(message.functionName, Translation.tr("Command rejected by user"))
+        if (models[currentModelId]?.api_format === "agy") requester.makeRequest(); // agy acknowledges it
     }
 
     function approveCommand(message: AiMessageData) {

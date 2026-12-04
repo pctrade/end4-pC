@@ -62,6 +62,13 @@ Item {
             }
         },
         {
+            name: "effort",
+            description: Translation.tr("Antigravity (agy) models: low, medium, high or xhigh"),
+            execute: args => {
+                Ai.setAgyEffort(args[0]);
+            }
+        },
+        {
             name: "tool",
             description: Translation.tr("Set the tool to use for the model."),
             execute: args => {
@@ -614,6 +621,13 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                                         description: Translation.tr(`Load chat from %1`).arg(file.target)
                                     };
                                 });
+                            } else if (messageInputField.text.startsWith(`${root.commandPrefix}effort`)) {
+                                root.suggestionQuery = messageInputField.text.split(" ")[1] ?? "";
+                                root.suggestionList = Ai.agyEfforts.filter(e => e.startsWith(root.suggestionQuery.toLowerCase())).map(e => ({
+                                    name: `${messageInputField.text.trim().split(" ").length == 1 ? (root.commandPrefix + "effort ") : ""}${e}`,
+                                    displayName: e,
+                                    description: e === Persistent.states.ai.agyEffort ? Translation.tr("Current") : ""
+                                }));
                             } else if (messageInputField.text.startsWith(`${root.commandPrefix}tool`)) {
                                 root.suggestionQuery = messageInputField.text.split(" ")[1] ?? "";
                                 const toolResults = Fuzzy.go(root.suggestionQuery, Ai.availableTools.map(tool => {
@@ -760,14 +774,31 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                 ]
 
                 ApiInputBoxIndicator {
-                    // Model indicator
+                    // Model indicator: click to pick one (opens /model suggestions)
                     icon: "api"
                     text: Ai.getModel().name
-                    tooltipText: Translation.tr("Current model: %1\nSet it with %2model MODEL").arg(Ai.getModel().name).arg(root.commandPrefix)
+                    tooltipText: Translation.tr("Current model: %1\nClick or type %2model to change it").arg(Ai.getModel().name).arg(root.commandPrefix)
+                    clickable: true
+                    onClicked: {
+                        messageInputField.text = `${root.commandPrefix}model `;
+                        messageInputField.cursorPosition = messageInputField.text.length;
+                        messageInputField.forceActiveFocus();
+                    }
+                }
+
+                ApiInputBoxIndicator {
+                    // Effort indicator (agy models): click to cycle
+                    visible: Ai.getModel().api_format === "agy"
+                    icon: "speed"
+                    text: Persistent.states.ai.agyEffort.charAt(0).toUpperCase() + Persistent.states.ai.agyEffort.slice(1)
+                    tooltipText: Translation.tr("Effort: %1\nClick to change, or %2effort LEVEL").arg(Persistent.states.ai.agyEffort).arg(root.commandPrefix)
+                    clickable: true
+                    onClicked: Ai.cycleAgyEffort()
                 }
 
                 ApiInputBoxIndicator {
                     // Tool indicator
+                    visible: Ai.getModel().api_format !== "agy" // agy brings its own tools
                     icon: "service_toolbox"
                     text: Ai.currentTool.charAt(0).toUpperCase() + Ai.currentTool.slice(1)
                     tooltipText: Translation.tr("Current tool: %1\nSet it with %2tool TOOL").arg(Ai.currentTool).arg(root.commandPrefix)

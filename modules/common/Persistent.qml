@@ -61,6 +61,7 @@ Singleton {
             property JsonObject ai: JsonObject {
                 property string model: "gemini-2.5-flash"
                 property real temperature: 0.5
+                property string agyEffort: "medium" // Antigravity (agy) models: low, medium, high, xhigh
             }
 
             property JsonObject cheatsheet: JsonObject {

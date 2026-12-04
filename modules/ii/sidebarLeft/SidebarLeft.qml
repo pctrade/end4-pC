@@ -357,6 +357,7 @@ Scope { // Scope
     IpcHandler {
         target: "ai"
         function ask(question: string): void { Ai.sendUserMessage(question); }
+        function status(): string { return `model ${Ai.currentModelId}, effort ${Persistent.states.ai.agyEffort}, models: ${Ai.modelList.join(" ")}`; }
     }
 
     IpcHandler {
