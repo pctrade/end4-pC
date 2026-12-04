@@ -81,6 +81,88 @@ Item {
         }
     }
 
+    // Pinned "Section › Subsection" pill: names where you are once the section's own title has scrolled away
+    property Item _hereSection: null
+    property string _hereSub: ""
+
+    function _topOf(item) {
+        return item.mapToItem(flickable.contentItem, 0, 0).y
+    }
+
+    function _subsectionsOf(item, out) {
+        for (let i = 0; i < item.children.length; i++) {
+            const c = item.children[i]
+            if (!c.visible) continue
+            if (c.sectionId === undefined && typeof c.flashTitle === "function" && c.title) out.push(c)
+            else _subsectionsOf(c, out)
+        }
+        return out
+    }
+
+    function _updateHere() {
+        const top = flickable.contentY + herePill.height
+        let section = null
+        for (let i = 0; i < contentColumn.children.length; i++) {
+            const c = contentColumn.children[i]
+            if (c.sectionId !== undefined && c.visible && _topOf(c) < top) section = c
+        }
+        if (section && (flickable.contentY < _topOf(section) || _topOf(section) + section.height < top)) section = null
+        let sub = ""
+        if (section) _subsectionsOf(section, []).forEach(s => { if (_topOf(s) < top) sub = s.title })
+        _hereSection = section
+        _hereSub = sub
+    }
+
+    Connections {
+        target: flickable
+        function onContentYChanged() { root._updateHere() }
+    }
+
+    Rectangle {
+        id: herePill
+        z: 20
+        x: contentColumn.x
+        anchors.top: parent.top
+        anchors.topMargin: 6
+        implicitHeight: 32
+        implicitWidth: hereRow.implicitWidth + 24
+        radius: height / 2
+        color: Appearance.colors.colPrimaryContainer
+        opacity: root._hereSection ? 1 : 0
+        visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: 150 } }
+
+        RowLayout {
+            id: hereRow
+            anchors.centerIn: parent
+            spacing: 8
+
+            MaterialSymbol {
+                visible: text !== ""
+                text: root._hereSection?.icon ?? ""
+                iconSize: 18
+                fill: 1
+                color: Appearance.colors.colOnPrimaryContainer
+            }
+            StyledText {
+                text: (root._hereSection?.title ?? "") + (root._hereSub ? "  ›  " + root._hereSub : "")
+                font.pixelSize: Appearance.font.pixelSize.normal
+                font.weight: Font.DemiBold
+                color: Appearance.colors.colOnPrimaryContainer
+            }
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: {
+                _scrollAnim.stop()
+                _scrollAnim.to = root._clampY(root._topOf(root._hereSection) - 24)
+                _scrollAnim.start()
+            }
+        }
+    }
+
     // Search navigation animates independently from direct touchpad movement.
     NumberAnimation {
         id: _scrollAnim

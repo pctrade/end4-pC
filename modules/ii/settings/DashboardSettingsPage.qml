@@ -416,6 +416,16 @@ Item {
         return best;
     }
 
+    // Keep the highlighted section chip on screen, so the section you're in is always named
+    onActiveSectionChanged: Qt.callLater(revealActiveChip)
+    function revealActiveChip() {
+        const i = groupSections.findIndex(sec => sec.index === activeSection);
+        const chip = i >= 0 ? chipsRepeater.itemAt(i) : null;
+        if (!chip || chipsRow.contentWidth <= chipsRow.width) return;
+        chipScroll.to = Math.max(0, Math.min(chipsRow.contentWidth - chipsRow.width, chip.x - (chipsRow.width - chip.width) / 2));
+        chipScroll.restart();
+    }
+
     property string pendingSection: ""
 
     function openSection(groupName, sectionTitle) {
@@ -470,6 +480,8 @@ Item {
             flickableDirection: Flickable.HorizontalFlick
             boundsBehavior: Flickable.StopAtBounds
 
+            NumberAnimation { id: chipScroll; target: chipsRow; property: "contentX"; duration: 220; easing.type: Easing.OutCubic }
+
             WheelHandler {
                 enabled: chipsRow.contentWidth > chipsRow.width
                 acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
@@ -493,6 +505,7 @@ Item {
                 spacing: 8
 
                 Repeater {
+                    id: chipsRepeater
                     model: root.groupSections
 
                     delegate: RippleButton {
