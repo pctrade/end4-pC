@@ -625,6 +625,7 @@ Singleton {
         if (local) {   // already in your library: show that file, nothing to download
             previewPath = local;
             Wallpapers.startPreview(local);
+            _previewColors(local);
         } else {
             previewPath = "";
             _fetch(src, "");
@@ -641,6 +642,7 @@ Singleton {
     function discardPreview() {
         if (!previewActive)
             return;
+        _restoreColors();
         if (previewPath.startsWith(cacheDir))   // a saved file keeps its fit
             WallpaperFit.move(previewPath, "");
         Wallpapers.stopPreview();
@@ -648,7 +650,31 @@ Singleton {
         _goBack();
     }
 
+    // The colour scheme follows the preview: switchwall.sh --noswitch makes colours from an image
+    // without changing the wallpaper. Back (or closing the picker) makes them from your wallpaper
+    // again; Keep applies the photo, which makes its colours anyway.
+    property bool _colorsPreviewed: false
+    function _previewColors(path) {
+        _colorsPreviewed = true;
+        _runColors(["--image", path, "--noswitch"]);
+    }
+    function _restoreColors() {
+        if (!_colorsPreviewed)
+            return;
+        _colorsPreviewed = false;
+        _runColors(["--noswitch"]);   // no image: the wallpaper in config.json
+    }
+    function _runColors(args) {
+        colorProc.running = false;   // a newer preview replaces one still generating
+        colorProc.command = [Directories.wallpaperSwitchScriptPath, "--mode", Appearance.m3colors.darkmode ? "dark" : "light"].concat(args);
+        colorProc.running = true;
+    }
+    Process {
+        id: colorProc
+    }
+
     function _clearPreview() {
+        _colorsPreviewed = false;
         previewSrc = "";
         previewPhoto = null;
         previewPath = "";
@@ -667,6 +693,7 @@ Singleton {
         target: GlobalStates
         function onWallpaperSelectorOpenChanged() {
             if (!GlobalStates.wallpaperSelectorOpen && root.previewActive) {
+                root._restoreColors();
                 if (root.previewPath.startsWith(root.cacheDir))
                     WallpaperFit.move(root.previewPath, "");
                 root._clearPreview();
@@ -741,6 +768,7 @@ Singleton {
             } else if (src === root.previewSrc) {
                 root.previewPath = cached;
                 Wallpapers.startPreview(cached);
+                root._previewColors(cached);
             }
         }
     }
