@@ -7,7 +7,8 @@ import Quickshell.Io
 
 /**
  * Where you dragged auto-placed desktop widgets, per wallpaper and screen (widget_positions.json):
- * { "<wallpaper>": { "<screen>": { "<widget>": [x, y] }, "_look": { "<widget>": { sizeMode, vertical, ... } } } }.
+ * { "<wallpaper>": { "<screen>": { "<widget>": [x, y] }, "_look": { "<widget>": { sizeMode, vertical, ... } },
+ *   "_enabled": { "<widget>": true|false } } }.
  * WidgetsLoader puts them back when that wallpaper is set again; the other widgets are auto-placed around
  * them. The look (size, orientation) is per wallpaper, not per screen, since the config is shared.
  */
@@ -45,6 +46,20 @@ Singleton {
         next[wallpaper] = next[wallpaper] ?? {};
         next[wallpaper]._look = next[wallpaper]._look ?? {};
         next[wallpaper]._look[widget] = look;
+        root._save(next);
+    }
+
+    // which widgets are switched on for this wallpaper
+    function getEnabled(wallpaper) {
+        return root.positions[wallpaper]?._enabled ?? null;
+    }
+
+    function setEnabled(wallpaper, enabled) {
+        if (!wallpaper || JSON.stringify(root.getEnabled(wallpaper)) === JSON.stringify(enabled))
+            return;
+        const next = JSON.parse(JSON.stringify(root.positions));
+        next[wallpaper] = next[wallpaper] ?? {};
+        next[wallpaper]._enabled = enabled;
         root._save(next);
     }
 

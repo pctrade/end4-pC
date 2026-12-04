@@ -44,6 +44,16 @@ Item {
         interval: 300
         onTriggered: root._layout()
     }
+    // which widgets are on, saved per wallpaper whenever you switch one on or off
+    property bool _restoring: false
+    function saveEnabled() {
+        if (root._restoring || !Config.ready)
+            return;
+        const on = {};
+        for (const m of widgetRepeater.model)
+            on[m.key] = !!Config.options.background.widgets[m.key].enable;
+        WidgetPositions.setEnabled(WidgetPositions.currentWallpaper, on);
+    }
     function saveLook(widget) {
         if (widget.lookKeys.length)
             WidgetPositions.setLook(WidgetPositions.currentWallpaper, widget.configEntryName, widget.look);
@@ -62,6 +72,22 @@ Item {
             const w = widgetRepeater.itemAt(i)?.item;
             if (w && "placer" in w)
                 all.push(w);
+        }
+        // widgets you had switched on for this wallpaper
+        const on = WidgetPositions.getEnabled(WidgetPositions.currentWallpaper) ?? {};
+        let toggled = false;
+        root._restoring = true;
+        for (const key in on) {
+            const entry = Config.options.background.widgets[key];
+            if (entry && entry.enable !== on[key]) {
+                entry.enable = on[key];
+                toggled = true;
+            }
+        }
+        root._restoring = false;
+        if (toggled) {
+            root.requestLayout();
+            return;
         }
         // sizes/orientations you picked on this wallpaper; lay out again once the widgets have resized
         let restyled = false;
@@ -155,6 +181,8 @@ Item {
             required property var modelData
 
             property bool enableLoading: true
+            readonly property bool widgetEnabled: Config.options.background.widgets[loaderDelegate.modelData.key].enable
+            onWidgetEnabledChanged: root.saveEnabled()
 
             shown: Config.options.background.widgets[loaderDelegate.modelData.key].enable
                 && loaderDelegate.enableLoading
