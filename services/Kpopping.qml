@@ -588,11 +588,13 @@ Singleton {
     }
 
     function _setWallpaper(path) {
-        // apply first, then drop the preview: the background goes straight from the preview to the
-        // saved copy (same picture) instead of flashing back to your old wallpaper in between
+        // End the preview first: applying closes the picker right away, and its close handler would
+        // otherwise take this for Back and remake the old wallpaper's colours.
+        _clearPreview();
+        // Apply, then drop the preview image: the background goes straight from the preview to the
+        // saved copy (same picture) instead of flashing back to your old wallpaper in between.
         Wallpapers.apply(path, Appearance.m3colors.darkmode);
         Wallpapers.stopPreview();
-        _clearPreview();
     }
 
     // ── desktop preview ─────────────────────────────────────────────────
