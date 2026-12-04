@@ -193,8 +193,8 @@ AbstractBackgroundWidget {
         hoverActive: root.containsMouse
         locked: Config.options.background.widgetsLocked
         onClicked: {
-            root.isVertical = !root.isVertical
-            root.configEntry.vertical = root.isVertical
+            // via the config only: setting isVertical here would cut it off from the config (per-wallpaper restore)
+            root.configEntry.vertical = !root.isVertical
         }
     }
 }

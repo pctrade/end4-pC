@@ -73,7 +73,12 @@ Singleton {
         root._save(next);
     }
 
+    // Saves before the file has loaded would replace it with just the current wallpaper's entry
+    // (the shell re-saves the current set while starting up).
+    property bool ready: false
     function _save(next) {
+        if (!root.ready)
+            return;
         root.positions = next;
         file.setText(JSON.stringify(next, null, 2));
     }
@@ -82,12 +87,19 @@ Singleton {
         id: file
         path: `${Directories.shellConfig}/widget_positions.json`
         printErrors: false
+        watchChanges: true
+        onFileChanged: reload()
         onLoaded: {
             try {
                 root.positions = JSON.parse(text()) || {};
+                root.ready = true;
             } catch (e) {
-                root.positions = {};
+                console.warn("[WidgetPositions] unreadable, not saving over it:", e);
             }
+        }
+        onLoadFailed: error => {
+            if (error === FileViewError.FileNotFound)
+                root.ready = true;
         }
     }
 
