@@ -297,6 +297,23 @@ ContentPage {
                         Config.options.background.wallpaperAnimation = newValue;
                     }
                 }
+
+                ConfigComboBox {
+                    Layout.fillWidth: true
+                    buttonIcon: "aspect_ratio"
+                    text: Translation.tr("Wallpaper fit (all wallpapers)")
+                    description: Translation.tr("Auto fills the screen unless that cuts off over 20% of the image, else shows it whole over a blur. Super+Alt+F changes it for one wallpaper.")
+                    textRole: "display"
+                    model: [
+                        { display: Translation.tr("Auto"), value: "auto" },
+                        { display: Translation.tr("Fill (crop to the screen)"), value: "fill" },
+                        { display: Translation.tr("Fit (whole image)"), value: "fit" },
+                        { display: Translation.tr("Center (original size)"), value: "center" },
+                        { display: Translation.tr("Stretch"), value: "stretch" }
+                    ]
+                    currentValue: Config.options.background.fitMode
+                    onSelected: newValue => { Config.options.background.fitMode = newValue }
+                }
             }
 
             Connections {
@@ -479,6 +496,157 @@ ContentPage {
                             color: Appearance.colors.colOnLayer1
                         }
                     }
+                }
+            }
+        }
+
+        ContentSection {
+            shape: MaterialShape.Shape.Puffy
+            icon: "panorama"
+            title: Translation.tr("Wallpaper selector")
+
+            GroupedList {
+                ConfigSwitch {
+                    buttonIcon: "ad"
+                    text: Translation.tr('Use system file picker')
+                    checked: Config.options.wallpaperSelector.useSystemFileDialog
+                    onCheckedChanged: {
+                        Config.options.wallpaperSelector.useSystemFileDialog = checked;
+                    }
+                }
+
+                ConfigSwitch {
+                    buttonIcon: "home"
+                    text: Translation.tr('Show home directory in quick access')
+                    checked: Config.options.wallpaperSelector.showHomePath
+                    onCheckedChanged: {
+                        Config.options.wallpaperSelector.showHomePath = checked;
+                    }
+                }
+
+                ConfigSwitch {
+                    buttonIcon: "done"
+                    text: Translation.tr('Close after selection')
+                    checked: Config.options.wallpaperSelector.closeAfterSelection
+                    onCheckedChanged: {
+                        Config.options.wallpaperSelector.closeAfterSelection = checked;
+                    }
+                }
+
+                ConfigSwitch {
+                    buttonIcon: "blur_on"
+                    text: Translation.tr('Show blur background')
+                    checked: Config.options.wallpaperSelector.showBlurBackground
+                    onCheckedChanged: {
+                        Config.options.wallpaperSelector.showBlurBackground = checked;
+                    }
+                }
+
+                ConfigSpinBox {
+                    icon: "grid_on"
+                    text: Translation.tr("Columns in grid view")
+                    value: Config.options.wallpaperSelector.columns
+                    from: 3
+                    to: 10
+                    stepSize: 1
+                    onValueChanged: {
+                        Config.options.wallpaperSelector.columns = value;
+                    }
+                }
+
+                ConfigSwitch {
+                    buttonIcon: "search"
+                    text: Translation.tr('Always show search bar')
+                    checked: Config.options.wallpaperSelector.showSearchbar
+                    onCheckedChanged: {
+                        Config.options.wallpaperSelector.showSearchbar = checked;
+                    }
+                }
+                ConfigTextArea {
+                    id: userPathField
+                    Layout.fillWidth: true
+                    buttonIcon: "folder"
+                    text: Translation.tr("Custom Wallpaper Folder")
+                    placeholderText: Translation.tr("e.g., /home/user/Pictures")
+                    fieldWidth: 300
+                    value: Config.options.wallpaperSelector.userPath ?? ""
+
+                    onValueChanged: {
+                        userPathDebounceTimer.restart()
+                    }
+
+                    Timer {
+                        id: userPathDebounceTimer
+                        interval: 1000
+                        running: false
+                        onTriggered: {
+                            Config.options.wallpaperSelector.userPath = userPathField.value
+                        }
+                    }
+                }
+                ConfigTextArea {
+                    id: liveWallpapersPathField
+                    Layout.fillWidth: true
+                    buttonIcon: "video_template"
+                    text: Translation.tr("Live Wallpaper Folder")
+                    placeholderText: Translation.tr("e.g., /home/user/Videos/Wallpapers")
+                    fieldWidth: 300
+                    value: Config.options.wallpaperSelector.liveWallpapersPath ?? ""
+
+                    onValueChanged: {
+                        liveWallpapersPathDebounceTimer.restart()
+                    }
+
+                    Timer {
+                        id: liveWallpapersPathDebounceTimer
+                        interval: 1000
+                        running: false
+                        onTriggered: {
+                            Config.options.wallpaperSelector.liveWallpapersPath = liveWallpapersPathField.value
+                        }
+                    }
+                } 
+            }
+        }
+
+        ContentSection {
+            shape: MaterialShape.Shape.Puffy
+            icon: "smart_display"
+            title: Translation.tr("Kpopping & YouTube wallpapers")
+
+            GroupedList {
+                ConfigComboBox {
+                    Layout.fillWidth: true
+                    buttonIcon: "high_quality"
+                    text: Translation.tr("YouTube wallpaper quality")
+                    description: Translation.tr("Auto fetches at most your screen's resolution; VP9 / H.264 are preferred over AV1 for hardware decoding.")
+                    textRole: "display"
+                    model: [
+                        { display: Translation.tr("Auto (match the screen)"), value: "auto" },
+                        { display: Translation.tr("Best available"), value: "best" },
+                        { display: "2160p (4K)", value: "2160" },
+                        { display: "1440p", value: "1440" },
+                        { display: "1080p", value: "1080" },
+                        { display: "720p", value: "720" }
+                    ]
+                    currentValue: Config.options.wallpaperSelector.kpoppingYtQuality
+                    onSelected: newValue => { Config.options.wallpaperSelector.kpoppingYtQuality = newValue }
+                }
+                ConfigComboBox {
+                    Layout.fillWidth: true
+                    buttonIcon: "storage"
+                    text: Translation.tr("YouTube cache size")
+                    description: Translation.tr("Downloaded videos in ~/.cache/quickshell/kpopping/yt, least recently played deleted first.")
+                    textRole: "display"
+                    model: [1, 2, 5, 10].map(gb => ({ display: gb + " GB", value: gb }))
+                    currentValue: Config.options.wallpaperSelector.kpoppingYtCacheGb
+                    onSelected: newValue => { Config.options.wallpaperSelector.kpoppingYtCacheGb = newValue }
+                }
+                ConfigSwitch {
+                    buttonIcon: "volume_up"
+                    text: Translation.tr("YouTube wallpaper sound")
+                    checked: !Kpopping.ytMuted
+                    onCheckedChanged: if (checked === Kpopping.ytMuted) Kpopping.ytToggleMute()
                 }
             }
         }

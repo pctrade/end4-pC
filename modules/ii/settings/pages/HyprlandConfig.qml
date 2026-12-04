@@ -756,6 +756,16 @@ ContentPage {
                     }
                     Component.onCompleted: loaded = true
                 }
+                HyprOptionSwitch {
+                    optionKey: "misc:mouse_move_enables_dpms"
+                    buttonIcon: "mouse"
+                    text: Translation.tr("Mouse wakes the screen")
+                }
+                HyprOptionSwitch {
+                    optionKey: "misc:key_press_enables_dpms"
+                    buttonIcon: "keyboard"
+                    text: Translation.tr("Keys wake the screen")
+                }
             }
         }
 
@@ -1043,16 +1053,6 @@ ContentPage {
                         optionKey: "misc:disable_splash_rendering"
                         buttonIcon: "subtitles_off"
                         text: Translation.tr("Hide the splash text")
-                    }
-                    HyprOptionSwitch {
-                        optionKey: "misc:mouse_move_enables_dpms"
-                        buttonIcon: "mouse"
-                        text: Translation.tr("Mouse wakes the screen")
-                    }
-                    HyprOptionSwitch {
-                        optionKey: "misc:key_press_enables_dpms"
-                        buttonIcon: "keyboard"
-                        text: Translation.tr("Keys wake the screen")
                     }
                     HyprOptionSwitch {
                         optionKey: "xwayland:force_zero_scaling"

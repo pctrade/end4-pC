@@ -261,7 +261,7 @@ QtObject {
         {
             page: Translation.tr("Bar"), title: Translation.tr("Notifications"), icon: "notifications", cards: [
                 { type: "toggle", key: "bar:Unread indicator: show count", title: Translation.tr("Unread count"), icon: "counter_1" },
-                { type: "spin", key: "bar:Timeout duration (if not defined by notification) (ms)", title: Translation.tr("Popup timeout (ms)"), icon: "timer" },
+                { type: "spin", key: "interface:Timeout duration (if not defined by notification) (ms)", title: Translation.tr("Popup timeout (ms)"), icon: "timer" },
                 { type: "combo", key: "bar:Notification position", title: Translation.tr("Popup position"), icon: "my_location" }
             ]
         },
@@ -359,7 +359,7 @@ QtObject {
                 { type: "toggle", key: "interface:Left Sidebar/Enable media tab", title: Translation.tr("Media player"), icon: "music_note" },
                 { type: "toggle", key: "interface:Follow Album Colors", title: Translation.tr("Album colors"), icon: "palette" },
                 { type: "toggle", key: "interface:Enable Translator", title: Translation.tr("Translator"), icon: "translate" },
-                { type: "toggle", key: "interface:Enable Football", title: Translation.tr("Football"), icon: "sports_soccer", kw: "soccer parlay fixtures corners goals stats", action: { icon: "settings", tip: Translation.tr("Football sounds and alerts settings"), group: Translation.tr("General"), section: Translation.tr("Sounds") } },
+                { type: "toggle", key: "interface:Enable Football tab", title: Translation.tr("Football"), icon: "sports_soccer", kw: "soccer parlay fixtures corners goals stats", action: { icon: "settings", tip: Translation.tr("Football sounds and alerts settings"), group: Translation.tr("General"), section: Translation.tr("Sounds") } },
                 { type: "select", key: "interface:AI policy", title: Translation.tr("AI"), icon: "smart_toy" },
                 { type: "select", key: "interface:Weeb policy", title: Translation.tr("Weeb"), icon: "playing_cards" }
             ]
@@ -463,13 +463,13 @@ QtObject {
         },
         {
             page: Translation.tr("Interface"), title: Translation.tr("Wallpaper selector"), icon: "wallpaper", cards: [
-                { type: "toggle", key: "interface:Use system file picker", title: Translation.tr("System file picker"), icon: "ad" },
-                { type: "toggle", key: "interface:Show home directory in quick access", title: Translation.tr("Home in quick access"), icon: "home" },
-                { type: "toggle", key: "interface:Close after selection", title: Translation.tr("Close after selection"), icon: "done" },
-                { type: "toggle", key: "interface:Show blur background", title: Translation.tr("Blur background"), icon: "blur_on" },
-                { type: "toggle", key: "interface:Always show search bar", title: Translation.tr("Search bar"), icon: "search" },
-                { type: "spin", key: "interface:Columns in grid view", title: Translation.tr("Grid columns"), icon: "grid_view" },
-                { type: "spin", key: "interface:Wallpaper change interval (min)", title: Translation.tr("Change interval (min)"), icon: "timer" },
+                { type: "toggle", key: "desktop:Use system file picker", title: Translation.tr("System file picker"), icon: "ad" },
+                { type: "toggle", key: "desktop:Show home directory in quick access", title: Translation.tr("Home in quick access"), icon: "home" },
+                { type: "toggle", key: "desktop:Close after selection", title: Translation.tr("Close after selection"), icon: "done" },
+                { type: "toggle", key: "desktop:Show blur background", title: Translation.tr("Blur background"), icon: "blur_on" },
+                { type: "toggle", key: "desktop:Always show search bar", title: Translation.tr("Search bar"), icon: "search" },
+                { type: "spin", key: "desktop:Columns in grid view", title: Translation.tr("Grid columns"), icon: "grid_view" },
+                { type: "spin", key: "desktop:Wallpaper change interval (min)", title: Translation.tr("Change interval (min)"), icon: "timer" },
                 { type: "text", key: "interface:Custom wallpaper folder", title: Translation.tr("Custom wallpaper folder"), icon: "folder", w: 2 },
                 { type: "text", key: "interface:Live wallpaper folder", title: Translation.tr("Live wallpaper folder"), icon: "video_template", w: 2 }
             ]
@@ -645,14 +645,14 @@ QtObject {
             page: Translation.tr("General"), title: Translation.tr("Sounds"), icon: "notification_sound", ordered: true, cards: [
                 { type: "toggle", key: "general:Sounds/Low-battery sound", title: Translation.tr("Battery sounds"), icon: "battery_android_full" },
                 { type: "toggle", key: "general:Sounds/Pomodoro sound", title: Translation.tr("Pomodoro sounds"), icon: "av_timer" },
-                { type: "toggle", when: "football", key: "interface:Football/Alerts", title: Translation.tr("Football live alerts"), icon: "notifications_active", kw: "football soccer goal corner live sound notification" },
-                { type: "select", when: "football", w: 2, key: "interface:Football/Scope", title: Translation.tr("Football alerts for"), icon: "filter_alt" },
-                { type: "toggle", when: "football", key: "interface:Football/Goal sound", title: Translation.tr("Goal sound"), icon: "campaign" },
+                { type: "toggle", when: "football", key: "interface:Left Sidebar/Football/Live alerts", title: Translation.tr("Football live alerts"), icon: "notifications_active", kw: "football soccer goal corner live sound notification" },
+                { type: "select", when: "football", w: 2, key: "interface:Left Sidebar/Football/Alerts for", title: Translation.tr("Football alerts for"), icon: "filter_alt" },
+                { type: "toggle", when: "football", key: "interface:Left Sidebar/Football/Goal sound", title: Translation.tr("Goal sound"), icon: "campaign" },
                 { type: "text", when: "football", w: 2, key: "interface:Football/Goal file", title: Translation.tr("Goal sound file (empty = default)"), icon: "audio_file", placeholder: "~/Music/goal.ogg" },
-                { type: "toggle", when: "football", key: "interface:Football/Corner sound", title: Translation.tr("Corner sound"), icon: "flag" },
+                { type: "toggle", when: "football", key: "interface:Left Sidebar/Football/Corner sound", title: Translation.tr("Corner sound"), icon: "flag" },
                 { type: "text", when: "football", w: 2, key: "interface:Football/Corner file", title: Translation.tr("Corner sound file (empty = default)"), icon: "audio_file", placeholder: "~/Music/corner.ogg" },
-                { type: "toggle", when: "football", key: "interface:Football/Notify", title: Translation.tr("Goal notifications"), icon: "notifications" },
-                { type: "spin", when: "football", key: "interface:Football/Volume", title: Translation.tr("Sound volume"), icon: "volume_up" }
+                { type: "toggle", when: "football", key: "interface:Left Sidebar/Football/Goal notifications", title: Translation.tr("Goal notifications"), icon: "notifications" },
+                { type: "spin", when: "football", key: "interface:Left Sidebar/Football/Sound volume", title: Translation.tr("Sound volume"), icon: "volume_up" }
             ]
         },
         {

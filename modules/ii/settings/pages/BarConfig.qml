@@ -457,57 +457,11 @@ ContentPage {
             title: Translation.tr("Notifications")
             
             GroupedList {
-                ConfigComboBox { // too much items for configselectionarray - I know it's not the best place to put this but I can change it later
-                    text: Translation.tr("Popup position")
-                    buttonIcon: "my_location" 
-                    currentValue: Config.options.notifications.position
-                    fieldWidth: 50
-                    onSelected: newValue => {
-                        Config.options.notifications.position = newValue;
-                    }
-                    model: [
-                        {
-                            displayName: Translation.tr("Top left"),
-                            value: "top_left"
-                        },
-                        {
-                            displayName: Translation.tr("Top center"),
-                            value: "top_center"
-                        },
-                        {
-                            displayName: Translation.tr("Top right"),
-                            value: "top_right"
-                        },
-                        {
-                            displayName: Translation.tr("Bottom left"),
-                            value: "bottom_left"
-                        },
-                        {
-                            displayName: Translation.tr("Bottom center"),
-                            value: "bottom_center"
-                        },
-                        {
-                            displayName: Translation.tr("Bottom right"),
-                            value: "bottom_right"
-                        }
-                    ]
-                }
                 ConfigSwitch {
                     buttonIcon: "counter_2"
                     text: Translation.tr("Unread indicator: show count")
                     checked: Config.options.bar.indicators.notifications.showUnreadCount
                     onCheckedChanged: { Config.options.bar.indicators.notifications.showUnreadCount = checked; }
-                }
-                ConfigSpinBox {
-                    icon: "av_timer"
-                    text: Translation.tr("Timeout duration (if not defined by notification) (ms)")
-                    value: Config.options.notifications.timeout
-                    from: 1000
-                    to: 60000
-                    stepSize: 1000
-                    onValueChanged: {
-                        Config.options.notifications.timeout = value;
-                    }
                 }
             }
         }
@@ -950,26 +904,6 @@ ContentPage {
             visible: page.isUsed("media")
 
             GroupedList {
-                ConfigTextArea {
-                    id: preferredPlayerField
-                    Layout.fillWidth: true
-                    buttonIcon: "play_circle"
-                    text: Translation.tr("Preferred Player")
-                    placeholderText: Translation.tr("e.g. spotify, firefox")
-                    value: Config.options.bar.media.preferredPlayer
-                    onValueChanged: {
-                        mediaDebounceTimer.restart();
-                    }
-
-                    Timer {
-                        id: mediaDebounceTimer
-                        interval: 600
-                        repeat: false
-                        onTriggered: {
-                            Config.options.bar.media.preferredPlayer = preferredPlayerField.value;
-                        }
-                    }
-                }
                 ConfigSwitch {
                     buttonIcon: "keep"; text: Translation.tr("Pin media controls")
                     checked: Config.options.bar.media.alwaysVisible

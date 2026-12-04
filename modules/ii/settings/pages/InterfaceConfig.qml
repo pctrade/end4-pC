@@ -119,6 +119,69 @@ ContentPage {
         }
 
         ContentSection {
+            icon: "colors"
+            title: Translation.tr("Color generation")
+            shape: MaterialShape.Shape.VerySunny
+
+            GroupedList {
+                ConfigSwitch {
+                    buttonIcon: "hardware"
+                    text: Translation.tr("Shell & utilities")
+                    checked: Config.options.appearance.wallpaperTheming.enableAppsAndShell
+                    onCheckedChanged: { Config.options.appearance.wallpaperTheming.enableAppsAndShell = checked }
+                }
+                ConfigSwitch {
+                    buttonIcon: "tv_options_input_settings"
+                    text: Translation.tr("Qt apps")
+                    checked: Config.options.appearance.wallpaperTheming.enableQtApps
+                    onCheckedChanged: { Config.options.appearance.wallpaperTheming.enableQtApps = checked }
+                }
+                ConfigSwitch {
+                    buttonIcon: "terminal"
+                    text: Translation.tr("Terminal")
+                    checked: Config.options.appearance.wallpaperTheming.enableTerminal
+                    onCheckedChanged: { Config.options.appearance.wallpaperTheming.enableTerminal = checked }
+                }
+                ConfigSwitch {
+                    buttonIcon: "lock"
+                    text: Translation.tr("Keep Konsole color scheme")
+                    checked: Config.options.appearance.wallpaperTheming.lockKonsoleColors
+                    onCheckedChanged: { Config.options.appearance.wallpaperTheming.lockKonsoleColors = checked }
+                }
+                ConfigRow {
+                    uniform: true
+                    ConfigSwitch {
+                        buttonIcon: "dark_mode"
+                        text: Translation.tr("Force dark mode in terminal")
+                        checked: Config.options.appearance.wallpaperTheming.terminalGenerationProps.forceDarkMode
+                        onCheckedChanged: { Config.options.appearance.wallpaperTheming.terminalGenerationProps.forceDarkMode = checked }
+                    }
+                }
+                ConfigSpinBox {
+                    icon: "invert_colors"
+                    text: Translation.tr("Terminal: Harmony (%)")
+                    value: Config.options.appearance.wallpaperTheming.terminalGenerationProps.harmony * 100
+                    from: 0; to: 100; stepSize: 10
+                    onValueChanged: { Config.options.appearance.wallpaperTheming.terminalGenerationProps.harmony = value / 100 }
+                }
+                ConfigSpinBox {
+                    icon: "gradient"
+                    text: Translation.tr("Terminal: Harmonize threshold")
+                    value: Config.options.appearance.wallpaperTheming.terminalGenerationProps.harmonizeThreshold
+                    from: 0; to: 100; stepSize: 10
+                    onValueChanged: { Config.options.appearance.wallpaperTheming.terminalGenerationProps.harmonizeThreshold = value }
+                }
+                ConfigSpinBox {
+                    icon: "format_color_text"
+                    text: Translation.tr("Terminal: Foreground boost (%)")
+                    value: Config.options.appearance.wallpaperTheming.terminalGenerationProps.termFgBoost * 100
+                    from: 0; to: 100; stepSize: 10
+                    onValueChanged: { Config.options.appearance.wallpaperTheming.terminalGenerationProps.termFgBoost = value / 100 }
+                }
+            }
+        }
+
+        ContentSection {
             icon: "motion_mode"
             shape: MaterialShape.Shape.Cookie6Sided
             title: Translation.tr("Transparency")
@@ -167,56 +230,6 @@ ContentPage {
                     }
                 }
             }
-        }
-
-        ContentSection {
-            icon: "settings"
-            shape: MaterialShape.Shape.SoftBurst
-            title: Translation.tr("Settings Panel")
-            GroupedList {
-                ConfigSelectionArray {
-                    text: Translation.tr("Settings window style")
-                    icon: "style"
-                    currentValue: Config.options.settings.style
-                    onSelected: newValue => { Config.options.settings.style = newValue }
-                    options: [
-                        { displayName: Translation.tr("Default"), icon: "settings_panorama", value: "default" },
-                        { displayName: Translation.tr("Minimal"), icon: "settings_heart", value: "minimal" },
-                        { displayName: Translation.tr("Dashboard"), icon: "dashboard", value: "dashboard" }
-                    ]
-                }
-                ConfigSelectionArray {
-                    enabled: Config.options.settings.style === "dashboard"
-                    text: Translation.tr("Dashboard animation speed")
-                    icon: "speed"
-                    currentValue: Config.options.settings.animationSpeed
-                    onSelected: newValue => { Config.options.settings.animationSpeed = newValue }
-                    options: [
-                        { displayName: "1x", icon: "slow_motion_video", value: 1 },
-                        { displayName: "1.5x", icon: "play_arrow", value: 1.5 },
-                        { displayName: "2x", icon: "fast_forward", value: 2 },
-                        { displayName: "3x", icon: "bolt", value: 3 }
-                    ]
-                }
-                ConfigSpinBox {
-                    icon: "border_style"
-                    text: Translation.tr("Settings window border")
-                    value: Config.options.settings.borderSize
-                    from: 0
-                    to: 10
-                    stepSize: 1
-                    onValueChanged: { Config.options.settings.borderSize = value }
-                }
-                ColorSelectionArray {
-                    icon: "format_paint"
-                    text: Translation.tr("Settings window border color")
-                    options: ["primary", "secondary", "tertiary", "primaryContainer", "secondaryContainer", "tertiaryContainer", "layer0Border"]
-                    currentValue: Config.options.settings.borderColor 
-                    onSelected: newValue => {
-                        Config.options.settings.borderColor = newValue
-                    }
-                }
-            } 
         }
 
         ContentSection {
@@ -379,7 +392,7 @@ ContentPage {
                         }
                         ConfigSwitch {
                             buttonIcon: "sports_soccer"
-                            text: Translation.tr("Football")
+                            text: Translation.tr("Enable Football tab")
                             checked: Config.options.sidebar.football.enable
                             onCheckedChanged: { Config.options.sidebar.football.enable = checked }
                         }
@@ -430,6 +443,89 @@ ContentPage {
                             "SoftBurst", "Boom", "SoftBoom", "Flower", "Puffy", "PuffyDiamond"
                         ]
                         onSelected: newValue => { Config.options.sidebar.media.artShape = newValue }
+                    }
+                }
+            }
+
+            ContentSubsection {
+                title: Translation.tr("Football")
+                visible: Config.options.sidebar.football.enable
+
+                GroupedList {
+                    ConfigSwitch {
+                        buttonIcon: "notifications_active"
+                        text: Translation.tr("Live alerts")
+                        checked: Config.options.sidebar.football.alerts
+                        onCheckedChanged: { Config.options.sidebar.football.alerts = checked }
+                    }
+                    ConfigSelectionArray {
+                        text: Translation.tr("Alerts for")
+                        icon: "filter_alt"
+                        currentValue: Config.options.sidebar.football.alertsScope
+                        onSelected: newValue => { Config.options.sidebar.football.alertsScope = newValue }
+                        options: [
+                            { displayName: Translation.tr("My parlay"), icon: "layers", value: "parlay" },
+                            { displayName: Translation.tr("All matches"), icon: "public", value: "all" }
+                        ]
+                    }
+                    ConfigSwitch {
+                        buttonIcon: "campaign"
+                        text: Translation.tr("Goal sound")
+                        checked: Config.options.sidebar.football.goalSound
+                        onCheckedChanged: { Config.options.sidebar.football.goalSound = checked }
+                    }
+                    ConfigTextArea {
+                        id: goalFileField
+                        Layout.fillWidth: true
+                        fieldWidth: 320
+                        buttonIcon: "audio_file"
+                        text: Translation.tr("Goal sound file (empty = default)")
+                        placeholderText: "~/Music/goal.ogg"
+                        value: Config.options.sidebar.football.goalSoundPath
+                        onValueChanged: goalFileTimer.restart()
+
+                        Timer {
+                            id: goalFileTimer
+                            interval: 600
+                            onTriggered: Config.options.sidebar.football.goalSoundPath = goalFileField.value
+                        }
+                    }
+                    ConfigSwitch {
+                        buttonIcon: "flag"
+                        text: Translation.tr("Corner sound")
+                        checked: Config.options.sidebar.football.cornerSound
+                        onCheckedChanged: { Config.options.sidebar.football.cornerSound = checked }
+                    }
+                    ConfigTextArea {
+                        id: cornerFileField
+                        Layout.fillWidth: true
+                        fieldWidth: 320
+                        buttonIcon: "audio_file"
+                        text: Translation.tr("Corner sound file (empty = default)")
+                        placeholderText: "~/Music/corner.ogg"
+                        value: Config.options.sidebar.football.cornerSoundPath
+                        onValueChanged: cornerFileTimer.restart()
+
+                        Timer {
+                            id: cornerFileTimer
+                            interval: 600
+                            onTriggered: Config.options.sidebar.football.cornerSoundPath = cornerFileField.value
+                        }
+                    }
+                    ConfigSwitch {
+                        buttonIcon: "notifications"
+                        text: Translation.tr("Goal notifications")
+                        checked: Config.options.sidebar.football.notify
+                        onCheckedChanged: { Config.options.sidebar.football.notify = checked }
+                    }
+                    ConfigSpinBox {
+                        icon: "volume_up"
+                        text: Translation.tr("Sound volume")
+                        value: Config.options.sidebar.football.soundVolume
+                        from: 0
+                        to: 100
+                        stepSize: 5
+                        onValueChanged: { Config.options.sidebar.football.soundVolume = value }
                     }
                 }
             }
@@ -1023,6 +1119,7 @@ ContentPage {
         ContentSection {
             icon: "lock"
             title: Translation.tr("Lock screen")
+            hint: Translation.tr("Lock timeout: Hyprland > Idle")
             shape: MaterialShape.Shape.Pentagon
 
             GroupedList {
@@ -1350,10 +1447,56 @@ ContentPage {
         }
 
         ContentSection {
-            icon: "voting_chip"
+            icon: "notifications"
             shape: MaterialShape.Shape.Sunny
-            title: Translation.tr("On-screen display")
+            title: Translation.tr("Notifications & popups")
             GroupedList {
+                ConfigComboBox { // too many items for a ConfigSelectionArray
+                    text: Translation.tr("Notification popup position")
+                    buttonIcon: "my_location" 
+                    currentValue: Config.options.notifications.position
+                    fieldWidth: 50
+                    onSelected: newValue => {
+                        Config.options.notifications.position = newValue;
+                    }
+                    model: [
+                        {
+                            displayName: Translation.tr("Top left"),
+                            value: "top_left"
+                        },
+                        {
+                            displayName: Translation.tr("Top center"),
+                            value: "top_center"
+                        },
+                        {
+                            displayName: Translation.tr("Top right"),
+                            value: "top_right"
+                        },
+                        {
+                            displayName: Translation.tr("Bottom left"),
+                            value: "bottom_left"
+                        },
+                        {
+                            displayName: Translation.tr("Bottom center"),
+                            value: "bottom_center"
+                        },
+                        {
+                            displayName: Translation.tr("Bottom right"),
+                            value: "bottom_right"
+                        }
+                    ]
+                }
+                ConfigSpinBox {
+                    icon: "av_timer"
+                    text: Translation.tr("Timeout duration (if not defined by notification) (ms)")
+                    value: Config.options.notifications.timeout
+                    from: 1000
+                    to: 60000
+                    stepSize: 1000
+                    onValueChanged: {
+                        Config.options.notifications.timeout = value;
+                    }
+                }
                 ConfigSpinBox {
                     icon: "av_timer"
                     text: Translation.tr("Volume/brightness popup timeout (ms)")
@@ -1370,185 +1513,6 @@ ContentPage {
                     text: Translation.tr("Pin the on-screen keyboard by default")
                     checked: Config.options.osk.pinnedOnStartup
                     onCheckedChanged: { Config.options.osk.pinnedOnStartup = checked }
-                }
-            }
-        }
-
-        ContentSection {
-            shape: MaterialShape.Shape.Puffy
-            icon: "panorama"
-            title: Translation.tr("Wallpaper selector")
-
-            GroupedList {
-                ConfigSwitch {
-                    buttonIcon: "ad"
-                    text: Translation.tr('Use system file picker')
-                    checked: Config.options.wallpaperSelector.useSystemFileDialog
-                    onCheckedChanged: {
-                        Config.options.wallpaperSelector.useSystemFileDialog = checked;
-                    }
-                }
-
-                ConfigSwitch {
-                    buttonIcon: "home"
-                    text: Translation.tr('Show home directory in quick access')
-                    checked: Config.options.wallpaperSelector.showHomePath
-                    onCheckedChanged: {
-                        Config.options.wallpaperSelector.showHomePath = checked;
-                    }
-                }
-
-                ConfigSwitch {
-                    buttonIcon: "done"
-                    text: Translation.tr('Close after selection')
-                    checked: Config.options.wallpaperSelector.closeAfterSelection
-                    onCheckedChanged: {
-                        Config.options.wallpaperSelector.closeAfterSelection = checked;
-                    }
-                }
-
-                ConfigSwitch {
-                    buttonIcon: "blur_on"
-                    text: Translation.tr('Show blur background')
-                    checked: Config.options.wallpaperSelector.showBlurBackground
-                    onCheckedChanged: {
-                        Config.options.wallpaperSelector.showBlurBackground = checked;
-                    }
-                }
-
-                ConfigSpinBox {
-                    icon: "grid_on"
-                    text: Translation.tr("Columns in grid view")
-                    value: Config.options.wallpaperSelector.columns
-                    from: 3
-                    to: 10
-                    stepSize: 1
-                    onValueChanged: {
-                        Config.options.wallpaperSelector.columns = value;
-                    }
-                }
-
-                ConfigSpinBox {
-                    icon: "timer"
-                    text: Translation.tr("Wallpaper change interval (min)")
-                    value: Config.options.wallpaperSelector.changeInterval / 60000
-                    from: 0
-                    to: 1440
-                    stepSize: 5
-                    onValueChanged: {
-                        Config.options.wallpaperSelector.changeInterval = value * 60000;
-                    }
-                }
-
-                ConfigSwitch {
-                    buttonIcon: "search"
-                    text: Translation.tr('Always show search bar')
-                    checked: Config.options.wallpaperSelector.showSearchbar
-                    onCheckedChanged: {
-                        Config.options.wallpaperSelector.showSearchbar = checked;
-                    }
-                }
-                ConfigTextArea {
-                    id: userPathField
-                    Layout.fillWidth: true
-                    buttonIcon: "folder"
-                    text: Translation.tr("Custom Wallpaper Folder")
-                    placeholderText: Translation.tr("e.g., /home/user/Pictures")
-                    fieldWidth: 300
-                    value: Config.options.wallpaperSelector.userPath ?? ""
-
-                    onValueChanged: {
-                        userPathDebounceTimer.restart()
-                    }
-
-                    Timer {
-                        id: userPathDebounceTimer
-                        interval: 1000
-                        running: false
-                        onTriggered: {
-                            Config.options.wallpaperSelector.userPath = userPathField.value
-                        }
-                    }
-                }
-                ConfigTextArea {
-                    id: liveWallpapersPathField
-                    Layout.fillWidth: true
-                    buttonIcon: "video_template"
-                    text: Translation.tr("Live Wallpaper Folder")
-                    placeholderText: Translation.tr("e.g., /home/user/Videos/Wallpapers")
-                    fieldWidth: 300
-                    value: Config.options.wallpaperSelector.liveWallpapersPath ?? ""
-
-                    onValueChanged: {
-                        liveWallpapersPathDebounceTimer.restart()
-                    }
-
-                    Timer {
-                        id: liveWallpapersPathDebounceTimer
-                        interval: 1000
-                        running: false
-                        onTriggered: {
-                            Config.options.wallpaperSelector.liveWallpapersPath = liveWallpapersPathField.value
-                        }
-                    }
-                } 
-            }
-        }
-
-        ContentSection {
-            shape: MaterialShape.Shape.Puffy
-            icon: "smart_display"
-            title: Translation.tr("Kpopping & YouTube wallpapers")
-
-            GroupedList {
-                ConfigComboBox {
-                    Layout.fillWidth: true
-                    buttonIcon: "aspect_ratio"
-                    text: Translation.tr("Wallpaper fit (all wallpapers)")
-                    description: Translation.tr("Auto fills the screen unless that cuts off over 20% of the image, else shows it whole over a blur. Super+Alt+F changes it for one wallpaper.")
-                    textRole: "display"
-                    model: [
-                        { display: Translation.tr("Auto"), value: "auto" },
-                        { display: Translation.tr("Fill (crop to the screen)"), value: "fill" },
-                        { display: Translation.tr("Fit (whole image)"), value: "fit" },
-                        { display: Translation.tr("Center (original size)"), value: "center" },
-                        { display: Translation.tr("Stretch"), value: "stretch" }
-                    ]
-                    currentValue: Config.options.background.fitMode
-                    onSelected: newValue => { Config.options.background.fitMode = newValue }
-                }
-                ConfigComboBox {
-                    Layout.fillWidth: true
-                    buttonIcon: "high_quality"
-                    text: Translation.tr("YouTube wallpaper quality")
-                    description: Translation.tr("Auto fetches at most your screen's resolution; VP9 / H.264 are preferred over AV1 for hardware decoding.")
-                    textRole: "display"
-                    model: [
-                        { display: Translation.tr("Auto (match the screen)"), value: "auto" },
-                        { display: Translation.tr("Best available"), value: "best" },
-                        { display: "2160p (4K)", value: "2160" },
-                        { display: "1440p", value: "1440" },
-                        { display: "1080p", value: "1080" },
-                        { display: "720p", value: "720" }
-                    ]
-                    currentValue: Config.options.wallpaperSelector.kpoppingYtQuality
-                    onSelected: newValue => { Config.options.wallpaperSelector.kpoppingYtQuality = newValue }
-                }
-                ConfigComboBox {
-                    Layout.fillWidth: true
-                    buttonIcon: "storage"
-                    text: Translation.tr("YouTube cache size")
-                    description: Translation.tr("Downloaded videos in ~/.cache/quickshell/kpopping/yt, least recently played deleted first.")
-                    textRole: "display"
-                    model: [1, 2, 5, 10].map(gb => ({ display: gb + " GB", value: gb }))
-                    currentValue: Config.options.wallpaperSelector.kpoppingYtCacheGb
-                    onSelected: newValue => { Config.options.wallpaperSelector.kpoppingYtCacheGb = newValue }
-                }
-                ConfigSwitch {
-                    buttonIcon: "volume_up"
-                    text: Translation.tr("YouTube wallpaper sound")
-                    checked: !Kpopping.ytMuted
-                    onCheckedChanged: if (checked === Kpopping.ytMuted) Kpopping.ytToggleMute()
                 }
             }
         }
@@ -1640,66 +1604,53 @@ ContentPage {
         }
 
         ContentSection {
-            icon: "colors"
-            title: Translation.tr("Color generation")
-            shape: MaterialShape.Shape.VerySunny
-
+            icon: "settings"
+            shape: MaterialShape.Shape.SoftBurst
+            title: Translation.tr("Settings Panel")
             GroupedList {
-                ConfigSwitch {
-                    buttonIcon: "hardware"
-                    text: Translation.tr("Shell & utilities")
-                    checked: Config.options.appearance.wallpaperTheming.enableAppsAndShell
-                    onCheckedChanged: { Config.options.appearance.wallpaperTheming.enableAppsAndShell = checked }
+                ConfigSelectionArray {
+                    text: Translation.tr("Settings window style")
+                    icon: "style"
+                    currentValue: Config.options.settings.style
+                    onSelected: newValue => { Config.options.settings.style = newValue }
+                    options: [
+                        { displayName: Translation.tr("Default"), icon: "settings_panorama", value: "default" },
+                        { displayName: Translation.tr("Minimal"), icon: "settings_heart", value: "minimal" },
+                        { displayName: Translation.tr("Dashboard"), icon: "dashboard", value: "dashboard" }
+                    ]
                 }
-                ConfigSwitch {
-                    buttonIcon: "tv_options_input_settings"
-                    text: Translation.tr("Qt apps")
-                    checked: Config.options.appearance.wallpaperTheming.enableQtApps
-                    onCheckedChanged: { Config.options.appearance.wallpaperTheming.enableQtApps = checked }
+                ConfigSelectionArray {
+                    enabled: Config.options.settings.style === "dashboard"
+                    text: Translation.tr("Dashboard animation speed")
+                    icon: "speed"
+                    currentValue: Config.options.settings.animationSpeed
+                    onSelected: newValue => { Config.options.settings.animationSpeed = newValue }
+                    options: [
+                        { displayName: "1x", icon: "slow_motion_video", value: 1 },
+                        { displayName: "1.5x", icon: "play_arrow", value: 1.5 },
+                        { displayName: "2x", icon: "fast_forward", value: 2 },
+                        { displayName: "3x", icon: "bolt", value: 3 }
+                    ]
                 }
-                ConfigSwitch {
-                    buttonIcon: "terminal"
-                    text: Translation.tr("Terminal")
-                    checked: Config.options.appearance.wallpaperTheming.enableTerminal
-                    onCheckedChanged: { Config.options.appearance.wallpaperTheming.enableTerminal = checked }
+                ConfigSpinBox {
+                    icon: "border_style"
+                    text: Translation.tr("Settings window border")
+                    value: Config.options.settings.borderSize
+                    from: 0
+                    to: 10
+                    stepSize: 1
+                    onValueChanged: { Config.options.settings.borderSize = value }
                 }
-                ConfigSwitch {
-                    buttonIcon: "lock"
-                    text: Translation.tr("Keep Konsole color scheme")
-                    checked: Config.options.appearance.wallpaperTheming.lockKonsoleColors
-                    onCheckedChanged: { Config.options.appearance.wallpaperTheming.lockKonsoleColors = checked }
-                }
-                ConfigRow {
-                    uniform: true
-                    ConfigSwitch {
-                        buttonIcon: "dark_mode"
-                        text: Translation.tr("Force dark mode in terminal")
-                        checked: Config.options.appearance.wallpaperTheming.terminalGenerationProps.forceDarkMode
-                        onCheckedChanged: { Config.options.appearance.wallpaperTheming.terminalGenerationProps.forceDarkMode = checked }
+                ColorSelectionArray {
+                    icon: "format_paint"
+                    text: Translation.tr("Settings window border color")
+                    options: ["primary", "secondary", "tertiary", "primaryContainer", "secondaryContainer", "tertiaryContainer", "layer0Border"]
+                    currentValue: Config.options.settings.borderColor 
+                    onSelected: newValue => {
+                        Config.options.settings.borderColor = newValue
                     }
                 }
-                ConfigSpinBox {
-                    icon: "invert_colors"
-                    text: Translation.tr("Terminal: Harmony (%)")
-                    value: Config.options.appearance.wallpaperTheming.terminalGenerationProps.harmony * 100
-                    from: 0; to: 100; stepSize: 10
-                    onValueChanged: { Config.options.appearance.wallpaperTheming.terminalGenerationProps.harmony = value / 100 }
-                }
-                ConfigSpinBox {
-                    icon: "gradient"
-                    text: Translation.tr("Terminal: Harmonize threshold")
-                    value: Config.options.appearance.wallpaperTheming.terminalGenerationProps.harmonizeThreshold
-                    from: 0; to: 100; stepSize: 10
-                    onValueChanged: { Config.options.appearance.wallpaperTheming.terminalGenerationProps.harmonizeThreshold = value }
-                }
-                ConfigSpinBox {
-                    icon: "format_color_text"
-                    text: Translation.tr("Terminal: Foreground boost (%)")
-                    value: Config.options.appearance.wallpaperTheming.terminalGenerationProps.termFgBoost * 100
-                    from: 0; to: 100; stepSize: 10
-                    onValueChanged: { Config.options.appearance.wallpaperTheming.terminalGenerationProps.termFgBoost = value / 100 }
-                }
-            }
+            } 
         }
     }
 }
