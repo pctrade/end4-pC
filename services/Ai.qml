@@ -23,6 +23,7 @@ Singleton {
     property Component geminiApiStrategy: GeminiApiStrategy {}
     property Component openaiApiStrategy: OpenAiApiStrategy {}
     property Component mistralApiStrategy: MistralApiStrategy {}
+    property Component agyApiStrategy: AgyApiStrategy {}
     readonly property string interfaceRole: "interface"
     readonly property string apiKeyEnvVarName: "API_KEY"
 
@@ -255,7 +256,8 @@ Singleton {
             ],
             "search": [],
             "none": [],
-        }
+        },
+        "agy": { "functions": [], "search": [], "none": [] }, // agy brings its own tools (read-only commands)
     }
     property list<var> availableTools: Object.keys(root.tools[models[currentModelId]?.api_format])
     property var toolDescriptions: {
@@ -277,6 +279,15 @@ Singleton {
     // - api_format: The API format of the model. Can be "openai" or "gemini". Default is "openai".
     // - extraParams: Extra parameters to be passed to the model. This is a JSON object.
     property var models: Config.options.policies.ai === 2 ? {} : {
+        "agy": aiModelComponent.createObject(this, {
+            "name": "Antigravity (agy)",
+            "icon": "google-gemini-symbolic",
+            "description": Translation.tr("Agent | Your agy CLI login, no API key\nLooks things up on this computer itself (read-only commands), so it knows your setup. Slower: it investigates first"),
+            "homepage": "https://antigravity.google",
+            "model": "agy",
+            "requires_key": false,
+            "api_format": "agy",
+        }),
         "gemini-2.5-flash": aiModelComponent.createObject(this, {
             "name": "Gemini 2.5 Flash",
             "icon": "google-gemini-symbolic",
@@ -342,6 +353,7 @@ Singleton {
         "openai": openaiApiStrategy.createObject(this),
         "gemini": geminiApiStrategy.createObject(this),
         "mistral": mistralApiStrategy.createObject(this),
+        "agy": agyApiStrategy.createObject(this),
     }
     property ApiStrategy currentApiStrategy: apiStrategies[models[currentModelId]?.api_format || "openai"]
 
@@ -661,6 +673,7 @@ Singleton {
     }
 
     function clearMessages() {
+        root.apiStrategies.agy.conversationId = ""; // a new chat is a new agy conversation
         root.messageIDs = [];
         root.messageByID = ({});
         root.tokenCount.input = -1;

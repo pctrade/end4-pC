@@ -353,6 +353,12 @@ Scope { // Scope
         }
     }
 
+    // `qs -c end4-pC ipc call ai ask "question"`: ask the sidebar AI from a script or key bind (answer in the chat)
+    IpcHandler {
+        target: "ai"
+        function ask(question: string): void { Ai.sendUserMessage(question); }
+    }
+
     IpcHandler {
         target: "sidebarLeft"
 
