@@ -57,7 +57,7 @@ Variants {
             return Wallpapers.previewPath || Wallpapers.confirmedPath || Config.options.background.wallpaperPath;
         }
 
-        property bool wallpaperIsVideo: bgRoot.effectiveWallpaperPath.endsWith(".mp4") || bgRoot.effectiveWallpaperPath.endsWith(".webm") || bgRoot.effectiveWallpaperPath.endsWith(".mkv") || bgRoot.effectiveWallpaperPath.endsWith(".avi") || bgRoot.effectiveWallpaperPath.endsWith(".mov")
+        property bool wallpaperIsVideo: bgRoot.effectiveWallpaperPath.endsWith(".mp4") || bgRoot.effectiveWallpaperPath.endsWith(".webm") || bgRoot.effectiveWallpaperPath.endsWith(".mkv") || bgRoot.effectiveWallpaperPath.endsWith(".avi") || bgRoot.effectiveWallpaperPath.endsWith(".mov") || bgRoot.effectiveWallpaperPath.endsWith(".gif")
         property string wallpaperPath: wallpaperIsVideo ? Config.options.background.thumbnailPath
             : WallpaperFit.shown(bgRoot.effectiveWallpaperPath, bgRoot.wallpaperSourceSize.width, bgRoot.wallpaperSourceSize.height, bgRoot.screen.name)
         property bool wallpaperSafetyTriggered: {

@@ -33,7 +33,7 @@ Singleton {
     property bool orderLoaded: false
     property string searchQuery: ""
     readonly property list<string> extensions: [ // videos: the ones Background.qml plays (switchwall.sh → mpvpaper)
-        "jpg", "jpeg", "png", "webp", "avif", "bmp", "svg", "mp4", "webm", "mkv", "mov", "avi"
+        "jpg", "jpeg", "png", "webp", "avif", "bmp", "svg", "mp4", "webm", "mkv", "mov", "avi", "gif"
     ]
     property list<string> wallpapers: [] // List of absolute file paths (without file://)
     readonly property bool thumbnailGenerationRunning: thumbgenProc.running

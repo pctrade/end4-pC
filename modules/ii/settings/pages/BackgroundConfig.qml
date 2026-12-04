@@ -13,7 +13,7 @@ ContentPage {
     forceWidth: true
 
     function displayPathFor(path) {
-        return /\.(mp4|webm|mkv|avi|mov)$/i.test(path)
+        return /\.(mp4|webm|mkv|avi|mov|gif)$/i.test(path)
             ? Config.options.background.thumbnailPath
             : path
     }

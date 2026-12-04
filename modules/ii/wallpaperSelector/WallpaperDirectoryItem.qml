@@ -77,8 +77,9 @@ Item {
                     ThumbnailImage {
                         id: thumbnailImage
                         anchors.fill: parent
-                        // Search results can come from folders whose thumbnails were never generated
-                        generateThumbnail: Wallpapers.searching
+                        // Search results can come from folders whose thumbnails were never generated;
+                        // the folder-wide generator skips videos and GIFs
+                        generateThumbnail: Wallpapers.searching || /\.(mp4|webm|mkv|avi|mov|gif)$/i.test(sourcePath)
                         sourcePath: (fileModelData && fileModelData.filePath) ? fileModelData.filePath : ""
                         cache: false
                         fillMode: Image.PreserveAspectCrop
