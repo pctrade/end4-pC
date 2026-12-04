@@ -83,7 +83,9 @@ ApiStrategy {
     }
 
     function finalizeScriptContent(scriptContent) {
-        const settings = { permissions: { allow: strategy.allowedCommands.map(c => `command(${c})`) } };
+        // Outside agy's terminal sandbox (user's choice, 2026-12-04): the sandbox hid ~/.config and hyprctl.
+        // Commands it runs itself are still limited to the read-only list; changes only go through Approve.
+        const settings = { enableTerminalSandbox: false, permissions: { allow: strategy.allowedCommands.map(c => `command(${c})`) } };
         const id = strategy.modelId();
         return "#!/usr/bin/env bash\ncd \"$HOME\" || exit 1\n"
             + "exec agy -p " + shellQuote(strategy.prompt)
