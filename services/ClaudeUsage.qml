@@ -8,10 +8,13 @@ Singleton {
     id: root
 
     property var sessions: []
-    property int tokens: 0
+    // plan limits used (0-1), from Anthropic's usage endpoint (scripts/ai/claude-usage.py)
+    property bool available: false
+    property string error: ""
+    property real percentage: 0          // 5-hour session limit
     property int resetsAt: 0
-    readonly property int tokenLimit: Config.options.bar.aiUsage.tokenLimit
-    readonly property real percentage: root.tokenLimit > 0 ? Math.min(root.tokens / root.tokenLimit, 1) : 0
+    property real weeklyPercentage: 0
+    property int weeklyResetsAt: 0
     readonly property int activeSessions: root.sessions.length
 
     function refresh() {
@@ -34,8 +37,14 @@ Singleton {
                 try {
                     const data = JSON.parse(text);
                     root.sessions = data.sessions;
-                    root.tokens = data.tokens;
+                    root.error = data.error ?? "";
+                    if (data.error)
+                        return;   // keep the last good numbers
+                    root.available = true;
+                    root.percentage = data.percentage;
                     root.resetsAt = data.resetsAt;
+                    root.weeklyPercentage = data.weeklyPercentage;
+                    root.weeklyResetsAt = data.weeklyResetsAt;
                 } catch (e) {}
             }
         }

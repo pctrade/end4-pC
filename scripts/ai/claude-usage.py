@@ -1,54 +1,67 @@
 #!/usr/bin/env python3
+"""Claude Code usage for the bar: running sessions, plus the real plan limits (5-hour session and weekly,
+as Claude Code's /usage shows them) from Anthropic's OAuth usage endpoint, with the login Claude Code
+keeps in ~/.claude/.credentials.json. Percentages are used, 0-1. On failure prints {"error": ...} with
+the sessions and no limits, so the shell keeps showing the last good numbers."""
 import glob
 import json
 import os
+import sys
 import time
+import urllib.error
+import urllib.request
 from datetime import datetime
 
 home = os.path.expanduser("~/.claude")
-now = time.time()
-window = 5 * 3600
 
-sessions = []
-for path in glob.glob(os.path.join(home, "sessions", "*.json")):
-    try:
-        with open(path) as f:
-            session = json.load(f)
-    except Exception:
-        continue
-    if os.path.exists(f"/proc/{session.get('pid')}"):
-        sessions.append({
-            "name": session.get("name", ""),
-            "status": session.get("status", ""),
-            "cwd": session.get("cwd", ""),
-        })
 
-entries = {}
-for path in glob.glob(os.path.join(home, "projects", "*", "*.jsonl")):
-    if now - os.path.getmtime(path) > window * 2:
-        continue
-    with open(path, errors="ignore") as f:
-        for line in f:
-            if '"usage"' not in line:
-                continue
-            try:
-                data = json.loads(line)
-                ts = datetime.fromisoformat(data["timestamp"].replace("Z", "+00:00")).timestamp()
-                if now - ts > window * 2:
-                    continue
-                message = data["message"]
-                usage = message["usage"]
-                key = (message.get("id"), data.get("requestId"))
-                entries[key] = (ts, usage.get("input_tokens", 0) + usage.get("output_tokens", 0) + usage.get("cache_creation_input_tokens", 0))
-            except Exception:
-                continue
+def sessions():
+    out = []
+    for path in glob.glob(os.path.join(home, "sessions", "*.json")):
+        try:
+            with open(path) as f:
+                session = json.load(f)
+        except Exception:
+            continue
+        if os.path.exists(f"/proc/{session.get('pid')}"):
+            out.append({"name": session.get("name", ""), "status": session.get("status", ""), "cwd": session.get("cwd", "")})
+    return out
 
-tokens, start = 0, None
-for ts, count in sorted(entries.values()):
-    if start is None or ts >= start + window:
-        start, tokens = ts - ts % 3600, 0
-    tokens += count
-if start is None or now >= start + window:
-    tokens, start = 0, None
 
-print(json.dumps({"sessions": sessions, "tokens": tokens, "resetsAt": int(start + window) if start else 0}))
+def epoch(iso):
+    if not iso:
+        return 0
+    return int(datetime.fromisoformat(iso.replace("Z", "+00:00")).timestamp())
+
+
+def window(data, key):
+    w = data.get(key) or {}
+    return (w.get("utilization") or 0) / 100, epoch(w.get("resets_at"))
+
+
+def limits():
+    with open(os.path.join(home, ".credentials.json")) as f:
+        oauth = json.load(f)["claudeAiOauth"]
+    if oauth.get("expiresAt", 0) / 1000 < time.time():
+        raise RuntimeError("Claude login expired: open Claude Code to refresh it")
+    req = urllib.request.Request(
+        "https://api.anthropic.com/api/oauth/usage",
+        headers={"Authorization": f"Bearer {oauth['accessToken']}", "anthropic-beta": "oauth-2025-04-20",
+                 "Content-Type": "application/json", "User-Agent": "end4-pc-bar"},
+    )
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        data = json.load(resp)
+    session, session_reset = window(data, "five_hour")
+    week, week_reset = window(data, "seven_day")
+    return {"percentage": session, "resetsAt": session_reset, "weeklyPercentage": week, "weeklyResetsAt": week_reset}
+
+
+out: dict = {"sessions": sessions()}
+try:
+    out.update(limits())
+except urllib.error.HTTPError as e:
+    out["error"] = f"Usage request failed: HTTP {e.code}"
+except Exception as e:
+    out["error"] = str(e) or type(e).__name__
+print(json.dumps(out))
+sys.exit(0)

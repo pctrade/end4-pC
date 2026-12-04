@@ -34,7 +34,7 @@ MouseArea {
             model: root.providers
             delegate: GridLayout {
                 required property var modelData
-                readonly property bool active: modelData.codex ? modelData.usage.available : modelData.usage.activeSessions > 0
+                readonly property bool active: modelData.usage.available
                 readonly property color providerColor: active ? root.contentColor : (root.contentColorOverridden ? Qt.alpha(root.contentColor, 0.6) : Appearance.colors.colSubtext)
                 columns: root.vertical ? 1 : 2
                 columnSpacing: 5
@@ -50,7 +50,7 @@ MouseArea {
                 }
                 StyledText {
                     Layout.alignment: Qt.AlignCenter
-                    text: modelData.codex && !modelData.usage.available ? "—" : `${Math.round(modelData.usage.percentage * 100)}%`
+                    text: !modelData.usage.available ? "—" : `${Math.round(modelData.usage.percentage * 100)}%`   // session limit used
                     font.pixelSize: root.vertical ? Appearance.font.pixelSize.smaller : Appearance.font.pixelSize.small
                     color: providerColor
                 }
