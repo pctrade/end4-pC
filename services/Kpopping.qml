@@ -718,7 +718,7 @@ Singleton {
     readonly property real ytCacheGb: Config.options.wallpaperSelector.kpoppingYtCacheGb
     property var ytPlaylist: []         // [{id, title, channel, duration}]
     property var ytRecent: []
-    property bool ytMuted: true
+    property bool ytMuted: false
     property bool _shownList: false     // the grid shows a pasted playlist link
     property string _ytShownKey: ""     // the My playlist / Up next view _ytShowList showed last
     property bool ytPlaying: false
@@ -1139,7 +1139,7 @@ Singleton {
                 const d = JSON.parse(text());
                 root.ytPlaylist = d.playlist || [];
                 root.ytRecent = d.recent || [];
-                root.ytMuted = d.muted !== false;
+                root.ytMuted = d.muted === true;
                 const chips = (d.loop ? ["yt:loop"] : []).concat(d.shuffle ? ["yt:shuffle"] : [], d.autoplay !== false ? ["yt:autoplay"] : []);
                 root.filters = root.filters.filter(f => !["yt:loop", "yt:shuffle", "yt:autoplay"].includes(f)).concat(chips);
             } catch (e) {}

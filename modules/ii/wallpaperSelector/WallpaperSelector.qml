@@ -5,6 +5,7 @@ import qs.modules.common.widgets
 import qs.modules.common.functions
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -52,16 +53,16 @@ Scope {
 
             anchors.top: true
             margins {
-                top: Config?.options.bar.vertical ? Appearance.sizes.hyprlandGapsOut : Appearance.sizes.barHeight + Appearance.sizes.hyprlandGapsOut
+                top: Kpopping.previewActive ? 0 : (Config?.options.bar.vertical ? Appearance.sizes.hyprlandGapsOut : Appearance.sizes.barHeight + Appearance.sizes.hyprlandGapsOut)
             }
 
             mask: Region {
-                item: content
+                item: Kpopping.previewActive ? previewStrip : content
             }
 
-            // a kpopping preview shrinks the picker to its top bar, so the photo on the desktop shows
-            implicitHeight: Kpopping.previewActive ? 110 : Appearance.sizes.wallpaperSelectorHeight
-            implicitWidth: Appearance.sizes.wallpaperSelectorWidth
+            // a kpopping preview shrinks the picker to a strip over the bar's middle, so the whole desktop shows
+            implicitHeight: Kpopping.previewActive ? Appearance.sizes.barHeight : Appearance.sizes.wallpaperSelectorHeight
+            implicitWidth: Kpopping.previewActive ? previewStrip.implicitWidth + 16 : Appearance.sizes.wallpaperSelectorWidth
 
             Component.onCompleted: {
                 GlobalFocusGrab.addDismissable(panelWindow);
@@ -74,8 +75,13 @@ Scope {
             Connections {
                 target: Kpopping
                 function onPreviewActiveChanged() {
-                    if (Kpopping.previewActive) GlobalFocusGrab.removeDismissable(panelWindow);
-                    else GlobalFocusGrab.addDismissable(panelWindow);
+                    if (Kpopping.previewActive) {
+                        GlobalFocusGrab.removeDismissable(panelWindow);
+                        previewStrip.forceActiveFocus();
+                    } else {
+                        GlobalFocusGrab.addDismissable(panelWindow);
+                        content.forceActiveFocus();
+                    }
                 }
             }
             Connections {
@@ -87,6 +93,7 @@ Scope {
 
             WallpaperSelectorContent {
                 id: content
+                visible: !Kpopping.previewActive
                 width: parent.width
                 height: parent.height
                 x: 0
@@ -122,6 +129,55 @@ Scope {
                             ? Appearance.animation.sidebarSlideEnter.bezierCurve
                             : Appearance.animation.sidebarSlideExit.bezierCurve
                     }
+                }
+            }
+            // kpopping preview: Fit / Keep (Enter) / Back (Esc), over the bar's middle
+            Toolbar {
+                id: previewStrip
+                visible: Kpopping.previewActive
+                anchors.centerIn: parent
+                height: Appearance.sizes.barHeight - 4   // as tall as the bar's centre pill it covers
+                padding: 2
+                focus: Kpopping.previewActive
+                colBackground: Appearance.colors.colLayer1
+                outerShadow: true
+                glass: true
+                Keys.onPressed: event => {
+                    if (event.key === Qt.Key_Escape) Kpopping.discardPreview();
+                    else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) Kpopping.savePreview();
+                    else return;
+                    event.accepted = true;
+                }
+                StyledText {
+                    Layout.leftMargin: 12
+                    Layout.maximumWidth: 360
+                    elide: Text.ElideRight
+                    text: Kpopping.previewPending ? Translation.tr("Downloading…")
+                        : Translation.tr("Preview") + " · " + (Kpopping.previewPhoto ? Kpopping.previewPhoto.width + "×" + Kpopping.previewPhoto.height + " · " + Kpopping.previewPhoto.title : "")
+                    font.pixelSize: Appearance.font.pixelSize.small
+                }
+                IconToolbarButton {
+                    implicitWidth: 32
+                    implicitHeight: 32
+                    enabled: !Kpopping.previewPending
+                    text: "aspect_ratio"
+                    onClicked: WallpaperFit.next()
+                    StyledToolTip { text: Translation.tr("Fit: Fill, Fit, Center, Stretch (Super+Alt+F)") }
+                }
+                IconToolbarButton {
+                    implicitWidth: 32
+                    implicitHeight: 32
+                    enabled: !Kpopping.previewPending
+                    text: "check"
+                    onClicked: Kpopping.savePreview()
+                    StyledToolTip { text: Translation.tr("Keep: save and set as wallpaper (Enter)") }
+                }
+                IconToolbarButton {
+                    implicitWidth: 32
+                    implicitHeight: 32
+                    text: "close"
+                    onClicked: Kpopping.discardPreview()
+                    StyledToolTip { text: Translation.tr("Back to your wallpaper and the picker (Esc)") }
                 }
             }
         }

@@ -109,12 +109,6 @@ MouseArea {
     }
 
     Keys.onPressed: event => {
-        if (Kpopping.previewActive && (event.key === Qt.Key_Escape || event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) {
-            if (event.key === Qt.Key_Escape) Kpopping.discardPreview();
-            else Kpopping.savePreview();
-            event.accepted = true;
-            return;
-        }
         if (root.kpSource && (event.modifiers & Qt.ControlModifier) && (event.key === Qt.Key_P || event.key === Qt.Key_Up || event.key === Qt.Key_Down)) {
             if (event.key === Qt.Key_P) gridLoader.item?.queueCurrent();
             else gridLoader.item?.reorderCurrent(event.key === Qt.Key_Up ? -1 : 1);
@@ -369,43 +363,6 @@ MouseArea {
                         }
                     }
 
-                    // kpopping preview: the picker shrinks to this strip while the photo is your wallpaper
-                    Toolbar {
-                        visible: Kpopping.previewActive
-                        anchors.centerIn: parent
-                        colBackground: Appearance.colors.colLayer1
-                        outerShadow: true
-                        glass: true
-                        StyledText {
-                            Layout.leftMargin: 12
-                            Layout.maximumWidth: 360
-                            elide: Text.ElideRight
-                            text: Kpopping.previewPending ? Translation.tr("Downloading…")
-                                : Translation.tr("Preview") + " · " + (Kpopping.previewPhoto ? Kpopping.previewPhoto.width + "×" + Kpopping.previewPhoto.height + " · " + Kpopping.previewPhoto.title : "")
-                            font.pixelSize: Appearance.font.pixelSize.small
-                        }
-                        IconToolbarButton {
-                            implicitWidth: height
-                            enabled: !Kpopping.previewPending
-                            text: "aspect_ratio"
-                            onClicked: WallpaperFit.next()
-                            StyledToolTip { text: Translation.tr("Fit: Fill, Fit, Center, Stretch (Super+Alt+F)") }
-                        }
-                        IconToolbarButton {
-                            implicitWidth: height
-                            enabled: !Kpopping.previewPending
-                            text: "check"
-                            onClicked: Kpopping.savePreview()
-                            StyledToolTip { text: Translation.tr("Keep: save and set as wallpaper (Enter)") }
-                        }
-                        IconToolbarButton {
-                            implicitWidth: height
-                            text: "close"
-                            onClicked: Kpopping.discardPreview()
-                            StyledToolTip { text: Translation.tr("Back to your wallpaper and the picker (Esc)") }
-                        }
-                    }
-
                     Loader {
                         active: root.source === "naive" || root.source === "blapples" || root.source === "wallhaven"
                         visible: active
@@ -499,7 +456,6 @@ MouseArea {
 
                 Item {
                     id: gridDisplayRegion
-                    visible: !Kpopping.previewActive
                     Layout.fillWidth: true
                     Layout.fillHeight: true
 
