@@ -336,9 +336,9 @@ QtObject {
         },
         {
             page: Translation.tr("Interface"), title: Translation.tr("Transparency"), icon: "opacity", cards: [
-                { type: "toggle", key: "interface:Automatic (from wallpaper)", title: Translation.tr("Auto transparency"), icon: "auto_awesome" },
-                { type: "slider", key: "interface:Transparency/Panel transparency", title: Translation.tr("Background"), icon: "opacity" },
-                { type: "slider", key: "interface:Transparency/Content transparency", title: Translation.tr("Content"), icon: "opacity" }
+                { type: "toggle", key: "appearance:Automatic (from wallpaper)", title: Translation.tr("Auto transparency"), icon: "auto_awesome" },
+                { type: "slider", key: "appearance:Transparency/Panel transparency", title: Translation.tr("Background"), icon: "opacity" },
+                { type: "slider", key: "appearance:Transparency/Content transparency", title: Translation.tr("Content"), icon: "opacity" }
             ]
         },
         {
@@ -407,14 +407,14 @@ QtObject {
         },
         {
             page: Translation.tr("Interface"), title: Translation.tr("Dock"), icon: "dock_to_bottom", cards: [
-                { type: "toggle", key: "interface:Dock/Enable dock", title: Translation.tr("Enable"), icon: "dock_to_bottom" },
-                { type: "toggle", key: "interface:Dock/Dock background", title: Translation.tr("Background"), icon: "layers" },
-                { type: "toggle", key: "interface:Hover to reveal", title: Translation.tr("Hover to reveal"), icon: "visibility" },
-                { type: "toggle", key: "interface:Pinned on startup", title: Translation.tr("Pinned on startup"), icon: "push_pin" },
-                { type: "toggle", key: "interface:Dock/Dock media player", title: Translation.tr("Media player"), icon: "music_note" },
-                { type: "toggle", key: "interface:Show Pin Button", title: Translation.tr("Pin button"), icon: "push_pin" },
-                { type: "toggle", key: "interface:Show Apps Button", title: Translation.tr("Apps button"), icon: "apps" },
-                { type: "toggle", key: "interface:Tint dock icons", title: Translation.tr("Tint app icons"), icon: "palette" },
+                { type: "toggle", key: "dock:Dock/Enable dock", title: Translation.tr("Enable"), icon: "dock_to_bottom" },
+                { type: "toggle", key: "dock:Dock/Dock background", title: Translation.tr("Background"), icon: "layers" },
+                { type: "toggle", key: "dock:Hover to reveal", title: Translation.tr("Hover to reveal"), icon: "visibility" },
+                { type: "toggle", key: "dock:Pinned on startup", title: Translation.tr("Pinned on startup"), icon: "push_pin" },
+                { type: "toggle", key: "dock:Dock media player", title: Translation.tr("Media player"), icon: "music_note" },
+                { type: "toggle", key: "dock:Show Pin Button", title: Translation.tr("Pin button"), icon: "push_pin" },
+                { type: "toggle", key: "dock:Show Apps Button", title: Translation.tr("Apps button"), icon: "apps" },
+                { type: "toggle", key: "dock:Tint dock icons", title: Translation.tr("Tint app icons"), icon: "palette" },
                 { type: "toggle", key: "interface:Dock/Previews", title: Translation.tr("Window previews"), icon: "preview" },
                 { type: "toggle", key: "interface:Dock/Tooltips", title: Translation.tr("App name tooltips"), icon: "tooltip", kw: "dock tooltip label name hover" },
                 { type: "toggle", key: "interface:Dock/Scroll windows", title: Translation.tr("Scroll to switch windows"), icon: "swap_vert", kw: "dock scroll wheel cycle switch windows focus" },
@@ -427,8 +427,8 @@ QtObject {
                 { type: "select", key: "interface:Dock/Style", title: Translation.tr("Style"), icon: "dock_to_bottom", kw: "dock hug float attached screen edge frame" },
                 { type: "select", key: "interface:Dock/Position", title: Translation.tr("Position"), icon: "dock_to_bottom", kw: "dock position left right bottom side edge" },
                 { type: "spin", key: "interface:Dock/Radius", title: Translation.tr("Corner radius"), icon: "rounded_corner" },
-                { type: "toggle", key: "interface:Dock/Dock magnification", title: Translation.tr("Magnification"), icon: "zoom_in", kw: "dock macos magnify zoom wave" },
-                { type: "spin", when: "dockmagnify", key: "interface:Dock/Magnification", title: Translation.tr("Magnification amount (%)"), icon: "zoom_out_map" },
+                { type: "toggle", key: "dock:Dock magnification", title: Translation.tr("Magnification"), icon: "zoom_in", kw: "dock macos magnify zoom wave" },
+                { type: "spin", when: "dockmagnify", key: "dock:Magnification amount (%)", title: Translation.tr("Magnification amount (%)"), icon: "zoom_out_map" },
                 { type: "toggle", when: "dockhug", key: "interface:Dock/Follow frame color", title: Translation.tr("Follow frame color"), icon: "filter_frames" },
                 { type: "toggle", when: "dockfloat", key: "interface:Dock/Border", title: Translation.tr("Border"), icon: "border_style" },
                 { type: "spin", when: "dockfloat", key: "interface:Dock/Border width", title: Translation.tr("Border width"), icon: "line_weight" },
@@ -438,18 +438,18 @@ QtObject {
         },
         {
             page: Translation.tr("Interface"), title: Translation.tr("Lock screen"), icon: "lock", cards: [
-                { type: "toggle", key: "interface:Use Hyprlock (instead of Quickshell)", title: Translation.tr("Use Hyprlock"), icon: "lock" },
-                { type: "toggle", key: "interface:Lock on startup", title: Translation.tr("Lock on startup"), icon: "power_settings_new" },
-                { type: "toggle", key: "interface:Show Widgets", title: Translation.tr("Widgets"), icon: "widgets" },
-                { type: "toggle", key: "interface:Show Toolbars", title: Translation.tr("Toolbars"), icon: "toolbar" },
-                { type: "toggle", key: "interface:Show media player info", title: Translation.tr("Media info"), icon: "music_note" },
-                { type: "toggle", key: "interface:Require password to power off/restart", title: Translation.tr("Password to power off"), icon: "password" },
-                { type: "toggle", key: "interface:Also unlock keyring", title: Translation.tr("Unlock keyring"), icon: "key" },
-                { type: "toggle", key: "interface:Center clock", title: Translation.tr("Center clock"), icon: "center_focus_strong" },
-                { type: "toggle", key: "interface:Use varying shapes for password characters", title: Translation.tr("Password shapes"), icon: "shapes" },
-                { type: "toggle", key: "interface:Enable lock screen blur", title: Translation.tr("Blur"), icon: "blur_on" },
-                { type: "spin", key: "interface:Blur samples", title: Translation.tr("Blur samples"), icon: "grain" },
-                { type: "spin", key: "interface:Extra wallpaper zoom (%)", title: Translation.tr("Wallpaper zoom (%)"), icon: "zoom_in" }
+                { type: "toggle", key: "lock:Use Hyprlock (instead of Quickshell)", title: Translation.tr("Use Hyprlock"), icon: "lock" },
+                { type: "toggle", key: "lock:Lock on startup", title: Translation.tr("Lock on startup"), icon: "power_settings_new" },
+                { type: "toggle", key: "lock:Show Widgets", title: Translation.tr("Widgets"), icon: "widgets" },
+                { type: "toggle", key: "lock:Show Toolbars", title: Translation.tr("Toolbars"), icon: "toolbar" },
+                { type: "toggle", key: "lock:Show media player info", title: Translation.tr("Media info"), icon: "music_note" },
+                { type: "toggle", key: "lock:Require password to power off/restart", title: Translation.tr("Password to power off"), icon: "password" },
+                { type: "toggle", key: "lock:Also unlock keyring", title: Translation.tr("Unlock keyring"), icon: "key" },
+                { type: "toggle", key: "lock:Center clock", title: Translation.tr("Center clock"), icon: "center_focus_strong" },
+                { type: "toggle", key: "lock:Use varying shapes for password characters", title: Translation.tr("Password shapes"), icon: "shapes" },
+                { type: "toggle", key: "lock:Enable lock screen blur", title: Translation.tr("Blur"), icon: "blur_on" },
+                { type: "spin", key: "lock:Blur samples", title: Translation.tr("Blur samples"), icon: "grain" },
+                { type: "spin", key: "lock:Extra wallpaper zoom (%)", title: Translation.tr("Wallpaper zoom (%)"), icon: "zoom_in" }
             ]
         },
         {

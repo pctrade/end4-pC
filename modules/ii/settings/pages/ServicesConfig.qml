@@ -77,22 +77,6 @@ ContentPage {
         }
 
         ContentSection {
-            icon: "cell_tower"
-            shape: MaterialShape.Shape.PixelCircle
-            title: Translation.tr("Networking")
-
-            MaterialTextArea {
-                Layout.fillWidth: true
-                placeholderText: Translation.tr("User agent (for services that require it)")
-                text: Config.options.networking.userAgent
-                wrapMode: TextEdit.Wrap
-                onTextChanged: {
-                    Config.options.networking.userAgent = text;
-                }
-            }
-        }
-
-        ContentSection {
             icon: "music_cast"
             shape: MaterialShape.Shape.Oval
             title: Translation.tr("Music Recognition")
@@ -331,6 +315,18 @@ ContentPage {
                             onTriggered: {
                                 Config.options.search.engineBaseUrl = baseUrlField.value;
                             }
+                        }
+                    }
+                    ConfigTextArea {
+                        Layout.fillWidth: true
+                        fieldWidth: 320
+                        fieldHeight: 80
+                        multiline: true
+                        buttonIcon: "cell_tower"
+                        text: Translation.tr("User agent for web requests (favicons, image downloads)")
+                        value: Config.options.networking.userAgent
+                        onValueChanged: {
+                            Config.options.networking.userAgent = value;
                         }
                     }
                 }

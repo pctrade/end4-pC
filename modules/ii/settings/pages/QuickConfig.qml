@@ -368,7 +368,7 @@ ContentPage {
 
         ContentSection {
             icon: "screenshot_monitor"
-            title: Translation.tr("Wallpaper & Colors")
+            title: Translation.tr("Wallpaper, colors & bar")
             shape: MaterialShape.Shape.Puffy
             Layout.fillWidth: true
             collapsible: false

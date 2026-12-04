@@ -13,9 +13,12 @@ Singleton {
         const list = [
             { id: "quick",     name: Translation.tr("Quick"),     icon: "instant_mix",    file: "QuickConfig.qml" },
             { id: "general",   name: Translation.tr("General"),   icon: "browse",         file: "GeneralConfig.qml" },
+            { id: "appearance", name: Translation.tr("Appearance"), icon: "palette",      file: "AppearanceConfig.qml" },
             { id: "bar",       name: Translation.tr("Bar"),       icon: "toast",          iconRotation: 180, file: "BarConfig.qml" },
+            { id: "dock",      name: Translation.tr("Dock"),      icon: "call_to_action", file: "DockConfig.qml" },
             { id: "desktop",   name: Translation.tr("Desktop"),   icon: "texture",        file: "BackgroundConfig.qml" },
             { id: "interface", name: Translation.tr("Interface"), icon: "bottom_app_bar", file: "InterfaceConfig.qml" },
+            { id: "lock",      name: Translation.tr("Lock screen"), icon: "lock",         file: "LockScreenConfig.qml" },
             { id: "services",  name: Translation.tr("Services"),  icon: "settings",       file: "ServicesConfig.qml" },
         ];
         if (WM.compositor === "hyprland")
