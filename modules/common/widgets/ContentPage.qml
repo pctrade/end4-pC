@@ -89,6 +89,16 @@ Item {
         return item.mapToItem(flickable.contentItem, 0, 0).y
     }
 
+    function _sectionsOf(item, out) {
+        for (let i = 0; i < item.children.length; i++) {
+            const c = item.children[i]
+            if (!c.visible) continue
+            if (c.sectionId !== undefined) out.push(c)
+            else _sectionsOf(c, out)
+        }
+        return out
+    }
+
     function _subsectionsOf(item, out) {
         for (let i = 0; i < item.children.length; i++) {
             const c = item.children[i]
@@ -101,11 +111,9 @@ Item {
 
     function _updateHere() {
         const top = flickable.contentY + herePill.height
+        // sections can sit inside the page's own layouts: search the whole tree, not just direct children
         let section = null
-        for (let i = 0; i < contentColumn.children.length; i++) {
-            const c = contentColumn.children[i]
-            if (c.sectionId !== undefined && c.visible && _topOf(c) < top) section = c
-        }
+        _sectionsOf(contentColumn, []).forEach(c => { if (_topOf(c) < top) section = c })
         if (section && (flickable.contentY < _topOf(section) || _topOf(section) + section.height < top)) section = null
         let sub = ""
         if (section) _subsectionsOf(section, []).forEach(s => { if (_topOf(s) < top) sub = s.title })
