@@ -13,7 +13,8 @@ Item {
 
     required property var fileModelData
     property bool isDirectory: fileModelData ? Boolean(fileModelData.fileIsDir) : false
-    property bool useThumbnail: fileModelData ? Images.isValidImageByName(fileModelData.fileName) : false
+    // videos and GIFs get a frame as thumbnail (ThumbnailImage uses ffmpeg for them)
+    property bool useThumbnail: fileModelData ? (Images.isValidImageByName(fileModelData.fileName) || /\.(mp4|webm|mkv|avi|mov|gif)$/i.test(fileModelData.fileName)) : false
     property alias colBackground: background.color
     property alias colText: wallpaperItemName.color
     property alias radius: background.radius
