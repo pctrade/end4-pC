@@ -37,7 +37,7 @@ AbstractWidget {
         animation: Appearance.animation.elementResize.numberAnimation.createObject(this)
     }
 
-    draggable: placementStrategy === "free" && !Config.options.background.widgetsLocked
+    draggable: (placementStrategy === "free" || placer !== null) && !Config.options.background.widgetsLocked
 
     function requestDelete() {
         Config.options.background.widgets[root.configEntryName].enable = false
@@ -48,7 +48,19 @@ AbstractWidget {
         root.z = Qt.binding(() => root.targetZ);
     }
 
+    // An auto-placed widget you drag keeps that spot (and the others work around it) until the wallpaper
+    // or its placement setting changes; nothing is saved to the config.
+    property bool movedByHand: false
     function commitPosition() {
+        if (root.placer && root.placementStrategy !== "free") {
+            if (Math.abs(root.x - root.targetX) > 1 || Math.abs(root.y - root.targetY) > 1) {
+                root.movedByHand = true;
+                root.targetX = root.x;
+                root.targetY = root.y;
+            }
+            root.restoreXYBinding();
+            return;
+        }
         configEntry.x = root.x;
         configEntry.y = root.y;
         configEntry.z = root.z;
@@ -82,8 +94,8 @@ AbstractWidget {
     readonly property string _shownPath: wallpaperItem?.source ? decodeURIComponent(FileUtils.trimFileProtocol(wallpaperItem.source.toString())) : ""
     property string wallpaperPath: _shownPath || (wallpaperIsVideo ? Config.options.background.thumbnailPath : Config.options.background.wallpaperPath)
     
-    onWallpaperPathChanged: refreshPlacementIfNeeded()
-    onPlacementStrategyChanged: refreshPlacementIfNeeded()
+    onWallpaperPathChanged: { movedByHand = false; refreshPlacementIfNeeded() }
+    onPlacementStrategyChanged: { movedByHand = false; refreshPlacementIfNeeded() }
     Connections {
         target: Config
         function onReadyChanged() { refreshPlacementIfNeeded() }

@@ -50,7 +50,7 @@ Item {
             if (w && "placer" in w)
                 all.push(w);
         }
-        const auto = all.filter(w => w.placementStrategy !== "free");
+        const auto = all.filter(w => w.placementStrategy !== "free" && !w.movedByHand);
         const path = auto[0]?.wallpaperPath ?? "";
         if (!auto.length || !path)
             return;
@@ -60,7 +60,7 @@ Item {
             String(Math.round(root.screen.width)), String(Math.round(root.screen.height)),
             JSON.stringify({
                 widgets: auto.map(w => ({ w: Math.round(w.width) || 300, h: Math.round(w.height) || 300, busiest: w.placementStrategy === "mostBusy" })),
-                avoid: all.filter(w => w.placementStrategy === "free").map(box)
+                avoid: all.filter(w => !auto.includes(w)).map(box)
             })];
         layoutProc.running = false;
         layoutProc.running = true;
@@ -78,7 +78,7 @@ Item {
                 }
                 layoutProc.targets.forEach((w, i) => {
                     const r = res[i];
-                    if (!r || !w || w.placementStrategy === "free")
+                    if (!r || !w || w.placementStrategy === "free" || w.movedByHand)
                         return;
                     w.dominantColor = r.dominant_color;
                     w.targetX = r.center_x * w.wallpaperScale - w.width / 2;
