@@ -81,9 +81,28 @@ apply_anyterm() {
   done
 }
 
+apply_btop() {
+  [ -f "$SCRIPT_DIR/terminal/btop.theme" ] || return
+  local dir="$XDG_CONFIG_HOME/btop/themes" tmp
+  mkdir -p "$dir"
+  tmp="$(mktemp "$dir/end4-pC.theme.XXXXXX")"
+  cp "$SCRIPT_DIR/terminal/btop.theme" "$tmp"
+  for i in "${!colorlist[@]}"; do
+    sed -i "s/${colorlist[$i]} #/${colorvalues[$i]#\#}/g" "$tmp"
+  done
+  mv "$tmp" "$dir/end4-pC.theme"
+  # Use it (transparent background) and reload running btops: SIGUSR2 re-reads config and theme
+  local conf="$XDG_CONFIG_HOME/btop/btop.conf"
+  if [ -f "$conf" ]; then
+    sed -i -e 's/^color_theme = .*/color_theme = "end4-pC"/' -e 's/^theme_background = .*/theme_background = false/' "$conf"
+  fi
+  pkill -SIGUSR2 -x btop 2>/dev/null || true
+}
+
 apply_term() {
   apply_kitty
   apply_anyterm
+  apply_btop
 }
 
 apply_qt() {
