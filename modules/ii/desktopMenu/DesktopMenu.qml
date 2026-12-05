@@ -24,8 +24,9 @@ Scope {
         const focusedName = Hyprland.focusedMonitor?.name
         const screen = Quickshell.screens.find(s => s.name === focusedName) ?? Quickshell.screens[0]
         GlobalStates.desktopMenuScreen = screen
-        GlobalStates.desktopMenuX = screen.width / 2
-        GlobalStates.desktopMenuY = screen.height / 2
+        // Opened from the keyboard: roughly centred (the position is the menu's top-left corner)
+        GlobalStates.desktopMenuX = screen.width / 2 - 174
+        GlobalStates.desktopMenuY = screen.height / 3
         GlobalStates.desktopMenuOpen = true
     }
 
@@ -123,8 +124,9 @@ Scope {
                 id: menuCard
                 width: 348
                 implicitHeight: menuCol.implicitHeight + 16
-                x: Math.min(Math.max(GlobalStates.desktopMenuX - width / 2, 8), menuWindow.width - width - 8)
-                y: Math.min(Math.max(GlobalStates.desktopMenuY - implicitHeight / 2, 8), menuWindow.height - implicitHeight - 8)
+                // The click is the menu's top-left corner; flip left/up where it would run off the screen
+                x: Math.max(8, GlobalStates.desktopMenuX + width + 8 <= menuWindow.width ? GlobalStates.desktopMenuX : GlobalStates.desktopMenuX - width)
+                y: Math.max(8, GlobalStates.desktopMenuY + implicitHeight + 8 <= menuWindow.height ? GlobalStates.desktopMenuY : GlobalStates.desktopMenuY - implicitHeight)
                 radius: Appearance.rounding.verylarge
                 color: "transparent"
 
