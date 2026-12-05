@@ -128,7 +128,7 @@ Rectangle {
 
                     ApiCommandButton {
                         Layout.fillWidth: false
-                        buttonText: modelData
+                        buttonText: Kpopping._shortLink(modelData) // a pasted post link: its name
                         onClicked: {
                             if(root.tagInputField.text.length !== 0) root.tagInputField.text += " "
                             root.tagInputField.text += modelData
@@ -139,21 +139,24 @@ Rectangle {
             }
         }
 
-        Flow { // Ambiguous name: every match, best first, the shown one highlighted; a click searches that one
+        Flow { // Ambiguous name: every match, best first, the shown one highlighted. A post: who's in it. A click searches that.
+            id: entityChips
             Layout.fillWidth: true
-            visible: (root.responseData.candidates?.length ?? 0) > 0 && !(root.responseData.page > 1)
+            visible: entityChipRepeater.count > 0 && !(root.responseData.page > 1)
             spacing: 5
             Repeater {
-                model: root.responseData.candidates ?? []
+                id: entityChipRepeater
+                model: (root.responseData.candidates ?? []).map(c => ({ label: c.label, key: c.key, tags: root.responseData.tags }))
+                    .concat((root.responseData.related ?? []).map(n => ({ label: "→ " + n, key: "", tags: [n] })))
                 ApiCommandButton {
                     required property var modelData
                     bounce: false
                     buttonText: modelData.label
-                    toggled: root.responseData.entity?.key === modelData.key
+                    toggled: !!modelData.key && root.responseData.entity?.key === modelData.key
                     colBackgroundToggled: Appearance.colors.colSecondaryContainer
                     colBackgroundToggledHover: Appearance.colors.colSecondaryContainerHover
                     colBackgroundToggledActive: Appearance.colors.colSecondaryContainerActive
-                    onClicked: if (!toggled) Booru.research(root.responseData.tags, modelData.key)
+                    onClicked: if (!toggled) Booru.research(modelData.tags, modelData.key)
                 }
             }
         }
@@ -247,6 +250,7 @@ Rectangle {
                         required property var modelData
                         imageData: modelData
                         rowHeight: imageRow.rowHeight
+                        inPost: root.responseData.entity?.type === "post"
                         imageRadius: imageRow.modelData.images.length == 1 ? 50 : Appearance.rounding.normal
                         // Download manually to reduce redundant requests or make sure downloading works
                         manualDownload: ["danbooru", "waifu.im", "t.alcy.cc", "konachan"].includes(root.responseData.provider)

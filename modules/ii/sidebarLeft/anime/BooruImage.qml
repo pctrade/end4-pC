@@ -27,6 +27,7 @@ Button {
     property real imageRadius: Appearance.rounding.small
 
     property bool showActions: false
+    property bool inPost: false // its card already shows its whole post
     readonly property string savedPath: Kpopping.savedPathOf(root.imageData.photo) // already in the wallpaper picker's library
     ImageDownloaderProcess {
         id: imageDownloader
@@ -193,6 +194,15 @@ Button {
                                 Hyprland.dispatch("hl.config({cursor = {no_warps = true}})")
                                 Qt.openUrlExternally(root.imageData.source)
                                 Hyprland.dispatch("hl.config({cursor = {no_warps = false}})")
+                            }
+                        }
+                        MenuButton {
+                            visible: !root.inPost && !!root.imageData.photo?.post
+                            Layout.fillWidth: true
+                            buttonText: Translation.tr("Show whole post")
+                            onClicked: {
+                                root.showActions = false;
+                                Booru.research([root.imageData.source], ""); // the bridge takes a post link: all its photos
                             }
                         }
                         MenuButton {
