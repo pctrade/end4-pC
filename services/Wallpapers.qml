@@ -118,6 +118,48 @@ Singleton {
         if (filePath) root.select(filePath, darkMode);
     }
 
+    // Random wallpaper (picker's Random panel, Super+Shift+W, dice button, timed rotation): any file under
+    // ~/Pictures/Wallpapers, narrowed to the folders and file types chosen in the Random panel (none = all).
+    readonly property string poolRoot: FileUtils.trimFileProtocol(`${Directories.pictures}/Wallpapers`)
+    property list<string> poolFiles: [] // paths relative to poolRoot
+    readonly property var poolFolders: [...new Set(poolFiles.filter(p => p.includes("/")).map(p => p.split("/")[0]))].sort()
+    readonly property int poolCount: poolFiles.filter(p => poolMatches(p)).length
+    function fileKind(path) {
+        const ext = path.slice(path.lastIndexOf(".") + 1).toLowerCase();
+        return ext === "gif" ? "gif" : ["mp4", "webm", "mkv", "mov", "avi"].includes(ext) ? "video" : "image";
+    }
+    function poolMatches(rel) {
+        const f = Persistent.states.wallpaperRandom;
+        return (f.types.length === 0 || f.types.includes(fileKind(rel)))
+            && (f.folders.length === 0 || (rel.includes("/") && f.folders.includes(rel.split("/")[0])));
+    }
+    function togglePoolFilter(kind, value) { // kind: "types" | "folders"; value "" clears that kind
+        const f = Persistent.states.wallpaperRandom;
+        f[kind] = value === "" ? [] : f[kind].includes(value) ? f[kind].filter(v => v !== value) : [...f[kind], value];
+    }
+    function scanPool() { poolProc.pick = false; poolProc.running = false; poolProc.running = true; }
+    function randomFromPool() { poolProc.pick = true; poolProc.running = false; poolProc.running = true; }
+    Process {
+        id: poolProc
+        property bool pick: false
+        command: ["find", root.poolRoot + "/", "-type", "f", "(",
+            ...Array.from(root.extensions).reduce((args, ext, i) => args.concat(i ? ["-o"] : [], ["-iname", `*.${ext}`]), []),
+            ")", "-printf", "%P\\n"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root.poolFiles = text.split("\n").filter(line => line.length > 0);
+                if (!poolProc.pick) return;
+                const current = FileUtils.trimFileProtocol(Config.options.background.wallpaperPath ?? "");
+                const candidates = root.poolFiles.filter(p => root.poolMatches(p)).map(p => `${root.poolRoot}/${p}`).filter(p => p !== current);
+                if (candidates.length === 0) {
+                    Quickshell.execDetached(["notify-send", "-a", "Wallpaper", Translation.tr("No wallpapers to pick from"), Translation.tr("Nothing matches the Random choices in the wallpaper picker")]);
+                    return;
+                }
+                root.select(candidates[Math.floor(Math.random() * candidates.length)]);
+            }
+        }
+    }
+
     function getRandomWallpaperPath(excludePath = "") {
         const count = wallpaperModel.count > 0 ? wallpaperModel.count : folderModel.count;
         if (count === 0) return "";

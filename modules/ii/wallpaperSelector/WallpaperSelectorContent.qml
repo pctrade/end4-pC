@@ -27,8 +27,6 @@ MouseArea {
     property var quickDirs: [
         { icon: "home",       name: "Home   ",       path: `${Directories.home}`,                alwaysVisible: Config.options.wallpaperSelector.showHomePath },
         { icon: "wallpaper",  name: "Wallpapers   ", path: `${Directories.pictures}/Wallpapers`, alwaysVisible: true },
-        { icon: "imagesmode", name: "Homework   ",   path: `${Directories.pictures}/homework`,   alwaysVisible: Config.options.policies.weeb },
-        { icon: "casino",     name: "Random   ",     path: `${Directories.pictures}/Random`,     alwaysVisible: true },
         { 
             icon: "image",     
             name: Config.options.wallpaperSelector.userPath?.trim().length > 0 
@@ -298,6 +296,8 @@ MouseArea {
                         Loader {
                             active: root.source === "local"
                             visible: active
+                            // Folder buttons + Random; replaced by the search box while there's search text
+                            // (typing anywhere in the picker types here).
                             sourceComponent: RowLayout {
                                 spacing: 4
                                 Repeater {
@@ -307,7 +307,7 @@ MouseArea {
                                         required property var modelData
                                         implicitHeight: 38
                                         buttonRadius: height / 2
-                                        visible: modelData.alwaysVisible
+                                        visible: modelData.alwaysVisible && !filterField.visible
                                         toggled: Wallpapers.directory === Qt.resolvedUrl(modelData.path)
                                         colBackgroundToggled: Appearance.colors.colSecondaryContainer
                                         colBackgroundToggledHover: Appearance.colors.colSecondaryContainerHover
@@ -329,6 +329,80 @@ MouseArea {
                                                 color: dirBtn.toggled ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnLayer1
                                             }
                                         }
+                                    }
+                                }
+                                RippleButton {
+                                    id: randomBtn
+                                    visible: !filterField.visible
+                                    implicitHeight: 38
+                                    buttonRadius: height / 2
+                                    toggled: randomPanel.open
+                                    colBackgroundToggled: Appearance.colors.colSecondaryContainer
+                                    colBackgroundToggledHover: Appearance.colors.colSecondaryContainerHover
+                                    colRippleToggled: Appearance.colors.colSecondaryContainerActive
+                                    onClicked: {
+                                        randomPanel.open = !randomPanel.open;
+                                        if (randomPanel.open) Wallpapers.scanPool();
+                                    }
+                                    contentItem: RowLayout {
+                                        anchors.fill: parent
+                                        anchors.leftMargin: 12
+                                        anchors.rightMargin: 12
+                                        spacing: 6
+                                        MaterialSymbol {
+                                            text: "casino"
+                                            iconSize: Appearance.font.pixelSize.larger
+                                            color: randomBtn.toggled ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnLayer1
+                                            fill: randomBtn.toggled ? 1 : 0
+                                        }
+                                        StyledText {
+                                            text: Translation.tr("Random")
+                                            color: randomBtn.toggled ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnLayer1
+                                        }
+                                    }
+                                    StyledToolTip {
+                                        text: Translation.tr("Choose which folders and file types random wallpapers come from")
+                                    }
+                                }
+                                ToolbarTextField {
+                                    id: filterField
+                                    visible: text.length > 0
+                                    Layout.preferredWidth: 360
+                                    Component.onCompleted: {
+                                        root.activeFilterField = filterField
+                                        Wallpapers.searchQuery = text
+                                    }
+                                    Component.onDestruction: if (root.activeFilterField === filterField) root.activeFilterField = null
+                                    placeholderText: Translation.tr("Search wallpapers")
+                                    clip: true
+                                    font.pixelSize: Appearance.font.pixelSize.small
+                                    onTextChanged: Wallpapers.searchQuery = text
+                                    onActiveFocusChanged: root.filterFieldFocused = activeFocus
+                                    // emptied: the folder buttons come back, keys go to the grid again
+                                    onVisibleChanged: if (!visible && activeFocus) wallpaperGridBackground.forceActiveFocus()
+                                    Keys.onPressed: event => {
+                                        if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_V) {
+                                            root.handleFilePasting(event);
+                                            event.accepted = true;
+                                            return;
+                                        }
+                                        // type-to-search keeps focus here, so arrows and Enter drive the grid
+                                        // (Enter picks the selected wallpaper; the search text stays)
+                                        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                                            gridLoader.item?.activateCurrent(event.modifiers);
+                                            event.accepted = true;
+                                            return;
+                                        }
+                                        if (!(event.modifiers & Qt.AltModifier)) {
+                                            const step = event.key === Qt.Key_Up ? -root.columns : event.key === Qt.Key_Down ? root.columns
+                                                : event.key === Qt.Key_Left ? -1 : event.key === Qt.Key_Right ? 1 : 0;
+                                            if (step !== 0) {
+                                                gridLoader.item?.moveSelection(step);
+                                                event.accepted = true;
+                                                return;
+                                            }
+                                        }
+                                        event.accepted = false;
                                     }
                                 }
                             }
@@ -451,14 +525,15 @@ MouseArea {
                             }
                             contentItem: MaterialSymbol {
                                 anchors.centerIn: parent
-                                text: "search"
+                                text: root.source === "local" ? "more_horiz" : "search"
                                 iconSize: Appearance.font.pixelSize.larger
                                 color: root.toolbarVisible
                                     ? Appearance.colors.colOnPrimary
                                     : Appearance.colors.colOnSecondaryContainer
                             }
                             StyledToolTip {
-                                text: Translation.tr("Toggle search toolbar (Ctrl+F)")
+                                text: root.source === "local" ? Translation.tr("More tools: system file picker, random, light/dark, thumbnails, sort (Ctrl+F)")
+                                    : Translation.tr("Toggle search toolbar (Ctrl+F)")
                             }
                         }
                     }
@@ -515,6 +590,131 @@ MouseArea {
                             colorGroup: root.selectedColorGroup
                             onWallpaperSelected: path => root.selectWallpaperPath(path)
                             onUpdateThumbnailsRequested: root.updateThumbnails()
+                        }
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        visible: randomPanel.open
+                        z: 9
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        onClicked: randomPanel.open = false
+                    }
+
+                    BouncyPopup {
+                        id: randomPanel
+                        transformOrigin: Item.Top
+                        z: 10
+                        anchors.top: parent.top
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.topMargin: 4
+                        implicitWidth: 460
+                        implicitHeight: randomContent.implicitHeight + 28
+                        onOpenChanged: if (!open) wallpaperGridBackground.forceActiveFocus()
+
+                        StyledRectangularShadow {
+                            target: randomBackground
+                        }
+
+                        Rectangle {
+                            id: randomBackground
+                            anchors.fill: parent
+                            radius: Appearance.rounding.normal
+                            color: Appearance.m3colors.m3surfaceContainer
+                            border.width: 1
+                            border.color: Appearance.colors.colLayer0Border
+
+                            ColumnLayout {
+                                id: randomContent
+                                anchors {
+                                    left: parent.left
+                                    right: parent.right
+                                    top: parent.top
+                                    margins: 14
+                                }
+                                spacing: 8
+
+                                StyledText {
+                                    text: Translation.tr("Random wallpapers come from")
+                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                    color: Appearance.colors.colSubtext
+                                }
+                                Flow {
+                                    Layout.fillWidth: true
+                                    spacing: 6
+                                    PoolChip {
+                                        label: Translation.tr("All types")
+                                        toggled: Persistent.states.wallpaperRandom.types.length === 0
+                                        onClicked: Wallpapers.togglePoolFilter("types", "")
+                                    }
+                                    Repeater {
+                                        model: [
+                                            { value: "image", label: Translation.tr("Images") },
+                                            { value: "gif",   label: Translation.tr("GIFs") },
+                                            { value: "video", label: Translation.tr("Videos") },
+                                        ]
+                                        delegate: PoolChip {
+                                            required property var modelData
+                                            label: modelData.label
+                                            toggled: Persistent.states.wallpaperRandom.types.includes(modelData.value)
+                                            onClicked: Wallpapers.togglePoolFilter("types", modelData.value)
+                                        }
+                                    }
+                                }
+                                Flow {
+                                    Layout.fillWidth: true
+                                    spacing: 6
+                                    PoolChip {
+                                        label: Translation.tr("All folders")
+                                        toggled: Persistent.states.wallpaperRandom.folders.length === 0
+                                        onClicked: Wallpapers.togglePoolFilter("folders", "")
+                                    }
+                                    Repeater {
+                                        model: Wallpapers.poolFolders
+                                        delegate: PoolChip {
+                                            required property string modelData
+                                            label: modelData
+                                            toggled: Persistent.states.wallpaperRandom.folders.includes(modelData)
+                                            onClicked: Wallpapers.togglePoolFilter("folders", modelData)
+                                        }
+                                    }
+                                }
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Layout.topMargin: 4
+                                    StyledText {
+                                        Layout.fillWidth: true
+                                        text: Translation.tr("%1 wallpapers · also used by Super+Shift+W").arg(Wallpapers.poolCount)
+                                        font.pixelSize: Appearance.font.pixelSize.smaller
+                                        color: Appearance.colors.colSubtext
+                                    }
+                                    RippleButton {
+                                        id: pickRandomBtn
+                                        implicitHeight: 36
+                                        implicitWidth: pickRandomRow.implicitWidth + 28
+                                        buttonRadius: height / 2
+                                        enabled: Wallpapers.poolCount > 0
+                                        colBackground: Appearance.colors.colPrimary
+                                        colBackgroundHover: Appearance.colors.colPrimaryHover
+                                        colRipple: Appearance.colors.colPrimaryActive
+                                        onClicked: Wallpapers.randomFromPool()
+                                        contentItem: RowLayout {
+                                            id: pickRandomRow
+                                            anchors.centerIn: parent
+                                            spacing: 6
+                                            MaterialSymbol {
+                                                text: "casino"
+                                                iconSize: Appearance.font.pixelSize.larger
+                                                color: Appearance.colors.colOnPrimary
+                                            }
+                                            StyledText {
+                                                text: Translation.tr("Pick random")
+                                                color: Appearance.colors.colOnPrimary
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
 
@@ -667,10 +867,10 @@ MouseArea {
                                 }
                                 IconToolbarButton {
                                     implicitWidth: height
-                                    onClicked: Wallpapers.randomFromCurrentFolder()
+                                    onClicked: Wallpapers.randomFromPool()
                                     text: "ifl"
                                     StyledToolTip {
-                                        text: Translation.tr("Random wallpaper from current folder")
+                                        text: Translation.tr("Random wallpaper (from the Random choices)")
                                     }
                                 }
                                 IconToolbarButton {
@@ -698,45 +898,6 @@ MouseArea {
                                     text: "sort"
                                     StyledToolTip {
                                         text: Translation.tr("Sort wallpapers")
-                                    }
-                                }
-                                ToolbarTextField {
-                                    id: filterField
-                                    Component.onCompleted: {
-                                        root.activeFilterField = filterField
-                                        Wallpapers.searchQuery = text
-                                    }
-                                    Component.onDestruction: if (root.activeFilterField === filterField) root.activeFilterField = null
-                                    placeholderText: focus
-                                        ? Translation.tr("Search wallpapers")
-                                        : Translation.tr("Search wallpapers")
-                                    clip: true
-                                    font.pixelSize: Appearance.font.pixelSize.small
-                                    onTextChanged: Wallpapers.searchQuery = text
-                                    onActiveFocusChanged: root.filterFieldFocused = activeFocus
-                                    Keys.onPressed: event => {
-                                        if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_V) {
-                                            root.handleFilePasting(event);
-                                            event.accepted = true;
-                                            return;
-                                        }
-                                        // type-to-search keeps focus here, so arrows and Enter drive the grid
-                                        // (Left/Right edit the text only while the search bar is shown)
-                                        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                                            gridLoader.item?.activateCurrent(event.modifiers);
-                                            event.accepted = true;
-                                            return;
-                                        }
-                                        if (!(event.modifiers & Qt.AltModifier)) {
-                                            const step = event.key === Qt.Key_Up ? -root.columns : event.key === Qt.Key_Down ? root.columns
-                                                : root.toolbarVisible ? 0 : event.key === Qt.Key_Left ? -1 : event.key === Qt.Key_Right ? 1 : 0;
-                                            if (step !== 0) {
-                                                gridLoader.item?.moveSelection(step);
-                                                event.accepted = true;
-                                                return;
-                                            }
-                                        }
-                                        event.accepted = false;
                                     }
                                 }
                             }

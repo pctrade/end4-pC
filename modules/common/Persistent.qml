@@ -81,6 +81,10 @@ Singleton {
                 property list<string> kpopFilters: ["sort:hot"] // the K-pop tab's filter chips (Kpopping.staticChips types)
             }
 
+            property JsonObject wallpaperRandom: JsonObject { // what random wallpapers pick from; none chosen = all
+                property list<string> types: []   // "image", "gif", "video"
+                property list<string> folders: [] // top-level folders of ~/Pictures/Wallpapers
+            }
             property JsonObject idle: JsonObject {
                 property bool inhibit: false
             }

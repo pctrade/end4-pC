@@ -180,9 +180,7 @@ Variants {
             running: Config.options.wallpaperSelector.changeInterval > 0
             repeat: true
             onTriggered: {
-                if (Wallpapers.folderModel.count > 0) {
-                    Wallpapers.randomFromCurrentFolder()
-                }
+                Wallpapers.randomFromPool()
             }
         }
 

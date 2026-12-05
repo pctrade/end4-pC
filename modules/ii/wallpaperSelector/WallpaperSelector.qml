@@ -198,7 +198,7 @@ Scope {
         }
 
         function random(): void {
-            Wallpapers.randomFromCurrentFolder();
+            Wallpapers.randomFromPool();
         }
     }
 
@@ -212,9 +212,9 @@ Scope {
 
     CompositorGlobalShortcut {
         name: "wallpaperSelectorRandom"
-        description: "Select random wallpaper in current folder"
+        description: "Random wallpaper (from the Random choices in the picker)"
         onPressed: {
-            Wallpapers.randomFromCurrentFolder();
+            Wallpapers.randomFromPool();
         }
     }
 }
