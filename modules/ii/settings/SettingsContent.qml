@@ -92,9 +92,18 @@ Item {
                     animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
                 }
 
+                // scrolls when the pages don't fit the panel's height
+                StyledFlickable {
+                    id: navRailFlick
+                    anchors.fill: parent
+                    clip: true
+                    contentHeight: navRail.implicitHeight
+                    interactive: contentHeight > height
+
                 NavigationRail {
                     id: navRail
-                    anchors { left: parent.left; top: parent.top; bottom: parent.bottom; leftMargin: 20 }
+                    anchors { left: parent.left; top: parent.top; leftMargin: 20 }
+                    height: Math.max(navRailFlick.height, implicitHeight)
                     spacing: 10
                     expanded: root.width > 900
 
@@ -218,6 +227,7 @@ Item {
                             }
                         }
                     }
+                }
                 }
             }
 
