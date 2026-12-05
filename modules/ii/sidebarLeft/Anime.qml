@@ -21,7 +21,6 @@ Item {
     property string nsfwPath: Directories.booruDownloadsNsfw
     property string commandPrefix: "/"
     property real scrollOnNewResponse: 100
-    property int tagSuggestionDelay: 210
     property var suggestionQuery: ""
     property var suggestionList: []
 
@@ -31,10 +30,6 @@ Item {
 
     Connections {
         target: Booru
-        function onTagSuggestion(query, suggestions) {
-            root.suggestionQuery = query;
-            root.suggestionList = suggestions;
-        }
         function onRunningRequestsChanged() {
             if (Booru.runningRequests === 0) {
                 root.pullLoading = false;
@@ -332,23 +327,10 @@ Item {
 
                     background: null
 
-                    property Timer searchTimer: Timer { // Timer for tag suggestions
-                        interval: root.tagSuggestionDelay
-                        repeat: false
-                        onTriggered: {
-                            const inputText = tagInputField.text
-                            const words = inputText.trim().split(/\s+/);
-                            if (words.length > 0) {
-                                Booru.triggerTagSearch(words[words.length - 1]);
-                            }
-                        }
-                    }
-
-                    onTextChanged: { // Handle tag suggestions
-                        if(tagInputField.text.length === 0) {
+                    onTextChanged: { // Command suggestions
+                        if(!tagInputField.text.startsWith(root.commandPrefix)) {
                             root.suggestionQuery = ""
                             root.suggestionList = []
-                            searchTimer.stop();
                             return
                         }
                         if(tagInputField.text.startsWith(root.commandPrefix)) {
@@ -359,10 +341,8 @@ Item {
                                     description: `${cmd.description}`,
                                 }
                             })
-                            searchTimer.stop();
                             return
                         }
-                        searchTimer.restart();
                     }
 
                     function accept() {
