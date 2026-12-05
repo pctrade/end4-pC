@@ -82,6 +82,7 @@ Singleton {
                     "file_ext": p.src.split('.').pop(),
                     "source": p.post ? `https://kpopping.com/kpics/${p.post}` : "",
                     "save": p.save, // <Group>/<Idol>/<file> under the wallpaper picker's kpopping folder
+                    "photo": p,     // the bridge's photo as is: Kpopping.previewFromSidebar (Set as wallpaper)
                 }));
                 kpopRequest.finish(images, images.length > 0 ? ""
                     : Translation.tr("No more photos of %1").arg(r.entity.name));

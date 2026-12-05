@@ -396,10 +396,32 @@ Singleton {
         }
     }
     readonly property var bySrc: {
-        const m = {};
+        const m = Object.assign({}, externalPhotos);
         for (const p of photos)
             m[p.src] = p;
         return m;
+    }
+
+    // ── preview from the sidebar's K-pop tab ─────────────────────────────
+    // Its photos come from the same bridge search, so the picker's own preview/Keep/Back handle them:
+    // open the picker straight into its preview strip, and bring the sidebar back when you're done.
+    property var externalPhotos: ({})
+    property bool _fromSidebar: false
+    function previewFromSidebar(photo) {
+        if (!photo || !photo.src || fetcher.running)
+            return;
+        externalPhotos = Object.assign({}, externalPhotos, { [photo.src]: photo });
+        _fromSidebar = true;
+        GlobalStates.sidebarLeftOpen = false;
+        GlobalStates.wallpaperSelectorOpen = true;
+        Qt.callLater(() => root.preview(photo.src));   // once the picker's window (and its strip) exists
+    }
+    onPreviewActiveChanged: {
+        if (previewActive || !_fromSidebar)
+            return;
+        _fromSidebar = false;   // kept (applied) or Back: close the picker, back to the sidebar
+        GlobalStates.wallpaperSelectorOpen = false;
+        GlobalStates.sidebarLeftOpen = true;
     }
     property string _query: ""
 

@@ -166,6 +166,16 @@ Button {
                             }
                         }
                         MenuButton {
+                            id: wallpaperButton
+                            visible: !!root.imageData.photo
+                            Layout.fillWidth: true
+                            buttonText: Translation.tr("Set as wallpaper")
+                            onClicked: {
+                                root.showActions = false;
+                                Kpopping.previewFromSidebar(root.imageData.photo); // preview, then Keep / Back like the picker
+                            }
+                        }
+                        MenuButton {
                             id: downloadButton
                             Layout.fillWidth: true
                             buttonText: Translation.tr("Download")
