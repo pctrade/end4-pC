@@ -179,6 +179,9 @@ Singleton {
                     property string animation: "normal"
                     property bool enable: true
                 }
+                property JsonObject windowStateMemory: JsonObject {
+                    property bool enable: true
+                }
                 property JsonObject autostartApps: JsonObject {
                     property bool enable: false
                     property list<var> apps: []
