@@ -171,11 +171,15 @@ Button {
                             buttonText: Translation.tr("Download")
                             onClicked: {
                                 root.showActions = false;
-                                const targetPath = root.imageData.is_nsfw ? root.nsfwPath : root.downloadPath;
+                                // kpopping photos go where the wallpaper picker keeps them (Wallpapers/kpopping/<Group>/<Idol>/),
+                                // so they show up in its "Saved" view; written as .part first, which its scan skips
+                                const file = root.imageData.save ? `${Kpopping.kpoppingDir}/${root.imageData.save}`
+                                    : `${root.imageData.is_nsfw ? root.nsfwPath : root.downloadPath}/${root.fileName}`;
+                                const q = s => `'${StringUtils.shellSingleQuoteEscape(s)}'`;
                                 const userAgent = Config.options?.networking?.userAgent ?? ""
-                                const userAgentHeader = userAgent ? ` -H 'User-Agent: ${StringUtils.shellSingleQuoteEscape(userAgent)}'` : ""
-                                Quickshell.execDetached(["bash", "-c", 
-                                    `mkdir -p '${targetPath}' && curl '${StringUtils.shellSingleQuoteEscape(root.imageData.file_url)}'${userAgentHeader} -o '${targetPath}/${root.fileName}' && notify-send '${Translation.tr("Download complete")}' '${root.downloadPath}/${root.fileName}' -a 'Shell'`
+                                const userAgentHeader = userAgent ? ` -H ${q(userAgent)}` : ""
+                                Quickshell.execDetached(["bash", "-c",
+                                    `mkdir -p "$(dirname ${q(file)})" && curl -fsSL ${q(root.imageData.file_url)}${userAgentHeader} -o ${q(file + ".part")} && mv ${q(file + ".part")} ${q(file)} && notify-send ${q(Translation.tr("Download complete"))} ${q(file)} -a 'Shell' || { rm -f ${q(file + ".part")}; notify-send ${q(Translation.tr("Download failed"))} ${q(root.imageData.file_url)} -a 'Shell'; }`
                                 ])
                             }
                         }
