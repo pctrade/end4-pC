@@ -54,8 +54,10 @@ Singleton {
         Process {
             id: req
             property var response: null
-            property int page: 1
+            property int start: 0      // first photo of the bridge's list this card shows
+            property int pages: 1
             property int limit: 20
+            property int tries: 0      // pages added on its own because the filters left none new
             function finish(images, message) {
                 if (!response) return;
                 response.images = images;
@@ -79,12 +81,28 @@ Singleton {
                     let r;
                     try { r = JSON.parse(line); } catch (e) { return req.finish([], root.failMessage); }
                     if (r.status !== "ok") return req.finish([], r.message ?? root.failMessage);
-                    const images = r.photos.slice((req.page - 1) * req.limit, req.page * req.limit).map(p => ({
+                    const photos = r.photos.slice(req.start, req.start + req.limit);
+                    const response = req.response;
+                    if (photos.length === 0 && r.more && req.tries < 3 && response) {
+                        // orientation / resolution / fills can drop a whole page: load the next one by itself
+                        req.cancel();
+                        return root._startKpop(response, req.start, req.pages + 1, req.limit, req.tries + 1);
+                    }
+                    if (!response) return;
+                    const name = r.entity?.name ?? response.tags.join(" ");
+                    response.entity = r.entity ?? null;
+                    response.candidates = r.candidates ?? [];
+                    response.related = r.related ?? [];
+                    response.more = !!r.more;
+                    response.offset = req.start + photos.length;
+                    response.total = r.photos.length;
+                    response.bridgePages = req.pages;
+                    const images = photos.map(p => ({
                         "id": Qt.md5(p.src),
                         "width": p.width,
                         "height": p.height,
                         "aspect_ratio": p.width / p.height,
-                        "tags": `${r.entity.name}${r.entity.group ? " · " + r.entity.group : ""}\n${p.title}`,
+                        "tags": `${name}${r.entity?.group ? " · " + r.entity.group : ""}\n${p.title}`,
                         "rating": "s",
                         "is_nsfw": false,
                         "md5": Qt.md5(p.src),
@@ -97,7 +115,8 @@ Singleton {
                         "photo": p,     // the bridge's photo as is: Kpopping.previewFromSidebar (Set as wallpaper)
                     }));
                     req.finish(images, images.length > 0 ? ""
-                        : Translation.tr("No more photos of %1").arg(r.entity.name));
+                        : r.more ? Translation.tr("No photos of %1 match these filters yet. Scroll down for more").arg(name)
+                        : Translation.tr("No more photos of %1").arg(name));
                 }
             }
             onExited: {
@@ -106,23 +125,49 @@ Singleton {
             }
         }
     }
-    function makeKpoppingRequest(tags, limit, page) {
+    function _startKpop(response, start, pages, limit, tries) {
         if (root.kpopRequest) root.kpopRequest.cancel(); // one search at a time: the newer one wins
-        // a kpopping page is 30 posts with at least a photo each: load enough pages to reach this one
-        const pages = Math.max(1, Math.ceil(page * limit / 30));
         root.kpopRequest = kpopRequestComponent.createObject(root, {
-            response: root.booruResponseDataComponent.createObject(null, {
-                "provider": "kpopping", "tags": tags, "page": page, "images": [], "message": ""
-            }),
-            page: page,
+            response: response,
+            start: start,
+            pages: pages,
             limit: limit,
-            command: ["python3", Kpopping.bridge, "search", tags.join(" "), "--pages", String(pages)],
+            tries: tries,
+            command: Kpopping.searchCommand(response.tags.join(" "), pages, Persistent.states.booru.kpopFilters, response.entityKey),
         });
         root.runningRequests++;
         root.kpopRequest.running = true;
     }
+    function _newResponse(tags, page, entityKey) {
+        return root.booruResponseDataComponent.createObject(null, {
+            "provider": "kpopping", "tags": tags, "page": page, "images": [], "message": "", "entityKey": entityKey
+        });
+    }
+    function makeKpoppingRequest(tags, limit, page, entityKey = "") {
+        // a kpopping page is 30 posts with at least a photo each: load enough pages to reach this one
+        _startKpop(_newResponse(tags, page, entityKey), (page - 1) * limit, Math.max(1, Math.ceil(page * limit / 30)), limit, 0);
+    }
+    readonly property var lastKpopResponse: [...root.responses].reverse().find(r => r.provider === "kpopping") ?? null
+    // Infinite scroll: the photos after the last card's, same match and filters (more pages only once they're used up)
+    function nextPage() {
+        const last = root.lastKpopResponse;
+        if (!last) return;
+        const limit = Config.options.sidebar.booru.limit;
+        const page = parseInt(last.page) + 1;
+        if (last.total < 0) return makeKpoppingRequest(last.tags, limit, page, last.entityKey); // after a failed search
+        _startKpop(_newResponse(last.tags, page, last.entityKey), last.offset,
+            last.offset < last.total ? last.bridgePages : last.bridgePages + 1, limit, 0);
+    }
+    // A filter chip: the last search again from the top, with the new filters
+    function setKpopFilters(list) {
+        Persistent.states.booru.kpopFilters = list;
+        const last = root.lastKpopResponse;
+        if (!last) return;
+        clearResponses();
+        makeKpoppingRequest(last.tags, Config.options.sidebar.booru.limit, 1, last.entityKey);
+    }
 
-    function makeRequest(tags, nsfw=false, limit=20, page=1) {
-        makeKpoppingRequest(tags, limit, page);
+    function makeRequest(tags, nsfw=false, limit=20, page=1, entityKey="") {
+        makeKpoppingRequest(tags, limit, page, entityKey);
     }
 }

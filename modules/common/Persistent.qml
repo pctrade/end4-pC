@@ -78,6 +78,7 @@ Singleton {
             property JsonObject booru: JsonObject {
                 property bool allowNsfw: false
                 property string provider: "kpopping"
+                property list<string> kpopFilters: ["sort:hot"] // the K-pop tab's filter chips (Kpopping.staticChips types)
             }
 
             property JsonObject idle: JsonObject {

@@ -501,12 +501,28 @@ Singleton {
         searchProc.key = _key;
         searchProc.pages = pages;
         searchProc.command = source === "youtube" ? ["python3", bridge, "yt", _query, "--pages", String(pages)]
-            : ["python3", bridge, "search", _query, "--orient", _orient, "--res", _res, "--pages", String(pages)]
-                .concat(entityKey ? ["--entity", entityKey] : [], _tagged ? ["--tagged"] : [], ["--sort", _sort],
-                        _cat ? ["--category", _cat] : [], _since ? ["--since", _since] : [],
-                        ["--screen", _screen()], _fills ? ["--fills"] : [],
-                        _savedOnly ? ["--saved", kpoppingDir] : []);
+            : searchCommand(_query, pages, filters, entityKey);
         searchProc.running = true;
+    }
+
+    // The bridge search for a query and a list of filter chips (the picker's, or the sidebar's own)
+    function searchCommand(query, pages, list, key) {
+        const any = types => list.filter(f => types.includes(f)).join(",");
+        const one = prefix => (list.find(f => f.startsWith(prefix)) || prefix).slice(prefix.length);
+        const cat = one("cat:"), since = one("since:");
+        return ["python3", bridge, "search", query, "--orient", any(["landscape", "portrait", "square"]), "--res", any(["sd", "hd", "fhd", "2k", "4k", "8k"]), "--pages", String(pages)]
+            .concat(key ? ["--entity", key] : [], list.includes("tagged") ? ["--tagged"] : [], ["--sort", one("sort:") || "hot"],
+                    cat ? ["--category", cat] : [], since ? ["--since", since] : [],
+                    ["--screen", _screen()], list.includes("fills") ? ["--fills"] : [],
+                    list.includes("saved") ? ["--saved", kpoppingDir] : []);
+    }
+    // A chip clicked in a filter list: sort is one of three, date range / category one or none, the rest toggle
+    function nextFilters(list, type) {
+        if (type.startsWith("sort:"))
+            return list.filter(f => !f.startsWith("sort:")).concat([type]);
+        const prefix = ["since:", "cat:"].find(p => type.startsWith(p));
+        const rest = list.filter(f => f !== type && !(prefix && f.startsWith(prefix)));
+        return list.includes(type) ? rest : rest.concat([type]);
     }
 
     Timer {

@@ -22,12 +22,12 @@ Item {
     property string commandPrefix: "/"
     property real scrollOnNewResponse: 100
     // Infinite scroll: within a screen of the bottom, load the next page of the last search by itself.
-    // Stops at an error or "No more photos" (a response without images).
+    // Stops at an error or "No more photos" (no images, and the bridge has no more).
     property bool autoLoading: false
     function maybeLoadMore() {
         const v = booruResponseListView;
         const last = root.responses[root.responses.length - 1];
-        if (!last || last.provider === "system" || last.images.length === 0 || Booru.runningRequests > 0) return;
+        if (!last || last.provider === "system" || (last.images.length === 0 && !last.more) || Booru.runningRequests > 0) return;
         if (v.contentY + v.height < v.contentHeight - v.height) return;
         root.autoLoading = true;
         root.handleInput(`${root.commandPrefix}next`);
@@ -60,12 +60,7 @@ Item {
             name: "next",
             description: Translation.tr("Get the next page of results"),
             execute: () => {
-                if (root.responses.length > 0) {
-                    const lastResponse = root.responses[root.responses.length - 1];
-                    root.handleInput(`${lastResponse.tags.join(" ")} ${parseInt(lastResponse.page) + 1}`);
-                } else {
-                    root.handleInput("");
-                }
+                Booru.nextPage(); // the last search's next photos, with its match and filters
             }
         },
     ]
@@ -303,6 +298,56 @@ Item {
                 if (tagSuggestions.selectedIndex >= 0 && tagSuggestions.selectedIndex < tagSuggestionRepeater.count) {
                     const tag = root.suggestionList[tagSuggestions.selectedIndex].name;
                     tagSuggestions.acceptTag(tag);
+                }
+            }
+        }
+
+        Flickable { // Filter chips (like the wallpaper picker's kpopping chips, but the tab's own)
+            id: chipFlick
+            Layout.fillWidth: true
+            implicitHeight: chipRow.implicitHeight
+            contentWidth: chipRow.implicitWidth
+            flickableDirection: Flickable.HorizontalFlick
+            boundsBehavior: Flickable.StopAtBounds
+            clip: true
+            WheelHandler { // a mouse wheel scrolls the row sideways
+                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                onWheel: event => {
+                    const d = event.angleDelta.y !== 0 ? event.angleDelta.y : event.angleDelta.x;
+                    chipFlick.contentX = Math.max(0, Math.min(chipFlick.contentWidth - chipFlick.width, chipFlick.contentX - d));
+                }
+            }
+
+            Row {
+                id: chipRow
+                spacing: 4
+                Repeater {
+                    model: Kpopping.staticChips.concat(Booru.lastKpopResponse?.entity?.type === "idol" ? [{ label: "+ Tagged", type: "tagged" }] : [])
+                    delegate: Item {
+                        id: chip
+                        required property var modelData
+                        readonly property bool sep: Kpopping.chipKind(modelData.type) === "sep"
+                        implicitWidth: sep ? 7 : chipButton.implicitWidth
+                        implicitHeight: chipButton.implicitHeight
+                        Rectangle {
+                            visible: chip.sep
+                            anchors.centerIn: parent
+                            width: 1
+                            height: parent.height * 0.6
+                            color: Appearance.colors.colOutlineVariant
+                        }
+                        ApiCommandButton {
+                            id: chipButton
+                            visible: !chip.sep
+                            bounce: false
+                            buttonText: Translation.tr(chip.modelData.label)
+                            toggled: Persistent.states.booru.kpopFilters.includes(chip.modelData.type)
+                            colBackgroundToggled: Appearance.colors.colSecondaryContainer
+                            colBackgroundToggledHover: Appearance.colors.colSecondaryContainerHover
+                            colBackgroundToggledActive: Appearance.colors.colSecondaryContainerActive
+                            onClicked: Booru.setKpopFilters(Kpopping.nextFilters(Persistent.states.booru.kpopFilters, chip.modelData.type))
+                        }
+                    }
                 }
             }
         }
