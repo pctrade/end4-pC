@@ -28,7 +28,7 @@ ContentPage {
                     fieldWidth: 260
                     fixedWidth: true
                     searchable: true
-                    model: Ai.modelList.map(id => ({ displayName: Ai.models[id].name, value: id }))
+                    model: Ai.modelList.filter(id => Ai.models[id]).map(id => ({ displayName: Ai.models[id].name, value: id })) // the list can name a model a moment before it exists
                     currentValue: Ai.currentModelId
                     onSelected: newValue => Ai.setModel(newValue, false)
                 }
