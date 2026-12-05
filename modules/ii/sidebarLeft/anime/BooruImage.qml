@@ -1,3 +1,4 @@
+import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.functions
@@ -26,6 +27,7 @@ Button {
     property real imageRadius: Appearance.rounding.small
 
     property bool showActions: false
+    readonly property string savedPath: Kpopping.savedPathOf(root.imageData.photo) // already in the wallpaper picker's library
     ImageDownloaderProcess {
         id: imageDownloader
         running: root.manualDownload
@@ -74,6 +76,34 @@ Button {
                     width: root.rowHeight * modelData.aspect_ratio
                     height: root.rowHeight
                     radius: imageRadius
+                }
+            }
+        }
+
+        Rectangle { // Saved badge
+            visible: root.savedPath !== ""
+            anchors.left: parent.left
+            anchors.bottom: parent.bottom
+            anchors.margins: Math.max(root.imageRadius / 3, 6)
+            radius: Appearance.rounding.small
+            color: Appearance.colors.colPrimary
+            implicitWidth: savedRow.implicitWidth + 8
+            implicitHeight: savedRow.implicitHeight + 4
+            Row {
+                id: savedRow
+                anchors.centerIn: parent
+                spacing: 2
+                MaterialSymbol {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "check"
+                    iconSize: Appearance.font.pixelSize.small
+                    color: Appearance.colors.colOnPrimary
+                }
+                StyledText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: Translation.tr("Saved")
+                    font.pixelSize: Appearance.font.pixelSize.smaller
+                    color: Appearance.colors.colOnPrimary
                 }
             }
         }
@@ -177,20 +207,34 @@ Button {
                         }
                         MenuButton {
                             id: downloadButton
+                            visible: root.savedPath === ""
                             Layout.fillWidth: true
                             buttonText: Translation.tr("Download")
                             onClicked: {
                                 root.showActions = false;
-                                // kpopping photos go where the wallpaper picker keeps them (Wallpapers/kpopping/<Group>/<Idol>/),
-                                // so they show up in its "Saved" view; written as .part first, which its scan skips
-                                const file = root.imageData.save ? `${Kpopping.kpoppingDir}/${root.imageData.save}`
-                                    : `${root.imageData.is_nsfw ? root.nsfwPath : root.downloadPath}/${root.fileName}`;
-                                const q = s => `'${StringUtils.shellSingleQuoteEscape(s)}'`;
-                                const userAgent = Config.options?.networking?.userAgent ?? ""
-                                const userAgentHeader = userAgent ? ` -H ${q(userAgent)}` : ""
-                                Quickshell.execDetached(["bash", "-c",
-                                    `mkdir -p "$(dirname ${q(file)})" && curl -fsSL ${q(root.imageData.file_url)}${userAgentHeader} -o ${q(file + ".part")} && mv ${q(file + ".part")} ${q(file)} && notify-send ${q(Translation.tr("Download complete"))} ${q(file)} -a 'Shell' || { rm -f ${q(file + ".part")}; notify-send ${q(Translation.tr("Download failed"))} ${q(root.imageData.file_url)} -a 'Shell'; }`
-                                ])
+                                // into the wallpaper picker's library (Wallpapers/kpopping/<Group>/<Idol>/), so it shows
+                                // up in its "Saved" view; Kpopping rescans when it's done (the Saved badge)
+                                Kpopping.download(root.imageData.photo);
+                            }
+                        }
+                        MenuButton {
+                            visible: root.savedPath !== ""
+                            Layout.fillWidth: true
+                            buttonText: Translation.tr("Open")
+                            onClicked: {
+                                root.showActions = false;
+                                GlobalStates.sidebarLeftOpen = false;
+                                Kpopping.openFile(root.savedPath);
+                            }
+                        }
+                        MenuButton {
+                            visible: root.savedPath !== ""
+                            Layout.fillWidth: true
+                            buttonText: Translation.tr("Show in folder")
+                            onClicked: {
+                                root.showActions = false;
+                                GlobalStates.sidebarLeftOpen = false;
+                                Kpopping.showInFolder(root.savedPath);
                             }
                         }
                     }

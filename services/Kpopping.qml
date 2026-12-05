@@ -333,20 +333,27 @@ Singleton {
         if (!path)
             return;
         GlobalStates.wallpaperSelectorOpen = false;
+        openFile(path);
+    }
+    function openFile(path) {
         Qt.openUrlExternally(_fileUrl(path));
     }
-    // Its folder in the file manager, the file selected (FileManager1: Dolphin, Nautilus, …), else just the folder
     function showSavedInFolder(src) {
         const path = savedPath(src);
         if (!path)
             return;
         GlobalStates.wallpaperSelectorOpen = false;
+        showInFolder(path);
+    }
+    // Its folder in the file manager, the file selected (FileManager1: Dolphin, Nautilus, …), else just the folder
+    function showInFolder(path) {
         Quickshell.execDetached(["sh", "-c", 'busctl --user call org.freedesktop.FileManager1 /org/freedesktop/FileManager1 org.freedesktop.FileManager1 ShowItems ass 1 "$1" "" >/dev/null 2>&1 || xdg-open "$2"',
                                  "sh", _fileUrl(path), _fileUrl(path.replace(/\/[^/]*$/, ""))]);
     }
 
     // Already in your library: saved files end in _<the photo's id>.<ext> (see the bridge's save_path)
     property var _savedIds: ({})
+    Component.onCompleted: _scanSaved()   // the sidebar's Saved badges need it before the picker opens
     function _photoId(path) {
         return path.split("/").pop().split("_").pop().replace(/\.[^.]*$/, "");
     }
@@ -369,10 +376,11 @@ Singleton {
     }
     // the photo's file in your library, "" if it isn't saved (Saved only results carry it as "local")
     function savedPath(src) {
-        const p = bySrc[src] || (src === previewSrc ? previewPhoto : null);
-        if (source === "youtube" || !p)
-            return "";
-        return p.local || (p.save ? _savedIds[_photoId(p.save)] || "" : "");
+        return source === "youtube" ? "" : savedPathOf(bySrc[src] || (src === previewSrc ? previewPhoto : null));
+    }
+    // same for a bridge photo itself (the sidebar's K-pop tab)
+    function savedPathOf(p) {
+        return !p ? "" : p.local || (p.save ? _savedIds[_photoId(p.save)] || "" : "");
     }
     function isSaved(src) {
         return savedPath(src) !== "";
@@ -775,8 +783,32 @@ Singleton {
         fetcher.src = src;
         fetcher.cached = cacheDir + "full/" + src.split("/").pop();
         fetcher.dest = dest;
-        fetcher.command = ["sh", "-c", 'mkdir -p "$(dirname "$1")" && { [ -s "$1" ] || { curl -fsSL --connect-timeout 15 --max-time 120 -A "$4" -o "$1.part" "$2" && mv "$1.part" "$1" || { rm -f "$1.part"; exit 1; }; }; } && touch "$1" && ' + '{ [ -z "$3" ] || { mkdir -p "$(dirname "$3")" && cp "$1" "$3.part" && mv "$3.part" "$3"; }; }', "sh", fetcher.cached, src, dest, "end4-pc-kpopping/1.0 (+https://github.com/POSiTiiiV/ambxst-mods)"];
+        fetcher.command = _fetchCommand(src, dest);
         fetcher.running = true;
+    }
+    function _fetchCommand(src, dest) {
+        return ["sh", "-c", 'mkdir -p "$(dirname "$1")" && { [ -s "$1" ] || { curl -fsSL --connect-timeout 15 --max-time 120 -A "$4" -o "$1.part" "$2" && mv "$1.part" "$1" || { rm -f "$1.part"; exit 1; }; }; } && touch "$1" && ' + '{ [ -z "$3" ] || { mkdir -p "$(dirname "$3")" && cp "$1" "$3.part" && mv "$3.part" "$3"; }; }', "sh", cacheDir + "full/" + src.split("/").pop(), src, dest, "end4-pc-kpopping/1.0 (+https://github.com/POSiTiiiV/ambxst-mods)"];
+    }
+
+    // The sidebar's Download: into the library without applying it. A process each (the picker's fetcher
+    // may be busy), owned here so closing the sidebar or clearing its results doesn't kill it.
+    function download(photo) {
+        if (!photo || !photo.save)
+            return;
+        const dest = kpoppingDir + "/" + photo.save;
+        downloadComponent.createObject(root, { dest: dest, command: _fetchCommand(photo.src, dest) }).running = true;
+    }
+    Component {
+        id: downloadComponent
+        Process {
+            id: dl
+            property string dest: ""
+            onExited: code => {
+                root._scanSaved();   // its Saved badge
+                Quickshell.execDetached(["notify-send", code === 0 ? Translation.tr("Download complete") : Translation.tr("Download failed"), dl.dest, "-a", "Shell"]);
+                dl.destroy();
+            }
+        }
     }
 
     Process {
