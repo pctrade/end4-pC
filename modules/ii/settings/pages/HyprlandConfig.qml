@@ -1098,6 +1098,15 @@ ContentPage {
                 title: Translation.tr("Windows")
 
                 GroupedList {
+                    ConfigSwitch {
+                        buttonIcon: "history"
+                        text: Translation.tr("Remember window state")
+                        checked: Config.options.hyprland.windowStateMemory.enable
+                        onCheckedChanged: {
+                            if (checked === Config.options.hyprland.windowStateMemory.enable) return
+                            Config.options.hyprland.windowStateMemory.enable = checked
+                        }
+                    }
                     HyprOptionSwitch {
                         optionKey: "general:resize_on_border"
                         buttonIcon: "open_in_full"

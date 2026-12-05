@@ -461,6 +461,10 @@ Singleton {
         "hyprland:Blur": hyprSwitch(() => root.hypr.decoration.blur.enabled, v => root.hypr.decoration.blur.enabled = v, "decoration:blur:enabled"),
         "hyprland:Focus on activate": hyprSwitch(() => root.hypr.misc.focusOnActivate, v => root.hypr.misc.focusOnActivate = v, "misc:focus_on_activate"),
         "hyprland:Enable": hyprSwitch(() => root.hypr.animations.enable, v => root.hypr.animations.enable = v, "animations:enabled"),
+        "hyprland:Remember window state": root.toggle(
+            () => root.hypr.windowStateMemory.enable,
+            value => root.hypr.windowStateMemory.enable = value
+        ),
         "hyprland:Custom border colors": root.toggle(
             () => root.hypr.general.borderColor.enable,
             value => {

@@ -124,6 +124,7 @@ QtObject {
         "bar:Icon color": { type: "select", get: () => Config.options.custom.iconColor, set: v => { Config.options.custom.iconColor = v; }, get options() { return ["onLayer0", "primary", "secondary", "tertiary", "onPrimaryContainer", "onSecondaryContainer", "onTertiaryContainer"].map(name => ({ value: name, color: roleColor(name) })); } },
         "bar:Icons folder": { type: "text", get: () => Config.options.custom.iconsPath, set: v => { Config.options.custom.iconsPath = v; } },
         "bar:Preferred player": { type: "text", get: () => Config.options.bar.media.preferredPlayer, set: v => { Config.options.bar.media.preferredPlayer = v; } },
+        "hyprland:Remember window state": { type: "switch", get: () => Config.options.hyprland.windowStateMemory.enable, set: v => { Config.options.hyprland.windowStateMemory.enable = v; } },
         "hyprland:Active border color": { type: "select", get: () => Config.options.hyprland.general.borderColor.activeRole, set: v => { Config.options.hyprland.general.borderColor.activeRole = v; HyprlandConfig.applyBorderColors(); }, get options() { return ["primary", "secondary", "tertiary", "primaryContainer", "secondaryContainer", "tertiaryContainer", "layer0Border"].map(name => ({ value: name, color: roleColor(name) })); } },
         "hyprland:Active border opacity": { type: "spin", get: () => Math.round(Config.options.hyprland.general.borderColor.activeOpacity * 100), set: v => { Config.options.hyprland.general.borderColor.activeOpacity = v / 100.0; HyprlandConfig.applyBorderColors(); }, from: 0, to: 100, stepSize: 5 },
         "hyprland:Inactive border color": { type: "select", get: () => Config.options.hyprland.general.borderColor.inactiveRole, set: v => { Config.options.hyprland.general.borderColor.inactiveRole = v; HyprlandConfig.applyBorderColors(); }, get options() { return ["primary", "secondary", "tertiary", "primaryContainer", "secondaryContainer", "tertiaryContainer", "layer0Border"].map(name => ({ value: name, color: roleColor(name) })); } },
@@ -775,6 +776,7 @@ QtObject {
         },
         {
             page: Translation.tr("Hyprland"), title: Translation.tr("Windows"), icon: "select_window", when: "hyprland", cards: [
+                { type: "toggle", key: "hyprland:Remember window state", title: Translation.tr("Remember window state"), icon: "history" },
                 { type: "toggle", key: "hyprland:opt:general:resize_on_border", title: Translation.tr("Resize on borders"), icon: "open_in_full" },
                 { type: "spin", key: "hyprland:opt:general:extend_border_grab_area", title: Translation.tr("Border grab area (px)"), icon: "border_outer" },
                 { type: "toggle", key: "hyprland:opt:general:allow_tearing", title: Translation.tr("Allow tearing"), icon: "sports_esports" }
