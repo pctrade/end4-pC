@@ -340,7 +340,8 @@ MouseArea {
                                     colBackgroundToggled: Appearance.colors.colSecondaryContainer
                                     colBackgroundToggledHover: Appearance.colors.colSecondaryContainerHover
                                     colRippleToggled: Appearance.colors.colSecondaryContainerActive
-                                    onClicked: {
+                                    onClicked: Wallpapers.randomFromPool()
+                                    altAction: () => {
                                         randomPanel.open = !randomPanel.open;
                                         if (randomPanel.open) Wallpapers.scanPool();
                                     }
@@ -361,7 +362,7 @@ MouseArea {
                                         }
                                     }
                                     StyledToolTip {
-                                        text: Translation.tr("Choose which folders and file types random wallpapers come from")
+                                        text: Translation.tr("Random wallpaper\nRight-click: choose folders and file types")
                                     }
                                 }
                                 ToolbarTextField {
@@ -645,7 +646,7 @@ MouseArea {
                                     PoolChip {
                                         label: Translation.tr("All types")
                                         toggled: Persistent.states.wallpaperRandom.types.length === 0
-                                        onClicked: Wallpapers.togglePoolFilter("types", "")
+                                        onClicked: Wallpapers.togglePoolType("")
                                     }
                                     Repeater {
                                         model: [
@@ -657,7 +658,7 @@ MouseArea {
                                             required property var modelData
                                             label: modelData.label
                                             toggled: Persistent.states.wallpaperRandom.types.includes(modelData.value)
-                                            onClicked: Wallpapers.togglePoolFilter("types", modelData.value)
+                                            onClicked: Wallpapers.togglePoolType(modelData.value)
                                         }
                                     }
                                 }
@@ -666,17 +667,26 @@ MouseArea {
                                     spacing: 6
                                     PoolChip {
                                         label: Translation.tr("All folders")
-                                        toggled: Persistent.states.wallpaperRandom.folders.length === 0
-                                        onClicked: Wallpapers.togglePoolFilter("folders", "")
+                                        toggled: Wallpapers.poolDirs.length === 0
+                                        onClicked: Wallpapers.togglePoolDir("")
                                     }
+                                    // Wallpapers' top-level folders, then any other chosen folder (click to remove)
                                     Repeater {
-                                        model: Wallpapers.poolFolders
+                                        model: Wallpapers.poolTopFolders.map(f => `${Wallpapers.poolRoot}/${f}`)
+                                            .concat(Wallpapers.poolDirs.filter(d => !Wallpapers.poolTopFolders.map(f => `${Wallpapers.poolRoot}/${f}`).includes(d)))
                                         delegate: PoolChip {
                                             required property string modelData
-                                            label: modelData
-                                            toggled: Persistent.states.wallpaperRandom.folders.includes(modelData)
-                                            onClicked: Wallpapers.togglePoolFilter("folders", modelData)
+                                            label: Wallpapers.poolLabel(modelData)
+                                            toggled: Wallpapers.poolDirs.includes(modelData)
+                                            onClicked: Wallpapers.togglePoolDir(modelData)
                                         }
+                                    }
+                                    PoolChip {
+                                        // any folder: open it in the picker, then add it here (subfolders included)
+                                        readonly property string openDir: { try { return decodeURIComponent(Wallpapers.effectiveDirectory); } catch (e) { return Wallpapers.effectiveDirectory; } }
+                                        visible: openDir !== Wallpapers.poolRoot && !Wallpapers.poolDirs.includes(openDir)
+                                        label: "+ " + Translation.tr("Add the open folder (%1)").arg(Wallpapers.poolLabel(openDir))
+                                        onClicked: Wallpapers.togglePoolDir(openDir)
                                     }
                                 }
                                 RowLayout {
@@ -684,7 +694,7 @@ MouseArea {
                                     Layout.topMargin: 4
                                     StyledText {
                                         Layout.fillWidth: true
-                                        text: Translation.tr("%1 wallpapers · also used by Super+Shift+W").arg(Wallpapers.poolCount)
+                                        text: Translation.tr("%1 wallpapers · Random button and Super+Shift+W").arg(Wallpapers.poolCount)
                                         font.pixelSize: Appearance.font.pixelSize.smaller
                                         color: Appearance.colors.colSubtext
                                     }
