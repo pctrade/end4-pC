@@ -190,6 +190,7 @@ RES_BUCKETS = [("sd", 0), ("hd", 1280), ("fhd", 1920), ("2k", 2560), ("4k", 3840
 MAX_UPSCALE = 1.1   # "Fills my screen": the image may be stretched at most 10% to cover the screen
 CACHE = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "quickshell" / "kpopping"
 TTL = 6 * 3600
+FETCHERS = 16  # parallel kpopping requests (albums, thumbnails): 8 took ~3.5 s per 30-post page
 WALL_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff", ".gif"}  # what the saved-photo scan picks up
 
 
@@ -262,7 +263,7 @@ def candidates(query):
                     return e["id"], get(f"idols/{e['slug']}").get("biasCount") or 0
                 except Exception:
                     return e["id"], 0
-            with ThreadPoolExecutor(max_workers=8) as ex:
+            with ThreadPoolExecutor(max_workers=FETCHERS) as ex:
                 bias = dict(ex.map(count, tied))
         pool.sort(key=lambda e: (tier(e), -bias.get(e["id"], 0)))
         return [{"key": f"{e['type']}:{e['id']}", "id": e["id"], "type": e["type"], "name": e["name"],
@@ -449,7 +450,7 @@ def search(query, pages, entity_key, tagged, sort="hot", category="", since=""):
 
     photos, seen = [], set()
     todo = sum(1 for p in posts if (albums.get(p["id"]) or [None])[0] != p.get("albumCount"))
-    with ThreadPoolExecutor(max_workers=8) as pool:
+    with ThreadPoolExecutor(max_workers=FETCHERS) as pool:
         for done, (post, images) in enumerate(pool.map(album, posts), 1):
             if todo:
                 emit({"progress": done, "total": len(posts), "query": query})
@@ -491,7 +492,7 @@ def saved_posts(post_ids):
                              "albumCount": len(k.get("albumImages") or [])}
         except Exception:
             return post_id, None
-    with ThreadPoolExecutor(max_workers=8) as pool:
+    with ThreadPoolExecutor(max_workers=FETCHERS) as pool:
         for post_id, info in pool.map(one, missing):
             if info:
                 known[post_id] = info
@@ -1372,7 +1373,7 @@ def main(argv):
     emit({**out, "photos": photos, "totalFound": len(photos), "query": argv[1], "pages": pages,
           "key": "|".join([arg("--orient", ""), arg("--res", ""), entity_key, "tagged" if tagged else "", sort, category, since, "fills" if fills else "", "saved" if saved_dir else ""])})
 
-    with ThreadPoolExecutor(max_workers=8) as pool:
+    with ThreadPoolExecutor(max_workers=FETCHERS) as pool:
         for src, url in pool.map(fetch_thumb, missing):
             emit({"thumb": src, "url": url})
     return 0
