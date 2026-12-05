@@ -598,11 +598,13 @@ Singleton {
     // ── recent searches (kpopping: <cache>/recent.json, YouTube: in its json) ──
     property var kpRecent: []
     readonly property var recent: source === "youtube" ? ytRecent : kpRecent
-    function _remember(query) {
-        const next = [query].concat(recent.filter(q => q.toLowerCase() !== query.toLowerCase())).slice(0, 8);
-        if (JSON.stringify(next) === JSON.stringify(recent))
+    function _remember(query, src) {   // src: "kpopping" for the sidebar's searches, else the picker's source
+        const yt = (src || source) === "youtube";
+        const list = yt ? ytRecent : kpRecent;
+        const next = [query].concat(list.filter(q => q.toLowerCase() !== query.toLowerCase())).slice(0, 8);
+        if (JSON.stringify(next) === JSON.stringify(list))
             return;
-        if (source === "youtube") {
+        if (yt) {
             ytRecent = next;
             _ytSave();
         } else {

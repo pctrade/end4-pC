@@ -139,6 +139,25 @@ Rectangle {
             }
         }
 
+        Flow { // Ambiguous name: every match, best first, the shown one highlighted; a click searches that one
+            Layout.fillWidth: true
+            visible: (root.responseData.candidates?.length ?? 0) > 0 && !(root.responseData.page > 1)
+            spacing: 5
+            Repeater {
+                model: root.responseData.candidates ?? []
+                ApiCommandButton {
+                    required property var modelData
+                    bounce: false
+                    buttonText: modelData.label
+                    toggled: root.responseData.entity?.key === modelData.key
+                    colBackgroundToggled: Appearance.colors.colSecondaryContainer
+                    colBackgroundToggledHover: Appearance.colors.colSecondaryContainerHover
+                    colBackgroundToggledActive: Appearance.colors.colSecondaryContainerActive
+                    onClicked: if (!toggled) Booru.research(root.responseData.tags, modelData.key)
+                }
+            }
+        }
+
         StyledText { // Message
             id: messageText
             Layout.fillWidth: true

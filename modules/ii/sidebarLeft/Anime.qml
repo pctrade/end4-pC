@@ -322,7 +322,10 @@ Item {
                 id: chipRow
                 spacing: 4
                 Repeater {
-                    model: Kpopping.staticChips.concat(Booru.lastKpopResponse?.entity?.type === "idol" ? [{ label: "+ Tagged", type: "tagged" }] : [])
+                    // empty box: recent searches first (shared with the wallpaper picker)
+                    model: (tagInputField.text.length > 0 ? [] : Kpopping.kpRecent.map(q => ({ label: Kpopping._shortLink(q), type: "recent:" + q })))
+                        .concat(tagInputField.text.length > 0 || Kpopping.kpRecent.length === 0 ? [] : [{ label: "", type: "sep:recent" }], Kpopping.staticChips,
+                                Booru.lastKpopResponse?.entity?.type === "idol" ? [{ label: "+ Tagged", type: "tagged" }] : [])
                     delegate: Item {
                         id: chip
                         required property var modelData
@@ -340,12 +343,14 @@ Item {
                             id: chipButton
                             visible: !chip.sep
                             bounce: false
-                            buttonText: Translation.tr(chip.modelData.label)
+                            readonly property bool recent: chip.modelData.type.startsWith("recent:")
+                            buttonText: recent ? chip.modelData.label : Translation.tr(chip.modelData.label)
                             toggled: Persistent.states.booru.kpopFilters.includes(chip.modelData.type)
                             colBackgroundToggled: Appearance.colors.colSecondaryContainer
                             colBackgroundToggledHover: Appearance.colors.colSecondaryContainerHover
                             colBackgroundToggledActive: Appearance.colors.colSecondaryContainerActive
-                            onClicked: Booru.setKpopFilters(Kpopping.nextFilters(Persistent.states.booru.kpopFilters, chip.modelData.type))
+                            onClicked: recent ? root.handleInput(chip.modelData.type.slice(7))
+                                : Booru.setKpopFilters(Kpopping.nextFilters(Persistent.states.booru.kpopFilters, chip.modelData.type))
                         }
                     }
                 }

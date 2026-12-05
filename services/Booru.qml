@@ -89,6 +89,7 @@ Singleton {
                         return root._startKpop(response, req.start, req.pages + 1, req.limit, req.tries + 1);
                     }
                     if (!response) return;
+                    if (parseInt(response.page) === 1 && response.tags.length) Kpopping._remember(response.tags.join(" "), "kpopping"); // recent searches, shared with the picker
                     const name = r.entity?.name ?? response.tags.join(" ");
                     response.entity = r.entity ?? null;
                     response.candidates = r.candidates ?? [];
@@ -161,10 +162,12 @@ Singleton {
     // A filter chip: the last search again from the top, with the new filters
     function setKpopFilters(list) {
         Persistent.states.booru.kpopFilters = list;
-        const last = root.lastKpopResponse;
-        if (!last) return;
+        if (root.lastKpopResponse) research(root.lastKpopResponse.tags, root.lastKpopResponse.entityKey);
+    }
+    // A search from the top in place of what the tab shows (filters changed, another match of the name picked)
+    function research(tags, entityKey) {
         clearResponses();
-        makeKpoppingRequest(last.tags, Config.options.sidebar.booru.limit, 1, last.entityKey);
+        makeKpoppingRequest(tags, Config.options.sidebar.booru.limit, 1, entityKey);
     }
 
     function makeRequest(tags, nsfw=false, limit=20, page=1, entityKey="") {
