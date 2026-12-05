@@ -63,6 +63,18 @@ Singleton {
         root._save(next);
     }
 
+    // Carry a wallpaper's spots, look and widget choice over to another file ("" = forget them), e.g. from a
+    // previewed temporary copy to the saved wallpaper.
+    function move(from, to) {
+        if (!from || from === to || !root.positions[from])
+            return;
+        const next = Object.assign({}, root.positions);
+        if (to)
+            next[to] = next[from];
+        delete next[from];
+        root._save(next);
+    }
+
     // Forget every dragged widget on this wallpaper: they all go back to auto placement.
     function reset(wallpaper) {
         wallpaper = wallpaper || root.currentWallpaper;

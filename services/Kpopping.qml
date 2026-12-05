@@ -420,8 +420,11 @@ Singleton {
         if (previewActive || !_fromSidebar)
             return;
         _fromSidebar = false;   // kept (applied) or Back: close the picker, back to the sidebar
-        GlobalStates.wallpaperSelectorOpen = false;
-        GlobalStates.sidebarLeftOpen = true;
+        // after the apply that ended the preview has run: closing the picker drops the preview it reads
+        Qt.callLater(() => {
+            GlobalStates.wallpaperSelectorOpen = false;
+            GlobalStates.sidebarLeftOpen = true;
+        });
     }
     property string _query: ""
 
@@ -669,6 +672,8 @@ Singleton {
         _restoreColors();
         if (previewPath.startsWith(cacheDir))   // a saved file keeps its fit
             WallpaperFit.move(previewPath, "");
+        if (previewPath.startsWith(cacheDir))
+            WidgetPositions.move(previewPath, "");   // spots set on a preview you went Back from
         Wallpapers.stopPreview();
         _clearPreview();
         _goBack();
@@ -720,6 +725,8 @@ Singleton {
                 root._restoreColors();
                 if (root.previewPath.startsWith(root.cacheDir))
                     WallpaperFit.move(root.previewPath, "");
+                if (root.previewPath.startsWith(root.cacheDir))
+                    WidgetPositions.move(root.previewPath, "");
                 root._clearPreview();
                 root._goBack();
             }

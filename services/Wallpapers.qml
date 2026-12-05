@@ -71,6 +71,10 @@ Singleton {
 
     function apply(path, darkMode = Appearance.m3colors.darkmode) {
         if (!path || path.length === 0) return;
+        // A preview shown from a temporary copy (a kpopping photo before Keep) and applied from another file:
+        // keep the widget spots you set while previewing.
+        if (root.previewPath && root.previewPath !== path && root.previewPath.startsWith(FileUtils.trimFileProtocol(Directories.cache)))
+            WidgetPositions.move(root.previewPath, path);
         root.confirmedPath = path;
         Quickshell.execDetached([Directories.wallpaperSwitchScriptPath, "--mode", darkMode ? "dark" : "light", "--image", path]);
         root.changed()
