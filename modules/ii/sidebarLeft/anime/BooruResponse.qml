@@ -60,7 +60,8 @@ Rectangle {
         anchors.margins: responsePadding
         spacing: root.imageSpacing
 
-        RowLayout { // Header
+        RowLayout { // Header (not on the pages infinite scroll adds below the first)
+            visible: !(root.responseData.page > 1)
             Rectangle { // Provider name
                 id: providerNameWrapper
                 color: Appearance.colors.colSecondaryContainer
@@ -97,7 +98,7 @@ Rectangle {
 
         StyledFlickable { // Tag strip
             id: tagsFlickable
-            visible: root.responseData.tags.length > 0
+            visible: root.responseData.tags.length > 0 && !(root.responseData.page > 1)
             Layout.alignment: Qt.AlignLeft
             Layout.fillWidth: true
             implicitHeight: tagRowLayout.implicitHeight

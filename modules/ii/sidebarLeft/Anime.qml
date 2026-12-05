@@ -21,6 +21,17 @@ Item {
     property string nsfwPath: Directories.booruDownloadsNsfw
     property string commandPrefix: "/"
     property real scrollOnNewResponse: 100
+    // Infinite scroll: within a screen of the bottom, load the next page of the last search by itself.
+    // Stops at an error or "No more photos" (a response without images).
+    property bool autoLoading: false
+    function maybeLoadMore() {
+        const v = booruResponseListView;
+        const last = root.responses[root.responses.length - 1];
+        if (!last || last.provider === "system" || last.images.length === 0 || Booru.runningRequests > 0) return;
+        if (v.contentY + v.height < v.contentHeight - v.height) return;
+        root.autoLoading = true;
+        root.handleInput(`${root.commandPrefix}next`);
+    }
     property var suggestionQuery: ""
     property var suggestionList: []
 
@@ -150,13 +161,16 @@ Item {
                 spacing: 10
                 
                 touchpadScrollFactor: Config.options.interactions.scrolling.touchpadScrollFactor * 1.4
+                onContentYChanged: root.maybeLoadMore()
 
                 property int lastResponseLength: 0
                 Connections {
                     target: root
                     function onResponsesChanged() {
                         if (root.responses.length > booruResponseListView.lastResponseLength) {
-                            if (booruResponseListView.lastResponseLength > 0 && root.responses[booruResponseListView.lastResponseLength].provider != "system")
+                            const auto = root.autoLoading; // loaded while scrolling: don't jump
+                            root.autoLoading = false;
+                            if (!auto && booruResponseListView.lastResponseLength > 0 && root.responses[booruResponseListView.lastResponseLength].provider != "system")
                                 booruResponseListView.contentY = booruResponseListView.contentY + root.scrollOnNewResponse
                             booruResponseListView.lastResponseLength = root.responses.length
                         }
@@ -189,7 +203,7 @@ Item {
                 shown: root.responses.length === 0
                 icon: "bookmark_heart"
                 title: Translation.tr("K-pop photos")
-                description: Translation.tr("Type an idol or group, e.g. winter\nAdd a number for the next page")
+                description: Translation.tr("Type an idol or group, e.g. winter\nScroll down for more")
                 shape: MaterialShape.Shape.Bun
             }
 
