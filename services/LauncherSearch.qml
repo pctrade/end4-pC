@@ -15,6 +15,30 @@ Singleton {
     id: root
 
     property string query: ""
+    readonly property string bootPrefix: Config.options.search.prefix.boot.trim()
+    readonly property bool bootPrefixConflicts: {
+        const prefix = Config.options.search.prefix;
+        const otherPrefixes = [prefix.action, prefix.app, prefix.clipboard, prefix.emojis, prefix.keybinds, prefix.symbols, prefix.math, prefix.shellCommand, prefix.webSearch];
+        return root.bootPrefix !== "" && otherPrefixes.some(other => other && (root.bootPrefix.startsWith(other) || other.startsWith(root.bootPrefix)));
+    }
+    readonly property bool bootSearchActive: root.isBootQuery(root.query)
+    readonly property string bootQuery: root.bootSearchActive ? root.query.slice(root.bootPrefix.length).trim() : ""
+
+    function isBootQuery(query) {
+        return root.bootPrefix !== "" && !root.bootPrefixConflicts && query.startsWith(root.bootPrefix);
+    }
+
+    function completionText(name) {
+        return root.bootSearchActive ? root.bootPrefix + name : name;
+    }
+
+    Connections {
+        target: GlobalStates
+        function onOverviewOpenChanged() {
+            if (GlobalStates.overviewOpen)
+                BootEntries.refresh();
+        }
+    }
 
     function ensurePrefix(prefix) {
         if ([Config.options.search.prefix.action, Config.options.search.prefix.app, Config.options.search.prefix.clipboard, Config.options.search.prefix.emojis, Config.options.search.prefix.symbols, Config.options.search.prefix.math, Config.options.search.prefix.shellCommand, Config.options.search.prefix.webSearch,].some(i => root.query.startsWith(i))) {
@@ -183,6 +207,14 @@ Singleton {
     property string lastSuggestionQuery: ""
 
     onQueryChanged: {
+        if (root.isBootQuery(root.query)) {
+            fileSearchTimer.stop();
+            spotifyHistoryTimer.stop();
+            spotifySearchTimer.stop();
+            suggestionTimer.stop();
+            return;
+        }
+
         if (Config.options.search.omni.enableFileSearch && root.query.startsWith("/")) {
             fileSearchTimer.restart();
         } else if (Config.options.search.omni.enableSpotify && /^[pqPQ](\s+.*)?$/.test(root.query)) {
@@ -379,7 +411,16 @@ Singleton {
             return [];
 
         ///////////// Special cases ///////////////
-        if (root.query.startsWith(Config.options.search.prefix.clipboard)) {
+        if (root.bootSearchActive) {
+            return BootEntries.search(root.bootQuery).map(entry => resultComp.createObject(null, {
+                name: entry.name,
+                type: Translation.tr("Boot target"),
+                verb: Translation.tr("Reboot"),
+                iconName: "restart_alt",
+                iconType: LauncherSearchResult.IconType.Material,
+                execute: () => BootEntries.rebootInto(entry.id)
+            }));
+        } else if (root.query.startsWith(Config.options.search.prefix.clipboard)) {
             // Clipboard
             const searchString = StringUtils.cleanPrefix(root.query, Config.options.search.prefix.clipboard);
             const clipboardResults = Cliphist.fuzzyQuery(searchString).map((entry, index, array) => {
