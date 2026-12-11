@@ -306,13 +306,14 @@ Item { // Wrapper
                     entry: modelData
                     onSelectedChanged: root.setPreviewItem(searchItem, selected)
                     Component.onDestruction: root.setPreviewItem(searchItem, false)
-                    query: StringUtils.cleanOnePrefix(root.searchingText, [Config.options.search.prefix.action, Config.options.search.prefix.app, Config.options.search.prefix.clipboard, Config.options.search.prefix.emojis, Config.options.search.prefix.symbols, Config.options.search.prefix.math, Config.options.search.prefix.shellCommand, Config.options.search.prefix.webSearch])
+                    query: LauncherSearch.bootSearchActive ? LauncherSearch.bootQuery
+                        : StringUtils.cleanOnePrefix(root.searchingText, [Config.options.search.prefix.action, Config.options.search.prefix.app, Config.options.search.prefix.clipboard, Config.options.search.prefix.emojis, Config.options.search.prefix.symbols, Config.options.search.prefix.math, Config.options.search.prefix.shellCommand, Config.options.search.prefix.webSearch])
 
                     Keys.onPressed: event => {
                         if (event.key === Qt.Key_Tab) {
                             if (LauncherSearch.results.length === 0)
                                 return;
-                            const tabbedText = searchItem.modelData.name;
+                            const tabbedText = LauncherSearch.completionText(searchItem.modelData.name);
                             LauncherSearch.query = tabbedText;
                             searchBar.searchInput.text = tabbedText;
                             event.accepted = true;

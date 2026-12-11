@@ -19,9 +19,10 @@ RowLayout {
         searchInput.forceActiveFocus();
     }
 
-    enum SearchPrefixType { Action, App, Clipboard, Emojis, Symbols, Math, ShellCommand, WebSearch, Keybinds, SpotifyPlay, SpotifyQueue, AskAI, DefaultSearch }
+    enum SearchPrefixType { Action, App, Clipboard, Emojis, Symbols, Math, ShellCommand, WebSearch, Keybinds, SpotifyPlay, SpotifyQueue, AskAI, Boot, DefaultSearch }
 
     property var searchPrefixType: {
+        if (LauncherSearch.bootSearchActive) return SearchBar.SearchPrefixType.Boot;
         if (Config.options.search.omni.enableAiShortcuts && /^(?:gpt|chatgpt|claude|ai)\b/i.test(root.searchingText.trim())) return SearchBar.SearchPrefixType.AskAI;
         if (Config.options.search.omni.enableSpotify && /^[pP]\s+/.test(root.searchingText)) return SearchBar.SearchPrefixType.SpotifyPlay;
         if (Config.options.search.omni.enableSpotify && /^[qQ]\s+/.test(root.searchingText)) return SearchBar.SearchPrefixType.SpotifyQueue;
@@ -54,6 +55,7 @@ RowLayout {
             case SearchBar.SearchPrefixType.ShellCommand: return MaterialShape.Shape.PixelCircle;
             case SearchBar.SearchPrefixType.WebSearch: return MaterialShape.Shape.SoftBurst;
             case SearchBar.SearchPrefixType.Keybinds: return MaterialShape.Shape.Cookie4Sided;
+            case SearchBar.SearchPrefixType.Boot: return MaterialShape.Shape.Square;
             default: return MaterialShape.Shape.Cookie7Sided;
         }
         text: switch (root.searchPrefixType) {
@@ -70,6 +72,7 @@ RowLayout {
             case SearchBar.SearchPrefixType.WebSearch: return "travel_explore";
             case SearchBar.SearchPrefixType.DefaultSearch: return "search";
             case SearchBar.SearchPrefixType.Keybinds: return "keyboard_command_key";
+            case SearchBar.SearchPrefixType.Boot: return "restart_alt";
             default: return "search";
         }
     }
@@ -96,6 +99,9 @@ RowLayout {
         onTextChanged: LauncherSearch.query = text
 
         onAccepted: {
+            if (LauncherSearch.bootSearchActive && (LauncherSearch.bootQuery === "" || LauncherSearch.results.length !== 1))
+                return;
+
             if (appResults.count > 0) {
                 // Get the first visible delegate and trigger its click
                 let firstItem = appResults.itemAtIndex(0);
@@ -108,7 +114,7 @@ RowLayout {
         Keys.onPressed: event => {
             if (event.key === Qt.Key_Tab) {
                 if (LauncherSearch.results.length === 0) return;
-                const tabbedText = LauncherSearch.results[0].name;
+                const tabbedText = LauncherSearch.completionText(LauncherSearch.results[0].name);
                 LauncherSearch.query = tabbedText;
                 searchInput.text = tabbedText;
                 event.accepted = true;

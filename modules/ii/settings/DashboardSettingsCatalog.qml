@@ -209,6 +209,7 @@ QtObject {
         "services:Prefix web": { type: "text", get: () => Config.options.search.prefix.webSearch, set: v => { Config.options.search.prefix.webSearch = v; } },
         "services:Prefix app": { type: "text", get: () => Config.options.search.prefix.app, set: v => { Config.options.search.prefix.app = v; } },
         "services:Prefix keybinds": { type: "text", get: () => Config.options.search.prefix.keybinds, set: v => { Config.options.search.prefix.keybinds = v; } },
+        "services:Boot targets prefix": { type: "text", get: () => Config.options.search.prefix.boot, set: v => { Config.options.search.prefix.boot = v; } },
         "services:City name": { type: "text", get: () => Config.options.bar.weather.city, set: v => { Config.options.bar.weather.city = v; } },
         "general:Icon theme": { type: "select", get: () => Config.options.appearance.icons.theme, set: v => { Config.options.appearance.icons.theme = v; SystemAppearance.applyIconScheme(); }, get options() { return SystemAppearance.toOptions(SystemAppearance.iconThemes); } },
         "general:Follow icon color scheme": { type: "toggle", get: () => Config.options.appearance.icons.followScheme, set: v => { Config.options.appearance.icons.followScheme = v; SystemAppearance.applyIconScheme(); } },
@@ -823,7 +824,8 @@ QtObject {
                 { type: "text", key: "services:Prefix shell", title: Translation.tr("Prefix: Shell command"), icon: "terminal" },
                 { type: "text", key: "services:Prefix web", title: Translation.tr("Prefix: Web search"), icon: "travel_explore" },
                 { type: "text", key: "services:Prefix app", title: Translation.tr("Prefix: Apps"), icon: "apps" },
-                { type: "text", key: "services:Prefix keybinds", title: Translation.tr("Prefix: Keybinds"), icon: "keyboard_command_key" }
+                { type: "text", key: "services:Prefix keybinds", title: Translation.tr("Prefix: Keybinds"), icon: "keyboard_command_key" },
+                { type: "text", key: "services:Boot targets prefix", title: Translation.tr("Boot targets prefix"), icon: "restart_alt" }
             ]
         },
         {

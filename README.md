@@ -107,6 +107,14 @@ hl.bind("SUPER + escape", hl.dsp.global("quickshell:settingsToggle"), {descripti
 
 ## ❓ FAQ
 
+### How do I restart into another operating system?
+
+Open the launcher from the bar or dock and type `@` to see the boot targets or `@windows` to filter by name. Select a target and authenticate to restart. The selection applies to one boot and preserves the UEFI boot order.
+
+Change the boot prefix under **Services → Search → Prefixes → Boot targets**. Use a prefix that does not overlap another search shortcut, or leave it empty to disable boot search.
+
+This requires UEFI, `efibootmgr`, systemd, and a Polkit authentication agent. The launcher looks for other active disk entries registered with the firmware. Systems listed only inside a bootloader menu need their own UEFI entry to appear.
+
 ### How do I see my keybinds?
 
 Open the launcher (`SUPER`) and type `<` — it'll show you the full list of configured keybinds.
