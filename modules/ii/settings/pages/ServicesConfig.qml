@@ -252,6 +252,19 @@ ContentPage {
                             }
                         }
                     }
+
+                    ConfigTextArea {
+                        Layout.fillWidth: true
+                        buttonIcon: "restart_alt"
+                        fieldWidth: 100
+                        text: Translation.tr("Boot targets")
+                        description: LauncherSearch.bootPrefixConflicts ? Translation.tr("Choose a prefix that does not overlap another search shortcut") : ""
+                        placeholderText: Translation.tr("Disabled")
+                        value: Config.options.search.prefix.boot
+                        onValueChanged: {
+                            Config.options.search.prefix.boot = value;
+                        }
+                    }
                 }
             }
             ContentSubsection {
