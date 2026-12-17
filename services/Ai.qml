@@ -638,7 +638,67 @@ Singleton {
         root.addMessage(Translation.tr("Temperature: %1").arg(root.temperature), Ai.interfaceRole);
     }
 
+    readonly property bool deepSeekBusy: (requester.running && (requester.message?.deepSeekMessage ?? false))
+        || root.deepSeekToolQueue.length > 0
+    property var deepSeekToolQueue: []
+    property string deepSeekToolModel: ""
+    property bool deepSeekStopping: false
+    property AiMessageData pendingDeepSeekCommand
+
+    function stopDeepSeek() {
+        if (!root.deepSeekBusy || root.deepSeekStopping) return;
+        root.deepSeekStopping = true;
+        if (commandExecutionProc.running && commandExecutionProc.deepSeekCommand) {
+            root.stopProcessGroup(commandExecutionProc);
+        } else if (requester.running) {
+            if (requester.command[0] === "setsid") root.stopProcessGroup(requester);
+            else requester.signal(9);
+        } else {
+            root.finishStoppedDeepSeekTools("");
+        }
+    }
+
+    function stopProcessGroup(process) {
+        const pid = process.processId;
+        if (pid <= 0) {
+            process.running = false;
+            return;
+        }
+        processGroupStop.targetProcess = process;
+        processGroupStop.targetPid = pid;
+        processGroupStop.running = true;
+    }
+
+    Process {
+        id: processGroupStop
+        property var targetProcess
+        property int targetPid
+        command: ["/usr/bin/kill", "-KILL", "--", "-" + targetPid]
+        onExited: exitCode => {
+            if (exitCode !== 0 && targetProcess?.processId === targetPid) targetProcess.signal(9);
+            targetProcess = null;
+        }
+    }
+
+    function finishStoppedDeepSeekTools(output) {
+        if (root.pendingDeepSeekCommand) {
+            root.pendingDeepSeekCommand.functionPending = false;
+            root.pendingDeepSeekCommand = null;
+        }
+        for (let i = 0; i < root.deepSeekToolQueue.length; i++) {
+            const text = Translation.tr("Tool execution stopped by user.");
+            root.recordDeepSeekTool(root.deepSeekToolQueue[i], i === 0 ? output + text : text);
+        }
+        root.deepSeekToolQueue = [];
+        root.deepSeekToolModel = "";
+        root.deepSeekStopping = false;
+        root.addMessage(Translation.tr("Stopped."), root.interfaceRole);
+        root.saveChat("lastSession");
+        root.responseFinished();
+    }
+
     function clearMessages() {
+        if (root.deepSeekBusy) return;
         root.messageIDs = [];
         root.messageByID = ({});
         root.tokenCount.input = -1;
@@ -655,6 +715,84 @@ Singleton {
         property list<string> baseCommand: ["bash"]
         property AiMessageData message
         property ApiStrategy currentStrategy
+        property string requestBody
+        property string requestDiagnostic
+        property int responseHttpStatus: 0
+        property bool waitingForDeepSeekStart: false
+
+        function reportDeepSeekFailure(text) {
+            const previous = requester.message.rawContent.trim();
+            requester.message.rawContent = previous ? previous + "\n\n" + text : text;
+            requester.message.content = requester.message.rawContent;
+        }
+
+        function startDeepSeekRequest(endpoint, data, hasAttachment) {
+            requester.requestDiagnostic = "";
+            requester.responseHttpStatus = 0;
+            requester.requestBody = JSON.stringify(data);
+            const curl = ["curl", "--no-buffer", "--silent", "--show-error", "--fail-with-body",
+                "--connect-timeout", "15", "--header", "Content-Type: application/json",
+                "--variable", "%" + root.apiKeyEnvVarName,
+                "--expand-header", "Authorization: Bearer {{" + root.apiKeyEnvVarName + "}}",
+                "--write-out", "%{stderr}\nQUICKSHELL_AI_HTTP:%{http_code}\n",
+                "--data-binary", "@-", "--", endpoint];
+            if (hasAttachment) {
+                const prepare = CF.FileUtils.trimFileProtocol(Directories.scriptPath) + "/ai/prepare-openai-payload.py";
+                requester.command = ["setsid", "bash", "-o", "pipefail", "-c",
+                    'python3 "$1" - - | "${@:2}"', "prepare-deepseek-payload", prepare, ...curl];
+            } else {
+                requester.command = curl;
+            }
+            requester.stdinEnabled = true;
+            requester.waitingForDeepSeekStart = true;
+            requester.running = true;
+        }
+
+        onStarted: {
+            if (requester.waitingForDeepSeekStart) {
+                requester.waitingForDeepSeekStart = false;
+                requester.write(requester.requestBody);
+                requester.requestBody = "";
+                requester.stdinEnabled = false;
+            }
+        }
+
+        onRunningChanged: {
+            if (!requester.running && requester.waitingForDeepSeekStart) {
+                requester.waitingForDeepSeekStart = false;
+                requester.requestBody = "";
+                requester.stdinEnabled = false;
+                requester.message.thinking = false;
+                root.deepSeekToolModel = "";
+                if (root.deepSeekStopping) requester.finishStopped();
+                else {
+                    requester.reportDeepSeekFailure(Translation.tr("Could not start the local DeepSeek request process."));
+                    requester.markDone();
+                }
+            }
+        }
+
+        stderr: SplitParser {
+            onRead: line => {
+                if (!requester.message?.deepSeekMessage) return;
+                const status = line.match(/^QUICKSHELL_AI_HTTP:(\d{3})$/);
+                if (status) requester.responseHttpStatus = Number(status[1]);
+                else if (line.trim()) requester.requestDiagnostic +=
+                    (requester.requestDiagnostic ? "\n" : "") + line.trim();
+            }
+        }
+
+        function finishStopped() {
+            root.deepSeekStopping = false;
+            root.deepSeekToolModel = "";
+            requester.message.thinking = false;
+            if (!requester.message.rawContent && !requester.message.reasoningContent) {
+                requester.message.role = root.interfaceRole;
+                requester.message.visibleToUser = false;
+            }
+            root.addMessage(Translation.tr("Stopped."), root.interfaceRole);
+            requester.markDone();
+        }
 
         function markDone() {
             requester.message.done = true;
@@ -666,23 +804,24 @@ Singleton {
             root.responseFinished()
         }
 
-        function makeRequest() {
-            const model = models[currentModelId];
+        function makeRequest(modelId = root.currentModelId) {
+            const model = models[modelId];
 
             // Fetch API keys if needed
             if (model?.requires_key && !KeyringStorage.loaded) KeyringStorage.fetchKeyringData();
             
-            requester.currentStrategy = root.currentApiStrategy;
+            requester.currentStrategy = root.apiStrategies[model.api_format];
             requester.currentStrategy.reset(); // Reset strategy state
 
             /* Put API key in environment variable */
             if (model.requires_key) requester.environment[`${root.apiKeyEnvVarName}`] = root.apiKeys ? (root.apiKeys[model.key_id] ?? "") : ""
 
             /* Build endpoint, request data */
-            const endpoint = root.currentApiStrategy.buildEndpoint(model);
+            const endpoint = requester.currentStrategy.buildEndpoint(model);
             const messageArray = root.messageIDs.map(id => root.messageByID[id]);
             const filteredMessageArray = messageArray.filter(message => message.role !== Ai.interfaceRole);
-            const data = root.currentApiStrategy.buildRequestData(model, filteredMessageArray, root.systemPrompt, root.temperature, root.tools[model.api_format][root.currentTool], root.pendingFilePath);
+            const activeTool = root.deepSeekToolModel === modelId ? "functions" : root.currentTool;
+            const data = requester.currentStrategy.buildRequestData(model, filteredMessageArray, root.systemPrompt, root.temperature, root.tools[model.api_format][activeTool], root.pendingFilePath);
             // console.log("[Ai] Request data: ", JSON.stringify(data, null, 2));
 
             let requestHeaders = {
@@ -692,7 +831,8 @@ Singleton {
             /* Create local message object */
             requester.message = root.aiMessageComponent.createObject(root, {
                 "role": "assistant",
-                "model": currentModelId,
+                "model": modelId,
+                "deepSeekMessage": model.api_format === "openai" && requester.currentStrategy.isDeepSeek(model),
                 "content": "",
                 "rawContent": "",
                 "thinking": true,
@@ -701,6 +841,15 @@ Singleton {
             const id = idForMessage(requester.message);
             root.messageIDs = [...root.messageIDs, id];
             root.messageByID[id] = requester.message;
+
+            if (requester.message.deepSeekMessage) {
+                requester.message.localFilePath = root.pendingFilePath;
+                root.pendingFilePath = "";
+                requester.startDeepSeekRequest(endpoint, data, data.messages.some(message =>
+                    Array.isArray(message.content) && message.content.some(part =>
+                        part.image_url?.url?.startsWith(requester.currentStrategy.localImagePrefix))));
+                return;
+            }
 
             /* Build header string for curl */ 
             let headerString = Object.entries(requestHeaders)
@@ -762,7 +911,7 @@ Singleton {
                         root.tokenCount.output = result.tokenUsage.output;
                         root.tokenCount.total = result.tokenUsage.total;
                     }
-                    if (result.finished) {
+                    if (result.finished && !requester.message.deepSeekMessage) {
                         requester.markDone();
                     }
                     
@@ -776,7 +925,32 @@ Singleton {
 
         onExited: (exitCode, exitStatus) => {
             const result = requester.currentStrategy.onRequestFinished(requester.message);
-            
+            if (requester.message.deepSeekMessage) {
+                requester.message.thinking = false;
+                if (root.deepSeekStopping) {
+                    requester.finishStopped();
+                    return;
+                }
+                if (exitCode === 0 && result.toolCalls?.length > 0) {
+                    requester.message.done = true;
+                    requester.message.toolCalls = result.toolCalls;
+                    root.deepSeekToolModel = requester.message.model;
+                    root.deepSeekToolQueue = result.toolCalls;
+                    Qt.callLater(root.runNextDeepSeekTool);
+                    return;
+                }
+                root.deepSeekToolModel = "";
+                if (requester.responseHttpStatus >= 400) {
+                    requester.reportDeepSeekFailure(Translation.tr("DeepSeek API returned HTTP %1.").arg(requester.responseHttpStatus));
+                } else if (exitCode !== 0 || exitStatus !== 0) {
+                    const fallback = exitStatus !== 0
+                        ? Translation.tr("The local request process stopped unexpectedly.")
+                        : Translation.tr("The local request process exited with code %1.").arg(exitCode);
+                    requester.reportDeepSeekFailure(Translation.tr("Local DeepSeek request failed: %1")
+                        .arg(requester.requestDiagnostic || fallback));
+                }
+            }
+
             if (result.finished) {
                 requester.markDone();
             } else if (!requester.message.done) {
@@ -791,7 +965,7 @@ Singleton {
     }
 
     function sendUserMessage(message) {
-        if (message.length === 0) return;
+        if (message.length === 0 || root.deepSeekBusy) return;
         const attached = root.pendingFilePath;
         root.addMessage(message, "user", attached);
         requester.makeRequest();
@@ -802,7 +976,7 @@ Singleton {
     }
 
     function regenerate(messageIndex) {
-        if (messageIndex < 0 || messageIndex >= messageIDs.length) return;
+        if (root.deepSeekBusy || messageIndex < 0 || messageIndex >= messageIDs.length) return;
         const id = root.messageIDs[messageIndex];
         const message = root.messageByID[id];
         if (message.role !== "assistant") return;
@@ -833,16 +1007,98 @@ Singleton {
         root.messageByID[id] = aiMessage;
     }
 
+    function recordDeepSeekTool(call, output) {
+        const result = root.addMessage(Translation.tr("Output of %1").arg(call.function.name), "tool");
+        result.toolCallId = call.id;
+        result.functionName = call.function.name;
+        result.functionResponse = output;
+    }
+
+    function finishDeepSeekTool(output) {
+        root.recordDeepSeekTool(root.deepSeekToolQueue[0], output);
+        root.deepSeekToolQueue = root.deepSeekToolQueue.slice(1);
+        if (root.deepSeekToolQueue.length > 0) {
+            Qt.callLater(root.runNextDeepSeekTool);
+        } else {
+            requester.makeRequest(root.deepSeekToolModel);
+        }
+    }
+
+    readonly property bool deepSeekAutoApprove: Persistent.states.ai.deepSeekCommandApproval === "auto"
+
+    function setDeepSeekCommandApproval(mode) {
+        if (mode === "confirm" || mode === "auto") {
+            Persistent.states.ai.deepSeekCommandApproval = mode;
+        } else if (mode && mode !== "get") {
+            root.addMessage(Translation.tr("Usage: /approval confirm or /approval auto"), root.interfaceRole);
+            return;
+        }
+        const status = root.deepSeekAutoApprove
+            ? Translation.tr("DeepSeek command approval: auto. Bash commands run without confirmation.")
+            : Translation.tr("DeepSeek command approval: confirm. Bash commands require confirmation.");
+        root.addMessage(status, root.interfaceRole);
+    }
+
+    function runNextDeepSeekTool() {
+        const call = root.deepSeekToolQueue[0];
+        if (!call || root.deepSeekStopping) return;
+        const name = call.function.name;
+        let args;
+        try {
+            args = JSON.parse(call.function.arguments || "{}");
+            if (!args || typeof args !== "object" || Array.isArray(args)) throw new Error();
+        } catch (_) {
+            root.finishDeepSeekTool("Invalid tool arguments.");
+            return;
+        }
+        if (name === "get_shell_config") {
+            root.finishDeepSeekTool(JSON.stringify(CF.ObjectUtils.toPlainObject(Config.options)));
+        } else if (name === "set_shell_config" && typeof args.key === "string" && typeof args.value === "string") {
+            Config.setNestedValue(args.key, args.value);
+            root.finishDeepSeekTool("Setting updated.");
+        } else if (name === "run_shell_command" && typeof args.command === "string" && args.command.trim()) {
+            const autoApprove = root.deepSeekAutoApprove;
+            const title = autoApprove ? Translation.tr("Automatically executing command")
+                : Translation.tr("Command execution request");
+            const preview = root.addMessage(title, root.interfaceRole);
+            preview.functionCall = {name, args};
+            preview.commandPreview = true;
+            preview.toolCallId = call.id;
+            preview.functionPending = !autoApprove;
+            if (autoApprove) root.executeDeepSeekCommand(args.command);
+            else root.pendingDeepSeekCommand = preview;
+        } else {
+            root.finishDeepSeekTool("Unknown tool or invalid arguments.");
+        }
+    }
+
     function rejectCommand(message: AiMessageData) {
         if (!message.functionPending) return;
         message.functionPending = false; // User decided, no more "thinking"
-        addFunctionOutputMessage(message.functionName, Translation.tr("Command rejected by user"))
+        if (message.commandPreview) {
+            root.pendingDeepSeekCommand = null;
+            root.finishDeepSeekTool(Translation.tr("Command rejected by user"));
+        } else {
+            addFunctionOutputMessage(message.functionName, Translation.tr("Command rejected by user"));
+        }
+    }
+
+    function executeDeepSeekCommand(command) {
+        commandExecutionProc.deepSeekOutput = "";
+        commandExecutionProc.deepSeekCommand = true;
+        commandExecutionProc.shellCommand = command;
+        commandExecutionProc.running = true;
     }
 
     function approveCommand(message: AiMessageData) {
         if (!message.functionPending) return;
         message.functionPending = false; // User decided, no more "thinking"
 
+        if (message.commandPreview) {
+            root.pendingDeepSeekCommand = null;
+            root.executeDeepSeekCommand(message.functionCall.args.command);
+            return;
+        }
         const responseMessage = createFunctionOutputMessage(message.functionName, "", false);
         const id = idForMessage(responseMessage);
         root.messageIDs = [...root.messageIDs, id];
@@ -856,19 +1112,36 @@ Singleton {
 
     Process {
         id: commandExecutionProc
+        property bool deepSeekCommand: false
+        property string deepSeekOutput: ""
         property string shellCommand: ""
         property AiMessageData message
         property string baseMessageContent: ""
-        command: ["bash", "-c", shellCommand]
+        command: deepSeekCommand ? ["setsid", "bash", "-c", shellCommand] : ["bash", "-c", shellCommand]
         stdout: SplitParser {
             onRead: (output) => {
+                if (commandExecutionProc.deepSeekCommand) {
+                    commandExecutionProc.deepSeekOutput += output + "\n";
+                    return;
+                }
                 commandExecutionProc.message.functionResponse += output + "\n\n";
                 const updatedContent = commandExecutionProc.baseMessageContent + `\n\n<think>\n<tt>${commandExecutionProc.message.functionResponse}</tt>\n</think>`;
                 commandExecutionProc.message.rawContent = updatedContent;
                 commandExecutionProc.message.content = updatedContent;
             }
         }
+        stderr: SplitParser {
+            onRead: output => {
+                if (commandExecutionProc.deepSeekCommand) commandExecutionProc.deepSeekOutput += output + "\n";
+            }
+        }
         onExited: (exitCode, exitStatus) => {
+            if (commandExecutionProc.deepSeekCommand) {
+                commandExecutionProc.deepSeekCommand = false;
+                if (root.deepSeekStopping) root.finishStoppedDeepSeekTools(commandExecutionProc.deepSeekOutput);
+                else root.finishDeepSeekTool(commandExecutionProc.deepSeekOutput + `Command exited with code ${exitCode}.`);
+                return;
+            }
             commandExecutionProc.message.functionResponse += `[[ Command exited with code ${exitCode} (${exitStatus}) ]]\n`;
             requester.makeRequest(); // Continue
         }
@@ -923,6 +1196,11 @@ Singleton {
                 "functionName": message.functionName,
                 "functionCall": message.functionCall,
                 "functionResponse": message.functionResponse,
+                "deepSeekMessage": message.deepSeekMessage,
+                "reasoningContent": message.reasoningContent,
+                "toolCalls": message.toolCalls,
+                "toolCallId": message.toolCallId,
+                "commandPreview": message.commandPreview,
                 "visibleToUser": message.visibleToUser,
             })
         })
@@ -951,6 +1229,7 @@ Singleton {
      * @param chatName name of the chat
      */
     function loadChat(chatName) {
+        if (root.deepSeekBusy) return;
         try {
             chatSaveFile.chatName = chatName.trim()
             chatSaveFile.reload()
@@ -968,18 +1247,23 @@ Singleton {
                     "role": message.role,
                     "rawContent": message.rawContent,
                     "content": message.rawContent,
-                    "fileMimeType": message.fileMimeType,
-                    "fileUri": message.fileUri,
-                    "localFilePath": message.localFilePath,
-                    "model": message.model,
-                    "thinking": message.thinking,
-                    "done": message.done,
-                    "annotations": message.annotations,
-                    "annotationSources": message.annotationSources,
-                    "functionName": message.functionName,
+                    "fileMimeType": message.fileMimeType ?? "",
+                    "fileUri": message.fileUri ?? "",
+                    "localFilePath": message.localFilePath ?? "",
+                    "model": message.model ?? "",
+                    "thinking": message.thinking ?? false,
+                    "done": message.done ?? true,
+                    "annotations": message.annotations ?? [],
+                    "annotationSources": message.annotationSources ?? [],
+                    "functionName": message.functionName ?? "",
                     "functionCall": message.functionCall,
-                    "functionResponse": message.functionResponse,
-                    "visibleToUser": message.visibleToUser,
+                    "functionResponse": message.functionResponse ?? "",
+                    "deepSeekMessage": message.deepSeekMessage ?? false,
+                    "reasoningContent": message.reasoningContent ?? "",
+                    "toolCalls": message.toolCalls ?? [],
+                    "toolCallId": message.toolCallId ?? "",
+                    "commandPreview": message.commandPreview ?? false,
+                    "visibleToUser": message.visibleToUser ?? true,
                 });
             }
         } catch (e) {

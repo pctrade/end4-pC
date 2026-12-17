@@ -4,6 +4,48 @@ import qs.modules.common.functions as CF
 
 ApiStrategy {
     property bool isReasoning: false
+    property var streamedToolCalls: []
+    property bool toolsComplete: false
+
+    function isDeepSeek(model) {
+        return model?.key_id === "deepseek";
+    }
+
+    function deepSeekHistory(message, withTools) {
+        if (message.role === "tool") {
+            return {role: "tool", tool_call_id: message.toolCallId, content: message.functionResponse};
+        }
+        if (message.role !== "assistant") return {role: message.role, content: message.rawContent};
+
+        let content = message.rawContent;
+        let reasoning = message.reasoningContent;
+        if (!message.deepSeekMessage) {
+            const match = content.match(/^\s*<think>([\s\S]*?)<\/think>\s*/);
+            if (match) {
+                reasoning = match[1].trim();
+                content = content.slice(match[0].length);
+            } else if (content.trimStart().startsWith("<think>")) {
+                return null;
+            }
+        }
+
+        const entry = {role: "assistant", content};
+        if (withTools || message.toolCalls.length > 0) entry.reasoning_content = reasoning;
+        if (message.toolCalls.length > 0) entry.tool_calls = message.toolCalls;
+        return entry;
+    }
+
+    function collectToolCalls(deltas) {
+        for (const delta of deltas) {
+            const index = delta.index;
+            if (!Number.isInteger(index) || index < 0) continue;
+            const call = streamedToolCalls[index] ?? {id: "", type: "function", function: {name: "", arguments: ""}};
+            if (delta.id) call.id = delta.id;
+            call.function.name += delta.function?.name ?? "";
+            call.function.arguments += delta.function?.arguments ?? "";
+            streamedToolCalls[index] = call;
+        }
+    }
     readonly property string localImagePrefix: "__LOCAL_IMAGE_FILE__:"
     
     function buildEndpoint(model: AiModel): string {
@@ -14,6 +56,7 @@ ApiStrategy {
     function buildRequestData(model: AiModel, messages, systemPrompt: string, temperature: real, tools: list<var>, filePath: string) {
         const hasPendingFile = (filePath && filePath.length > 0);
 
+        const deepSeek = isDeepSeek(model);
         let formattedMessages = [
             { role: "system", content: systemPrompt }
         ];
@@ -45,7 +88,10 @@ ApiStrategy {
                         }
                     ]
                 });
-            } else {
+            } else if (deepSeek) {
+                const entry = deepSeekHistory(message, tools.length > 0);
+                if (entry) formattedMessages.push(entry);
+            } else if (message.role !== "tool") {
                 formattedMessages.push({
                     "role": message.role,
                     "content": message.rawContent
@@ -60,6 +106,7 @@ ApiStrategy {
             "tools": tools,
             "temperature": temperature,
         };
+        if (deepSeek && tools.length === 0) delete baseData.tools;
         return model.extraParams ? Object.assign({}, baseData, model.extraParams) : baseData;
     }
 
@@ -130,10 +177,20 @@ ApiStrategy {
                 return { finished: true };
             }
 
+            const choice = dataJson.choices?.[0];
+            if (message.deepSeekMessage) {
+                const delta = choice?.delta;
+                message.reasoningContent += delta?.reasoning_content ?? delta?.reasoning ?? "";
+                message.rawContent += delta?.content ?? "";
+                message.content = message.rawContent;
+                if (delta?.tool_calls) collectToolCalls(delta.tool_calls);
+                if (choice?.finish_reason === "tool_calls") toolsComplete = true;
+            }
+
             let newContent = "";
 
-            const responseContent = dataJson.choices[0]?.delta?.content || dataJson.message?.content;
-            const responseReasoning = dataJson.choices[0]?.delta?.reasoning || dataJson.choices[0]?.delta?.reasoning_content;
+            const responseContent = !message.deepSeekMessage && (choice?.delta?.content || dataJson.message?.content);
+            const responseReasoning = !message.deepSeekMessage && (choice?.delta?.reasoning || choice?.delta?.reasoning_content);
 
             if (responseContent && responseContent.length > 0) {
                 if (isReasoning) {
@@ -181,12 +238,14 @@ ApiStrategy {
     }
     
     function onRequestFinished(message) {
-        // OpenAI format doesn't need special finish handling
-        return {};
+        if (!message.deepSeekMessage || !toolsComplete) return {};
+        return {toolCalls: streamedToolCalls.filter(call => call?.id && call.function.name)};
     }
     
     function reset() {
         isReasoning = false;
+        streamedToolCalls = [];
+        toolsComplete = false;
     }
 
 }
