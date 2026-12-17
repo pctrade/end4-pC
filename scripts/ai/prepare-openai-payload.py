@@ -122,14 +122,20 @@ def main():
     output_path = sys.argv[2]
 
     try:
-        with open(input_path, "r", encoding="utf-8") as f:
-            data = json.load(f)
+        if input_path == "-":
+            data = json.load(sys.stdin)
+        else:
+            with open(input_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
 
         processed = process_node(data)
 
-        os.makedirs(os.path.dirname(output_path), exist_ok=True)
-        with open(output_path, "w", encoding="utf-8") as f:
-            json.dump(processed, f, ensure_ascii=False)
+        if output_path == "-":
+            json.dump(processed, sys.stdout, ensure_ascii=False)
+        else:
+            os.makedirs(os.path.dirname(output_path), exist_ok=True)
+            with open(output_path, "w", encoding="utf-8") as f:
+                json.dump(processed, f, ensure_ascii=False)
     except Exception as e:
         print(f"Error preparing payload: {e}", file=sys.stderr)
         sys.exit(1)

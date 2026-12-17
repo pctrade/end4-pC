@@ -7,6 +7,11 @@ QtObject {
     property string role
     property string content
     property string rawContent
+    property bool deepSeekMessage: false
+    property string reasoningContent
+    property var toolCalls: []
+    property string toolCallId
+    property bool commandPreview: false
     property string fileMimeType
     property string fileUri
     property string localFilePath

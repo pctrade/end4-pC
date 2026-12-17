@@ -62,7 +62,7 @@ Item {
 
             MouseArea { // Click to reveal
                 id: headerMouseArea
-                enabled: root.completed
+                enabled: root.completed || (root.messageData?.deepSeekMessage ?? false)
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
                 hoverEnabled: true
@@ -96,7 +96,7 @@ Item {
                 Item { Layout.fillWidth: true }
                 RippleButton { // Expand button
                     id: expandButton
-                    visible: root.completed
+                    visible: root.completed || (root.messageData?.deepSeekMessage ?? false)
                     implicitWidth: 22
                     implicitHeight: 22
                     colBackground: headerMouseArea.containsMouse ? Appearance.colors.colLayer2Hover

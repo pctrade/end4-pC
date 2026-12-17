@@ -78,6 +78,11 @@ Item {
             }
         },
         {
+            name: "approval",
+            description: Translation.tr("Show or set DeepSeek command approval: confirm or auto"),
+            execute: args => Ai.setDeepSeekCommandApproval(args[0]),
+        },
+        {
             name: "prompt",
             description: Translation.tr("Set the system prompt for the model."),
             execute: args => {
@@ -122,6 +127,11 @@ Item {
                 }
                 Ai.loadChat(joinedArgs);
             }
+        },
+        {
+            name: "stop",
+            description: Translation.tr("Stop the current DeepSeek response or tool execution"),
+            execute: () => Ai.stopDeepSeek(),
         },
         {
             name: "clear",
@@ -714,13 +724,19 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     implicitWidth: 40
                     implicitHeight: 40
                     buttonRadius: Appearance.rounding.small
-                    enabled: messageInputField.text.length > 0
+                    enabled: !Ai.deepSeekStopping && (Ai.deepSeekBusy || messageInputField.text.length > 0)
                     toggled: enabled
+                    Accessible.name: Ai.deepSeekBusy ? Translation.tr("Stop") : Translation.tr("Send")
+                    StyledToolTip { text: sendButton.Accessible.name }
 
                     MouseArea {
                         anchors.fill: parent
                         cursorShape: sendButton.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                         onClicked: {
+                            if (Ai.deepSeekBusy) {
+                                Ai.stopDeepSeek();
+                                return;
+                            }
                             const inputText = messageInputField.text;
                             root.handleInput(inputText);
                             messageInputField.clear();
@@ -732,7 +748,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                         horizontalAlignment: Text.AlignHCenter
                         iconSize: 22
                         color: sendButton.enabled ? Appearance.m3colors.m3onPrimary : Appearance.colors.colOnLayer2Disabled
-                        text: "arrow_upward"
+                        text: Ai.deepSeekBusy ? "stop" : "arrow_upward"
                     }
                 }
             }

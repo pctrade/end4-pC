@@ -20,7 +20,17 @@ Rectangle {
     property bool renderMarkdown: true
     property bool editing: false
 
-    property list<var> messageBlocks: StringUtils.splitMarkdownBlocks(root.messageData?.content)
+    property list<var> messageBlocks: {
+        const message = root.messageData;
+        const blocks = StringUtils.splitMarkdownBlocks(message?.content ?? "");
+        if (message?.reasoningContent) {
+            blocks.unshift({type: "think", content: message.reasoningContent, completed: message.done || !!message.rawContent});
+        }
+        if (message?.commandPreview) {
+            blocks.push({type: "code", lang: "command", content: message.functionCall?.args?.command ?? "", completed: true});
+        }
+        return blocks;
+    }
 
     anchors.left: parent?.left
     anchors.right: parent?.right

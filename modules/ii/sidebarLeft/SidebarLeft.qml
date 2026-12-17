@@ -51,10 +51,10 @@ Scope { // Scope
             hook = null
             running = true;
         }
-        stdout: StdioCollector {
-            onStreamFinished: {
-                pinWithFunnyHyprlandWorkaroundProc.hook(text);
-            }
+        stdout: StdioCollector { id: pinOutput }
+        onExited: exitCode => {
+            const next = pinWithFunnyHyprlandWorkaroundProc.hook;
+            if (exitCode === 0 && next) Qt.callLater(next, pinOutput.text);
         }
     }
 
@@ -295,20 +295,18 @@ Scope { // Scope
                     onClicked: (mouse) => { mouse.accepted = true }
                 }
 
-                Keys.onPressed: (event) => {
-                    if (event.key === Qt.Key_Escape) {
-                        panelWindow.hide();
-                    }
-                    if (event.modifiers === Qt.ControlModifier) {
-                        if (event.key === Qt.Key_O) {
-                            panelWindow.extend = !panelWindow.extend;
-                        } else if (event.key === Qt.Key_D) {
-                            root.toggleDetach();
-                        } else if (event.key === Qt.Key_P) {
-                            root.togglePin();
-                        }
-                        event.accepted = true;
-                    }
+                Keys.onEscapePressed: panelWindow.hide()
+                Shortcut {
+                    sequence: "Ctrl+O"
+                    onActivated: panelWindow.extend = !panelWindow.extend
+                }
+                Shortcut {
+                    sequence: "Ctrl+D"
+                    onActivated: root.toggleDetach()
+                }
+                Shortcut {
+                    sequence: "Ctrl+P"
+                    onActivated: root.togglePin()
                 }
             }
         }
@@ -341,13 +339,9 @@ Scope { // Scope
                 anchors.fill: parent
                 color: Config.options.background.widgets.glass.enable ? "transparent" : Appearance.colors.colUiBackground
 
-                Keys.onPressed: (event) => {
-                    if (event.modifiers === Qt.ControlModifier) {
-                        if (event.key === Qt.Key_D) {
-                            root.toggleDetach();
-                        }
-                        event.accepted = true;
-                    }
+                Shortcut {
+                    sequence: "Ctrl+D"
+                    onActivated: root.toggleDetach()
                 }
             }
         }
