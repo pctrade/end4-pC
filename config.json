@@ -32,8 +32,7 @@
         "eyeReminder": true
     },
     "drawers": {
-        "customTiles": [
-        ],
+        "customTiles": [],
         "hoverOpen": false,
         "left": true,
         "right": true
@@ -46,7 +45,7 @@
         "workMinutes": 25
     },
     "fx": {
-        "ambient": true,
+        "ambient": false,
         "ambientOnBattery": true,
         "cornerRadius": 18,
         "corners": true,
@@ -87,7 +86,7 @@
     },
     "wallpaper": {
         "copyTo": "/home/punpun/.config/quickshell/end4-pC/.state/wallpaper",
-        "dir": "/home/punpun/Pictures/Wallpapers",
+        "dir": "/home/punpun/Downloads/Pics/Wallpapers",
         "liveGpu": "auto",
         "matugenIndex": 0,
         "mode": "dark",

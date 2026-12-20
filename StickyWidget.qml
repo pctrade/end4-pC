@@ -1,13 +1,18 @@
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Io
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Dialogs
+import QtQuick.Layouts
+import QtQuick.Effects
 import Qt5Compat.GraphicalEffects
-import Quickshell.Io
+import qs.modules.dash.common
+import qs.colors
 
 PanelWindow {
     id: window
+
     WlrLayershell.layer: WlrLayer.Bottom
     WlrLayershell.namespace: "quote"
     anchors {
@@ -18,122 +23,383 @@ PanelWindow {
     }
     color: "transparent"
 
-    // قائمة كل الخطوط المتاحة في النظام
-    property var allFonts: Qt.fontFamilies()
+    // =====================================================
+    //  حالة وقت التشغيل (لا تُحفظ في ملف JSON)
+    // =====================================================
+    property bool widgetHidden: false
+    property bool toolbarActive: false
+    property bool reopenSettingsAfterPicker: false
+    property bool reopenSettingsAfterEditor: false
+    property var allFonts: []
+    property real toastOpacity: 0
 
+    readonly property bool anyOverlayOpen: menuPanel.opened
+        || settingsPanel.opened
+        || slideshowEditorPanel.opened
+        || fontPickerPanel.opened
+
+    readonly property bool needsKeyboard: rootRect.isEditing || anyOverlayOpen
+
+    readonly property bool fullScreenInteraction: rootRect.isEditing
+        || anyOverlayOpen
+        || resizeArea.pressed
+        || rotateArea.pressed
+
+    readonly property bool toolbarShown: !widgetHidden
+        && !anyOverlayOpen
+        && (rootRect.isEditing
+            || ((rootHover.hovered || toolbarHover.hovered || toolbarActive)
+                && !resizeArea.pressed && !rotateArea.pressed))
+
+    // حدود الملاحظة في إحداثيات الشاشة مع مراعاة الدوران
+    readonly property rect noteBounds: {
+        const w = rootRect.width;
+        const h = rootRect.height;
+        const cx = rootRect.x + w / 2;
+        const cy = rootRect.y + h / 2;
+        const rad = rootRect.rotation * Math.PI / 180;
+        const c = Math.cos(rad);
+        const s = Math.sin(rad);
+        const xs = [-w / 2, w / 2, w / 2, -w / 2];
+        const ys = [-h / 2, -h / 2, h / 2, h / 2];
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (let i = 0; i < 4; i++) {
+            const px = cx + xs[i] * c - ys[i] * s;
+            const py = cy + xs[i] * s + ys[i] * c;
+            if (px < minX) minX = px;
+            if (px > maxX) maxX = px;
+            if (py < minY) minY = py;
+            if (py > maxY) maxY = py;
+        }
+        return Qt.rect(minX, minY, maxX - minX, maxY - minY);
+    }
+
+    readonly property point settingsPos: window.placePanel(true, settingsPanel.width, settingsPanel.height)
+
+    // قناع الإدخال: المنطقة الكاملة عند التفاعل، وإلا الملاحظة + شريط الأدوات فقط
+    mask: Region {
+        item: window.fullScreenInteraction ? fullScreenMask : emptyMaskItem
+        Region {
+            item: (!window.fullScreenInteraction && !window.widgetHidden) ? rootRect : emptyMaskItem
+        }
+        Region {
+            item: (!window.fullScreenInteraction && !window.widgetHidden && window.toolbarShown) ? toolbar : emptyMaskItem
+        }
+    }
+
+    WlrLayershell.keyboardFocus: window.needsKeyboard ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+
+    onWidthChanged: clampTimer.restart()
+    onHeightChanged: clampTimer.restart()
+
+    // =====================================================
+    //  دوال مساعدة
+    // =====================================================
+    function colorHex(c) {
+        const k = Qt.color(c);
+        const h = v => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, "0");
+        const a = k.a;
+        return "#" + (a < 0.999 ? h(a) : "") + h(k.r) + h(k.g) + h(k.b);
+    }
+
+    function countLabel(n) {
+        if (n === 0) return "لا توجد نصوص";
+        if (n === 1) return "نص واحد";
+        if (n === 2) return "نصان";
+        if (n >= 3 && n <= 10) return n + " نصوص";
+        return n + " نصاً";
+    }
+
+    function ensureFonts() {
+        if (!window.allFonts || window.allFonts.length === 0) {
+            const families = Qt.fontFamilies();
+            window.allFonts = families ? Array.from(families) : [];
+        }
+    }
+
+    function placePanel(preferRight, pw, ph) {
+        const m = 12;
+        const b = window.noteBounds;
+        let x = 0;
+        let y = 0;
+        if (preferRight) {
+            x = b.x + b.width + 14;
+            if (x + pw > window.width - m) {
+                const left = b.x - pw - 14;
+                x = left >= m ? left : (window.width - pw) / 2;
+            }
+            y = b.y;
+        } else {
+            x = (window.width - pw) / 2;
+            y = (window.height - ph) / 2;
+        }
+        const maxX = Math.max(m, window.width - pw - m);
+        const maxY = Math.max(m, window.height - ph - m);
+        x = Math.max(m, Math.min(x, maxX));
+        y = Math.max(m, Math.min(y, maxY));
+        return Qt.point(x, y);
+    }
+
+    function showToast(msg, ms) {
+        toast.message = msg;
+        window.toastOpacity = 1;
+        toastTimer.interval = ms || 2000;
+        toastTimer.restart();
+    }
+
+    function ensureSlideCursorVisible() {
+        if (!slideshowEditorPanel.opened) return;
+        const r = slideTextEdit.cursorRectangle;
+        const maxY = Math.max(0, slideTextEdit.height - slideFlick.height);
+        let cy = Math.max(0, Math.min(slideFlick.contentY, maxY));
+        if (r.y < cy) cy = Math.max(0, r.y - 2);
+        else if (r.y + r.height > cy + slideFlick.height) cy = Math.min(maxY, r.y + r.height - slideFlick.height + 2);
+        slideFlick.contentY = cy;
+    }
+
+    function copyCurrentText() {
+        const t = rootRect.isEditing ? customInput.text : rootRect.currentDisplayText;
+        Quickshell.clipboardText = String(t);
+        showToast("تم نسخ النص إلى الحافظة", 1600);
+    }
+
+    function centerOnScreen() {
+        if (window.width <= 0 || window.height <= 0) return;
+        rootRect.x = (window.width - rootRect.width) / 2;
+        rootRect.y = (window.height - rootRect.height) / 2;
+        window.scheduleClamp();
+    }
+
+    function ensureVisible() {
+        if (widgetHidden) widgetHidden = false;
+    }
+
+    function setHidden(h) {
+        if (h) {
+            rootRect.cancelEdit();
+            closeAllOverlays();
+            toolbarActive = false;
+            widgetHidden = true;
+            showToast("تم إخفاء الملاحظة • للاستعادة: qs -c end4-pC ipc call sticky show", 4500);
+        } else {
+            widgetHidden = false;
+            showToast("ظهرت الملاحظة", 1500);
+            clampTimer.restart();
+        }
+    }
+
+    function closeAllOverlays() {
+        menuPanel.opened = false;
+        settingsPanel.opened = false;
+        slideshowEditorPanel.opened = false;
+        fontPickerPanel.opened = false;
+        reopenSettingsAfterPicker = false;
+        reopenSettingsAfterEditor = false;
+        toolbarActive = false;
+    }
+
+    function dismissOverlays() {
+        closeAllOverlays();
+        toolbarActive = rootHover.hovered;
+    }
+
+    function handleBackdropClick() {
+        if (fontPickerPanel.opened) {
+            closeFontPicker();
+            return;
+        }
+        if (slideshowEditorPanel.opened) {
+            closeSlideshowEditor();
+            return;
+        }
+        dismissOverlays();
+    }
+
+    function openMenuAt(px, py) {
+        closeAllOverlays();
+        menuPanel.anchorX = px;
+        menuPanel.anchorY = py;
+        menuPanel.opened = true;
+        toolbarActive = false;
+        Qt.callLater(function() {
+            if (menuPanel.opened) menuPanel.forceActiveFocus();
+        });
+    }
+
+    function openSettings() {
+        if (rootRect.isEditing) rootRect.commitEdit();
+        closeAllOverlays();
+        settingsPanel.opened = true;
+        toolbarActive = false;
+        Qt.callLater(function() {
+            if (settingsPanel.opened) settingsPanel.forceActiveFocus();
+        });
+    }
+
+    function openSlideshowEditor(fromSettings) {
+        if (rootRect.isEditing) rootRect.commitEdit();
+        closeAllOverlays();
+        reopenSettingsAfterEditor = fromSettings;
+        slideTextEdit.text = rootRect.rawSlideshowText;
+        slideFlick.contentY = 0;
+        slideshowEditorPanel.opened = true;
+        toolbarActive = false;
+        Qt.callLater(function() {
+            if (slideshowEditorPanel.opened) slideTextEdit.forceActiveFocus();
+        });
+    }
+
+    function closeSlideshowEditor() {
+        if (!slideshowEditorPanel.opened) return;
+        slideshowEditorPanel.opened = false;
+        if (reopenSettingsAfterEditor) {
+            reopenSettingsAfterEditor = false;
+            openSettings();
+        } else {
+            toolbarActive = rootHover.hovered;
+        }
+    }
+
+    function saveSlideshowEditor() {
+        if (!slideshowEditorPanel.opened) return;
+        rootRect.rawSlideshowText = slideTextEdit.text;
+        rootRect.currentIndex = 0;
+        if (rootRect.slideshowEnabled && rootRect.textList.length > 0)
+            rootRect.currentDisplayText = rootRect.textList[0];
+        closeSlideshowEditor();
+        showToast("تم حفظ نصوص التدوير (" + countLabel(rootRect.textList.length) + ")", 1800);
+    }
+
+    function openFontPicker(fromSettings) {
+        if (rootRect.isEditing) rootRect.commitEdit();
+        closeAllOverlays();
+        ensureFonts();
+        reopenSettingsAfterPicker = fromSettings;
+        fontPickerPanel.opened = true;
+        fontSearch.text = "";
+        fontPickerPanel.highlight = 0;
+        toolbarActive = false;
+        Qt.callLater(function() {
+            if (fontPickerPanel.opened) {
+                fontList.positionViewAtBeginning();
+                fontSearch.forceActiveFocus();
+            }
+        });
+    }
+
+    function closeFontPicker() {
+        if (!fontPickerPanel.opened) return;
+        fontPickerPanel.opened = false;
+        if (reopenSettingsAfterPicker) {
+            reopenSettingsAfterPicker = false;
+            openSettings();
+        } else {
+            toolbarActive = rootHover.hovered;
+        }
+    }
+
+    function handleNoteHover(hovered) {
+        if (hovered) {
+            toolbarActive = true;
+            toolbarHideTimer.stop();
+        } else if (!toolbarHover.hovered && !rootRect.isEditing) {
+            toolbarHideTimer.restart();
+        }
+    }
+
+    function handleToolbarHover(hovered) {
+        if (hovered) {
+            toolbarActive = true;
+            toolbarHideTimer.stop();
+        } else if (!rootHover.hovered && !rootRect.isEditing) {
+            toolbarHideTimer.restart();
+        }
+    }
+
+    function scheduleClamp() {
+        clampTimer.restart();
+    }
+
+    // =====================================================
+    //  قنوات الألوان (QtQuick.Dialogs)
+    // =====================================================
+    ColorDialog {
+        id: textColorDialog
+        title: "اختر اللون الأساسي للنص"
+        onAccepted: rootRect.customColor = window.colorHex(selectedColor)
+    }
+    ColorDialog {
+        id: secondaryColorDialog
+        title: "اختر لون التدرج الثاني"
+        onAccepted: rootRect.secondaryColor = window.colorHex(selectedColor)
+    }
+    ColorDialog {
+        id: bgColorDialog
+        title: "اختر لون الخلفية"
+        onAccepted: rootRect.bgColor = window.colorHex(selectedColor)
+    }
+    ColorDialog {
+        id: shadowColorDialog
+        title: "اختر لون ظل النص"
+        onAccepted: rootRect.shadowColor = window.colorHex(selectedColor)
+    }
+
+    // =====================================================
+    //  عنصر القناع الخالي (بديل آمن عن null)
+    // =====================================================
     Item {
         id: fullScreenMask
         anchors.fill: parent
     }
-
-    property bool isInteracting: rootRect.isEditing
-        || rootRect.isManagingSlideshow
-        || rootRect.isPickingFont
-        || resizeArea.pressed
-        || rotateArea.pressed
-        || contextMenu.opened
-
-    mask: Region {
-        item: window.isInteracting ? fullScreenMask : rootRect
+    Item {
+        id: emptyMaskItem
+        width: 0
+        height: 0
+        visible: false
     }
 
-    // الكيبورد هيشتغل لما تفعل التعديل أو تفتح القائمة أو منتقي الخطوط
-    WlrLayershell.keyboardFocus: (rootRect.isEditing
-        || rootRect.isManagingSlideshow
-        || rootRect.isPickingFont
-        || contextMenu.opened)
-        ? WlrKeyboardFocus.Exclusive
-        : WlrKeyboardFocus.None
-
-    ColorDialog {
-        id: colorDialog
-        title: "اختر لون النص الأساسي"
-        onAccepted: rootRect.customColor = selectedColor
-    }
-    ColorDialog {
-        id: secondaryColorDialog
-        title: "اختر اللون الثاني للتدرج"
-        onAccepted: rootRect.secondaryColor = selectedColor
-    }
-    ColorDialog {
-        id: bgColorDialog
-        title: "اختر لون خلفية النص"
-        onAccepted: rootRect.bgColor = selectedColor
-    }
-    ColorDialog {
-        id: shadowColorDialog
-        title: "اختر لون الظل"
-        onAccepted: rootRect.shadowColor = selectedColor
-    }
-
-    FileView {
-        id: matugenColorFile
-        path: Quickshell.env("HOME") + "/.local/state/quickshell/user/generated/colors.json"
-        watchChanges: true
-        onFileChanged: reload()
-        onLoaded: {
-            try {
-                let data = JSON.parse(text())
-                if (data.primary) {
-                    rootRect.matugenColor = data.primary
-                }
-            } catch (e) {
-                console.log("matugen colors.json parse error:", e)
-            }
-        }
-    }
-
+    // خلفية الكتابة: أي نقرة خارج الملاحظة تحفظ التعديل
     MouseArea {
+        id: editBackdrop
         anchors.fill: parent
-        enabled: rootRect.isEditing || rootRect.isManagingSlideshow || rootRect.isPickingFont
-        onClicked: {
-            rootRect.isEditing = false
-            rootRect.isManagingSlideshow = false
-            rootRect.isPickingFont = false
-            customInput.focus = false
-        }
+        z: 5
+        visible: rootRect.isEditing && !window.widgetHidden
+        enabled: visible
+        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+        onClicked: rootRect.commitEdit()
     }
 
-    Rectangle {
+    // =====================================================
+    //  الملاحظة نفسها
+    // =====================================================
+    Item {
         id: rootRect
+        z: 10
+        visible: !window.widgetHidden
 
-        // الأبعاد تتكيف مع العنصر النشط سواء كنا في وضع العرض أو الكتابة
-        width: (rootRect.isEditing ? customInput.contentWidth : displayText.contentWidth) + 40
-        height: (rootRect.isEditing ? customInput.contentHeight : displayText.contentHeight) + 20
-        color: "transparent"
-        border.width: rootRect.isEditing ? 1 : 0
-        border.color: "#89b4fa"
-        radius: 12
-        transformOrigin: Item.Center
         x: 100
         y: 100
+        transformOrigin: Item.Center
 
+        // ---------- الخصائص المحفوظة (متوافقة مع الملف القديم) ----------
         property bool isEditing: false
-        property bool isManagingSlideshow: false
-        property bool isPickingFont: false
-        property real customFontSize: 16
+        property string editOriginalText: ""
         property bool isLocked: false
+        property real customFontSize: 16
         property string customColor: "#cdd6f4"
         property string secondaryColor: "#f5c2e7"
         property bool useGradient: false
         property bool useMatugen: false
-        property string matugenColor: "#cba6f7"
-        property string activeColor: useMatugen ? matugenColor : customColor
         property string customFontFamily: "sans-serif"
         property bool isBold: true
         property bool isItalic: false
         property int customAlignment: Text.AlignRight
         property real customLineHeight: 1.0
-
-        // خلفية خفيفة خلف النص لتحسين وضوحه فوق أي خلفية
         property real bgOpacity: 0.0
         property string bgColor: "#000000"
-
-        // ظل للنص لتحسين وضوحه
         property bool useShadow: false
         property real shadowRadius: 6
         property string shadowColor: "#000000"
-
         property bool slideshowEnabled: false
         property int slideshowInterval: 5
         property bool randomMode: false
@@ -141,526 +407,657 @@ PanelWindow {
         property string rawSlideshowText: "Hello world\nمرحباً بك\nKeep coding!"
         property var textList: ["Hello world", "مرحباً بك", "Keep coding!"]
         property int currentIndex: 0
+        property real maxTextWidth: 560
+        property real bgRadius: 16
 
-        // =====================================================
-        //  حفظ واسترجاع الحالة من ملف JSON (بدل QtCore Settings)
-        //  الملف: ~/.config/illogical-impulse/sticky-note.json
-        //  أي تغيير في الملف من برا (زي Apply للـ preset) بيتقرأ فوراً
-        // =====================================================
+        // ---------- حالة التخزين ----------
         property bool stateReady: false
+        property bool applyingState: false
+        property string lastSavedJson: ""
 
-        // لقطة من كل الخصائص اللي عايزين نحفظها
-        property string snapshot: JSON.stringify({
-            x: x,
-            y: y,
-            rotation: rotation,
-            customFontSize: customFontSize,
-            isLocked: isLocked,
-            customColor: customColor,
-            secondaryColor: secondaryColor,
-            useGradient: useGradient,
-            useMatugen: useMatugen,
-            customFontFamily: customFontFamily,
-            isBold: isBold,
-            isItalic: isItalic,
-            customAlignment: customAlignment,
-            customLineHeight: customLineHeight,
-            bgOpacity: bgOpacity,
-            bgColor: bgColor,
-            useShadow: useShadow,
-            shadowRadius: shadowRadius,
-            shadowColor: shadowColor,
-            slideshowEnabled: slideshowEnabled,
-            slideshowInterval: slideshowInterval,
-            randomMode: randomMode,
-            currentDisplayText: currentDisplayText,
-            rawSlideshowText: rawSlideshowText
-        }, null, 2)
+        // ---------- ألوان نشطة ----------
+        readonly property color activeColor: rootRect.useMatugen ? Qt.color(Colors.primary) : Qt.color(rootRect.customColor)
+        readonly property color activeSecondaryColor: rootRect.useMatugen ? Qt.color(Colors.secondary) : Qt.color(rootRect.secondaryColor)
+
+        // ---------- القياس والتمدد ----------
+        readonly property real edgeMargin: 12
+        readonly property real padH: 20
+        readonly property real padV: 16
+        readonly property string measuredText: isEditing ? customInput.text : currentDisplayText
+
+        readonly property real effectiveMaxTextWidth: Math.max(80,
+            Math.min(maxTextWidth, (window.width > 0 ? window.width - edgeMargin * 2 : 10000) - padH * 2))
+
+        readonly property real naturalTextWidth: Math.min(measureNowrap.implicitWidth, effectiveMaxTextWidth)
+        readonly property real contentWidth: Math.max(isEditing ? 220 : 96, naturalTextWidth)
+
+        readonly property real maxContentHeight: Math.max(80,
+            (window.height > 0 ? window.height : 900) - edgeMargin * 2 - padV * 2)
+
+        readonly property real fullContentHeight: rootRect.isEditing
+            ? Math.max(8, customInput.contentHeight)
+            : Math.max(8, measureWrapped.implicitHeight)
+
+        readonly property real contentHeight: Math.max(isEditing ? 24 : 8, Math.min(fullContentHeight, maxContentHeight))
+
+        width: contentWidth + padH * 2
+        height: contentHeight + padV * 2
+
+        // =====================================================
+        //  الحفظ والاستعادة
+        // =====================================================
+        function serializeState() {
+            return JSON.stringify({
+                x: x,
+                y: y,
+                rotation: rotation,
+                customFontSize: customFontSize,
+                isLocked: isLocked,
+                customColor: customColor,
+                secondaryColor: secondaryColor,
+                useGradient: useGradient,
+                useMatugen: useMatugen,
+                customFontFamily: customFontFamily,
+                isBold: isBold,
+                isItalic: isItalic,
+                customAlignment: customAlignment,
+                customLineHeight: customLineHeight,
+                bgOpacity: bgOpacity,
+                bgColor: bgColor,
+                useShadow: useShadow,
+                shadowRadius: shadowRadius,
+                shadowColor: shadowColor,
+                slideshowEnabled: slideshowEnabled,
+                slideshowInterval: slideshowInterval,
+                randomMode: randomMode,
+                currentDisplayText: currentDisplayText,
+                rawSlideshowText: rawSlideshowText,
+                maxTextWidth: maxTextWidth,
+                bgRadius: bgRadius
+            }, null, 2);
+        }
+
+        function sameState(jsonText) {
+            try {
+                const a = JSON.parse(jsonText);
+                const b = JSON.parse(serializeState());
+                return JSON.stringify(a) === JSON.stringify(b);
+            } catch (e) {
+                return false;
+            }
+        }
+
+        function scheduleSave() {
+            if (!stateReady || applyingState) return;
+            saveTimer.restart();
+        }
 
         function applyState(jsonText) {
+            let d;
             try {
-                var d = JSON.parse(jsonText)
-                var allowed = JSON.parse(rootRect.snapshot)
-                for (var k in d) {
-                    if (k in allowed) rootRect[k] = d[k]
-                }
-                var list = rootRect.rawSlideshowText.split("\n").filter(function(v) { return v.trim() !== "" })
-                rootRect.textList = list
-                if (rootRect.currentIndex >= list.length) rootRect.currentIndex = 0
+                d = JSON.parse(jsonText);
             } catch (e) {
-                console.log("sticky-note state parse error:", e)
+                console.log("sticky-note state parse error:", e);
+                return false;
+            }
+            if (!d || typeof d !== "object") return false;
+
+            const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+            const num = (v, fallback) => (typeof v === "number" && isFinite(v)) ? v : fallback;
+            const bool = (v, fallback) => (typeof v === "boolean") ? v : fallback;
+            const str = (v, fallback) => (typeof v === "string" && v.trim() !== "") ? v : fallback;
+            const namedColors = ("aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato transparent turquoise violet wheat white whitesmoke yellow yellowgreen").split(" ");
+            const color = (v, fallback) => {
+                if (typeof v !== "string") return fallback;
+                const s = v.trim().toLowerCase();
+                if (/^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8}|[0-9a-f]{9}|[0-9a-f]{12})$/.test(s)) return v.trim();
+                if (namedColors.indexOf(s) !== -1) return v.trim();
+                return fallback;
+            };
+
+            applyingState = true;
+            let ok = false;
+            try {
+                if (typeof d.x === "number" && isFinite(d.x)) x = d.x;
+                if (typeof d.y === "number" && isFinite(d.y)) y = d.y;
+                if (typeof d.rotation === "number" && isFinite(d.rotation)) rotation = d.rotation;
+                customFontSize = clamp(num(d.customFontSize, customFontSize), 10, 150);
+                isLocked = bool(d.isLocked, isLocked);
+                customColor = color(d.customColor, customColor);
+                secondaryColor = color(d.secondaryColor, secondaryColor);
+                useGradient = bool(d.useGradient, useGradient);
+                useMatugen = bool(d.useMatugen, useMatugen);
+                customFontFamily = str(d.customFontFamily, customFontFamily);
+                isBold = bool(d.isBold, isBold);
+                if (typeof d.isItalic === "boolean") isItalic = d.isItalic;
+                const al = num(d.customAlignment, customAlignment);
+                customAlignment = (al === Text.AlignLeft || al === Text.AlignHCenter || al === Text.AlignRight) ? al : Text.AlignRight;
+                customLineHeight = clamp(num(d.customLineHeight, customLineHeight), 0.6, 3.0);
+                bgOpacity = clamp(num(d.bgOpacity, bgOpacity), 0, 1);
+                bgColor = color(d.bgColor, bgColor);
+                useShadow = bool(d.useShadow, useShadow);
+                shadowRadius = clamp(num(d.shadowRadius, shadowRadius), 0, 30);
+                shadowColor = color(d.shadowColor, shadowColor);
+                slideshowEnabled = bool(d.slideshowEnabled, slideshowEnabled);
+                slideshowInterval = Math.round(clamp(num(d.slideshowInterval, slideshowInterval), 1, 3600));
+                randomMode = bool(d.randomMode, randomMode);
+                if (typeof d.currentDisplayText === "string") currentDisplayText = d.currentDisplayText;
+                if (typeof d.rawSlideshowText === "string") rawSlideshowText = d.rawSlideshowText;
+                if (typeof d.maxTextWidth === "number" && isFinite(d.maxTextWidth))
+                    maxTextWidth = clamp(d.maxTextWidth, 160, 4000);
+                if (typeof d.bgRadius === "number" && isFinite(d.bgRadius))
+                    bgRadius = clamp(d.bgRadius, 0, 60);
+
+                rebuildTextList();
+                lastSavedJson = serializeState();
+                ok = true;
+                return true;
+            } catch (e) {
+                console.log("sticky-note: failed to apply state:", e);
+                return false;
+            } finally {
+                applyingState = false;
+                if (ok) clampTimer.restart();
             }
         }
 
-        onSnapshotChanged: {
-            if (stateReady) saveTimer.restart()
+        function rebuildTextList() {
+            const lines = rawSlideshowText.split("\n")
+                .map(l => l.trim())
+                .filter(l => l !== "");
+            textList = lines;
+            if (textList.length === 0) currentIndex = 0;
+            else if (currentIndex < 0 || currentIndex >= textList.length) currentIndex = 0;
         }
 
-        Timer {
-            id: saveTimer
-            interval: 500
-            repeat: false
-            onTriggered: noteFile.setText(rootRect.snapshot)
+        function boundingBox() {
+            const w = width;
+            const h = height;
+            const cx = x + w / 2;
+            const cy = y + h / 2;
+            const rad = rotation * Math.PI / 180;
+            const c = Math.cos(rad);
+            const s = Math.sin(rad);
+            const xs = [-w / 2, w / 2, w / 2, -w / 2];
+            const ys = [-h / 2, -h / 2, h / 2, h / 2];
+            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+            for (let i = 0; i < 4; i++) {
+                const px = cx + xs[i] * c - ys[i] * s;
+                const py = cy + xs[i] * s + ys[i] * c;
+                if (px < minX) minX = px;
+                if (px > maxX) maxX = px;
+                if (py < minY) minY = py;
+                if (py > maxY) maxY = py;
+            }
+            return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
         }
 
-        FileView {
-            id: noteFile
-            path: Quickshell.env("HOME") + "/.config/illogical-impulse/sticky-note.json"
-            watchChanges: true
-            printErrors: false
-            onFileChanged: reload()
-            onLoaded: {
-                var t = text()
-                // لو الملف نفس الحالة الحالية متعملش حاجة (يمنع الدوران)
-                if (t.trim() !== rootRect.snapshot.trim()) rootRect.applyState(t)
-                rootRect.stateReady = true
+        function clampToWindow() {
+            if (window.width <= 0 || window.height <= 0) return;
+            if (!isFinite(x) || !isFinite(y)) {
+                x = 100;
+                y = 100;
             }
-            onLoadFailed: {
-                // الملف مش موجود لسه: ابدأ بالقيم الافتراضية واكتبه
-                rootRect.stateReady = true
-                saveTimer.restart()
-            }
+            const m = edgeMargin;
+            const b = boundingBox();
+            const availW = window.width - 2 * m;
+            const availH = window.height - 2 * m;
+            let dx = 0;
+            let dy = 0;
+            if (b.width >= availW) dx = (window.width - b.width) / 2 - b.x;
+            else if (b.x < m) dx = m - b.x;
+            else if (b.x + b.width > window.width - m) dx = (window.width - m) - (b.x + b.width);
+
+            if (b.height >= availH) dy = (window.height - b.height) / 2 - b.y;
+            else if (b.y < m) dy = m - b.y;
+            else if (b.y + b.height > window.height - m) dy = (window.height - m) - (b.y + b.height);
+
+            if (Math.abs(dx) > 0.01) x += dx;
+            if (Math.abs(dy) > 0.01) y += dy;
         }
+
         // =====================================================
-
-        Timer {
-            id: slideshowTimer
-            interval: rootRect.slideshowInterval * 1000
-            running: rootRect.slideshowEnabled && !rootRect.isEditing && !rootRect.isManagingSlideshow
-            repeat: true
-            onTriggered: {
-                if (rootRect.textList.length > 0) {
-                    if (rootRect.randomMode) {
-                        var nextIdx = Math.floor(Math.random() * rootRect.textList.length)
-                        rootRect.currentIndex = nextIdx
-                    } else {
-                        rootRect.currentIndex = (rootRect.currentIndex + 1) % rootRect.textList.length
-                    }
-                    rootRect.currentDisplayText = rootRect.textList[rootRect.currentIndex]
-                }
+        //  التعديل
+        // =====================================================
+        function beginEdit(selectAll) {
+            if (window.widgetHidden) return;
+            if (isEditing) {
+                customInput.forceActiveFocus();
+                return;
             }
+            window.closeAllOverlays();
+            editOriginalText = currentDisplayText;
+            customInput.text = currentDisplayText;
+            editFlick.contentY = 0;
+            displayFlick.contentY = 0;
+            isEditing = true;
+            Qt.callLater(function() {
+                if (!rootRect.isEditing) return;
+                customInput.forceActiveFocus();
+                if (selectAll) customInput.selectAll();
+                else customInput.cursorPosition = customInput.text.length;
+                ensureCursorVisible();
+            });
         }
 
-        HoverHandler { id: hoverHandler }
-
-        // تظهر فقط لو (bgOpacity > 0) خلفية خفيفة خلف النص
-        Rectangle {
-            id: textBgRect
-            anchors.fill: parent
-            radius: parent.radius
-            color: rootRect.bgColor
-            opacity: rootRect.bgOpacity
-            visible: rootRect.bgOpacity > 0
-            z: -1
+        function commitEdit() {
+            if (!isEditing) return;
+            const t = customInput.text;
+            isEditing = false;
+            currentDisplayText = t;
+            customInput.focus = false;
+            editFlick.contentY = 0;
+            window.scheduleClamp();
         }
 
-        Menu {
-            id: contextMenu
-
-            MenuItem {
-                text: rootRect.isLocked ? "فك التثبيت" : "تثبيت المكان"
-                onTriggered: rootRect.isLocked = !rootRect.isLocked
-            }
-            MenuSeparator {}
-
-            Menu {
-                title: "وضع التدوير (Slideshow)"
-                MenuItem {
-                    text: "تعديل نصوص التدوير..."
-                    onTriggered: {
-                        rootRect.isManagingSlideshow = true
-                        slideshowTextEdit.text = rootRect.rawSlideshowText
-                        slideshowTextEdit.forceActiveFocus()
-                    }
-                }
-                MenuItem {
-                    text: rootRect.slideshowEnabled ? "إيقاف التدوير" : "تفعيل التدوير"
-                    onTriggered: rootRect.slideshowEnabled = !rootRect.slideshowEnabled
-                }
-                MenuItem {
-                    text: rootRect.randomMode ? "الترتيب: عشوائي" : "الترتيب: بالدور"
-                    onTriggered: rootRect.randomMode = !rootRect.randomMode
-                }
-                MenuItem {
-                    text: "تغيير الوقت (" + rootRect.slideshowInterval + " ثانية)"
-                    onTriggered: {
-                        rootRect.slideshowInterval = rootRect.slideshowInterval === 5 ? 10 :
-                            (rootRect.slideshowInterval === 10 ? 30 : 5)
-                    }
-                }
-            }
-            MenuSeparator {}
-
-            Menu {
-                title: "تنسيق النص"
-                MenuItem {
-                    text: "مكتبة الخطوط..."
-                    onTriggered: {
-                        window.allFonts = Qt.fontFamilies()
-                        fontSearch.text = ""
-                        rootRect.isPickingFont = true
-                        fontSearch.forceActiveFocus()
-                    }
-                }
-                Menu {
-                    title: "المحاذاة"
-                    MenuItem { text: "يمين (Right)"; onTriggered: rootRect.customAlignment = Text.AlignRight; checked: rootRect.customAlignment === Text.AlignRight }
-                    MenuItem { text: "وسط (Center)"; onTriggered: rootRect.customAlignment = Text.AlignHCenter; checked: rootRect.customAlignment === Text.AlignHCenter }
-                    MenuItem { text: "يسار (Left)"; onTriggered: rootRect.customAlignment = Text.AlignLeft; checked: rootRect.customAlignment === Text.AlignLeft }
-                }
-                MenuItem { text: rootRect.isBold ? "نص عادي (Normal)" : "نص سميك (Bold)"; onTriggered: rootRect.isBold = !rootRect.isBold }
-                MenuItem { text: rootRect.isItalic ? "إلغاء الميلان" : "نص مائل (Italic)"; onTriggered: rootRect.isItalic = !rootRect.isItalic }
-                MenuSeparator {}
-                MenuItem {
-                    contentItem: Row {
-                        spacing: 15
-                        anchors.verticalCenter: parent.verticalCenter
-                        Text {
-                            text: "تباعد الأسطر:"
-                            color: parent.enabled ? "#cdd6f4" : "#7f849c"
-                            anchors.verticalCenter: parent.verticalCenter
-                        }
-                        SpinBox {
-                            id: lineHeightSpin
-                            from: 50
-                            to: 300
-                            stepSize: 10
-                            editable: true
-                            value: Math.round(rootRect.customLineHeight * 100)
-                            textFromValue: function(value, locale) {
-                                return Number(value / 100).toLocaleString(locale, 'f', 1)
-                            }
-                            valueFromText: function(text, locale) {
-                                return Number.fromLocaleString(locale, text) * 100
-                            }
-                            onValueChanged: {
-                                rootRect.customLineHeight = value / 100
-                            }
-                            WheelHandler {
-                                onWheel: (event) => {
-                                    if (event.angleDelta.y > 0)
-                                        lineHeightSpin.increase()
-                                    else
-                                        lineHeightSpin.decrease()
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            MenuSeparator {}
-
-            Menu {
-                title: "الألوان والتأثيرات"
-                MenuItem {
-                    text: rootRect.useMatugen ? "نظام Matugen مفعل" : "نظام Matugen معطل"
-                    onTriggered: rootRect.useMatugen = !rootRect.useMatugen
-                }
-                MenuSeparator {}
-                MenuItem {
-                    text: rootRect.useGradient ? "إلغاء تأثير Gradient" : "تفعيل تأثير Gradient"
-                    onTriggered: rootRect.useGradient = !rootRect.useGradient
-                }
-                MenuItem {
-                    text: "اختيار اللون الأساسي..."
-                    visible: !rootRect.useMatugen
-                    onTriggered: colorDialog.open()
-                }
-                MenuItem {
-                    text: "اختيار لون الـ Gradient..."
-                    visible: rootRect.useGradient
-                    onTriggered: secondaryColorDialog.open()
-                }
-                MenuSeparator {}
-
-                Menu {
-                    title: "خلفية النص"
-                    MenuItem {
-                        contentItem: Row {
-                            spacing: 15
-                            anchors.verticalCenter: parent.verticalCenter
-                            Text {
-                                text: "شفافية الخلفية:"
-                                color: parent.enabled ? "#cdd6f4" : "#7f849c"
-                                anchors.verticalCenter: parent.verticalCenter
-                            }
-                            SpinBox {
-                                id: bgOpacitySpin
-                                from: 0
-                                to: 100
-                                stepSize: 5
-                                editable: true
-                                value: Math.round(rootRect.bgOpacity * 100)
-                                textFromValue: function(value, locale) {
-                                    return value + "%"
-                                }
-                                valueFromText: function(text, locale) {
-                                    return parseInt(text)
-                                }
-                                onValueChanged: {
-                                    rootRect.bgOpacity = value / 100
-                                }
-                                WheelHandler {
-                                    onWheel: (event) => {
-                                        if (event.angleDelta.y > 0)
-                                            bgOpacitySpin.increase()
-                                        else
-                                            bgOpacitySpin.decrease()
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    MenuItem {
-                        text: "اختيار لون الخلفية..."
-                        onTriggered: bgColorDialog.open()
-                    }
-                }
-
-                Menu {
-                    title: "ظل النص"
-                    MenuItem {
-                        text: rootRect.useShadow ? "الظل مفعل" : "الظل معطل"
-                        onTriggered: rootRect.useShadow = !rootRect.useShadow
-                    }
-                    MenuItem {
-                        contentItem: Row {
-                            spacing: 15
-                            anchors.verticalCenter: parent.verticalCenter
-                            Text {
-                                text: "شدة الظل:"
-                                color: parent.enabled ? "#cdd6f4" : "#7f849c"
-                                anchors.verticalCenter: parent.verticalCenter
-                            }
-                            SpinBox {
-                                id: shadowRadiusSpin
-                                from: 0
-                                to: 30
-                                stepSize: 1
-                                editable: true
-                                value: Math.round(rootRect.shadowRadius)
-                                onValueChanged: {
-                                    rootRect.shadowRadius = value
-                                }
-                                WheelHandler {
-                                    onWheel: (event) => {
-                                        if (event.angleDelta.y > 0)
-                                            shadowRadiusSpin.increase()
-                                        else
-                                            shadowRadiusSpin.decrease()
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    MenuItem {
-                        text: "اختيار لون الظل..."
-                        onTriggered: shadowColorDialog.open()
-                    }
-                }
-            }
-            MenuSeparator {}
-
-            MenuItem {
-                text: "توسيط الويدجت"
-                onTriggered: {
-                    rootRect.x = (window.width - rootRect.width) / 2
-                    rootRect.y = (window.height - rootRect.height) / 2
-                }
-            }
-            MenuItem {
-                text: "استعادة الإعدادات الافتراضية"
-                onTriggered: {
-                    rootRect.customFontSize = 16
-                    rootRect.customColor = "#cdd6f4"
-                    rootRect.customFontFamily = "sans-serif"
-                    rootRect.isBold = true
-                    rootRect.isItalic = false
-                    rootRect.customAlignment = Text.AlignRight
-                    rootRect.customLineHeight = 1.0
-                    rootRect.rotation = 0
-                    rootRect.useGradient = false
-                    rootRect.useMatugen = false
-                    rootRect.bgOpacity = 0.0
-                    rootRect.bgColor = "#000000"
-                    rootRect.useShadow = false
-                    rootRect.shadowRadius = 6
-                    rootRect.shadowColor = "#000000"
-                }
-            }
+        function cancelEdit() {
+            if (!isEditing) return;
+            isEditing = false;
+            customInput.text = editOriginalText;
+            customInput.focus = false;
+            editFlick.contentY = 0;
         }
 
-        Rectangle {
-            id: slideshowManagerBox
-            visible: rootRect.isManagingSlideshow
-            anchors.centerIn: parent
-            width: 280
-            height: 180
-            color: "#1e1e2e"
-            border.color: "#89b4fa"
-            border.width: 2
-            radius: 8
-            z: 100
-
-            MouseArea { anchors.fill: parent }
-
-            Column {
-                anchors.fill: parent
-                anchors.margins: 10
-                spacing: 8
-
-                Text {
-                    text: "اكتب نصوص التدوير (كل سطر نص):"
-                    color: "#cdd6f4"
-                    font.pixelSize: 12
-                }
-                Rectangle {
-                    width: parent.width
-                    height: 100
-                    color: "#11111b"
-                    border.color: "#45475a"
-                    radius: 4
-                    TextEdit {
-                        id: slideshowTextEdit
-                        anchors.fill: parent
-                        anchors.margins: 5
-                        color: "#cdd6f4"
-                        font.pixelSize: 14
-                        wrapMode: TextEdit.Wrap
-                        selectByMouse: true
-                    }
-                }
-                Row {
-                    spacing: 10
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    Button {
-                        text: "حفظ"
-                        onClicked: {
-                            rootRect.rawSlideshowText = slideshowTextEdit.text
-                            rootRect.textList = slideshowTextEdit.text.split("\n").filter(function(v) { return v.trim() !== "" })
-                            rootRect.isManagingSlideshow = false
-                        }
-                    }
-                    Button {
-                        text: "إلغاء"
-                        onClicked: {
-                            rootRect.isManagingSlideshow = false
-                        }
-                    }
-                }
-            }
+        function ensureCursorVisible() {
+            if (!rootRect.isEditing) return;
+            const r = customInput.cursorRectangle;
+            const maxY = Math.max(0, customInput.height - editFlick.height);
+            let cy = Math.max(0, Math.min(editFlick.contentY, maxY));
+            if (r.y < cy) cy = Math.max(0, r.y - 2);
+            else if (r.y + r.height > cy + editFlick.height) cy = Math.min(maxY, r.y + r.height - editFlick.height + 2);
+            editFlick.contentY = cy;
         }
 
-        // العنصر المخصص للعرض فقط (يدعم تباعد الأسطر)
+        function resetDefaults() {
+            customFontSize = 16;
+            customColor = "#cdd6f4";
+            secondaryColor = "#f5c2e7";
+            customFontFamily = "sans-serif";
+            isBold = true;
+            isItalic = false;
+            customAlignment = Text.AlignRight;
+            customLineHeight = 1.0;
+            rotation = 0;
+            useGradient = false;
+            useMatugen = false;
+            bgOpacity = 0.0;
+            bgColor = "#000000";
+            useShadow = false;
+            shadowRadius = 6;
+            shadowColor = "#000000";
+            maxTextWidth = 560;
+            bgRadius = 16;
+            slideshowEnabled = false;
+            slideshowInterval = 5;
+            randomMode = false;
+            isLocked = false;
+            window.scheduleClamp();
+        }
+
+        // ---------- حفظ تلقائي عند أي تغيير في الخصائص المحفوظة ----------
+        onXChanged: scheduleSave()
+        onYChanged: scheduleSave()
+        onRotationChanged: scheduleSave()
+        onCustomFontSizeChanged: scheduleSave()
+        onIsLockedChanged: scheduleSave()
+        onCustomColorChanged: scheduleSave()
+        onSecondaryColorChanged: scheduleSave()
+        onUseGradientChanged: scheduleSave()
+        onUseMatugenChanged: scheduleSave()
+        onCustomFontFamilyChanged: scheduleSave()
+        onIsBoldChanged: scheduleSave()
+        onIsItalicChanged: scheduleSave()
+        onCustomAlignmentChanged: scheduleSave()
+        onCustomLineHeightChanged: scheduleSave()
+        onBgOpacityChanged: scheduleSave()
+        onBgColorChanged: scheduleSave()
+        onUseShadowChanged: scheduleSave()
+        onShadowRadiusChanged: scheduleSave()
+        onShadowColorChanged: scheduleSave()
+        onSlideshowEnabledChanged: {
+            if (!applyingState && slideshowEnabled && textList.length > 0) {
+                currentIndex = 0;
+                currentDisplayText = textList[0];
+            }
+            scheduleSave();
+        }
+        onSlideshowIntervalChanged: scheduleSave()
+        onRandomModeChanged: scheduleSave()
+        onCurrentDisplayTextChanged: scheduleSave()
+        onRawSlideshowTextChanged: {
+            rebuildTextList();
+            scheduleSave();
+        }
+        onMaxTextWidthChanged: scheduleSave()
+        onBgRadiusChanged: scheduleSave()
+
+        // =====================================================
+        //  عناصر القياس المخفية
+        // =====================================================
         Text {
-            id: displayText
-            anchors.centerIn: parent
-            visible: !(rootRect.useGradient) && !rootRect.isEditing
-            text: rootRect.currentDisplayText
-            color: rootRect.activeColor
+            id: measureNowrap
+            visible: false
+            text: rootRect.measuredText
+            color: "transparent"
             font.family: rootRect.customFontFamily
             font.pixelSize: Math.round(rootRect.customFontSize)
             font.bold: rootRect.isBold
             font.italic: rootRect.isItalic
+            textFormat: Text.PlainText
+            wrapMode: Text.NoWrap
+        }
+
+        Text {
+            id: measureWrapped
+            visible: false
+            width: rootRect.contentWidth
+            text: rootRect.measuredText
+            color: "transparent"
+            font.family: rootRect.customFontFamily
+            font.pixelSize: Math.round(rootRect.customFontSize)
+            font.bold: rootRect.isBold
+            font.italic: rootRect.isItalic
+            textFormat: Text.PlainText
+            wrapMode: Text.WrapAtWordBoundaryOrAnywhere
             lineHeight: rootRect.customLineHeight
             lineHeightMode: Text.ProportionalHeight
-            horizontalAlignment: rootRect.customAlignment
-            verticalAlignment: Text.AlignVCenter
-            layer.enabled: rootRect.useShadow
-            layer.effect: DropShadow {
-                radius: rootRect.shadowRadius
-                samples: 16
-                color: rootRect.shadowColor
-                horizontalOffset: 2
-                verticalOffset: 2
-            }
         }
 
-        // العنصر المخصص للكتابة والتعديل (يظهر فقط عند التعديل)
-        TextEdit {
-            id: customInput
-            anchors.centerIn: parent
-            visible: rootRect.isEditing
-            text: rootRect.currentDisplayText
-            color: rootRect.activeColor
-            font.family: rootRect.customFontFamily
-            font.pixelSize: Math.round(rootRect.customFontSize)
-            font.bold: rootRect.isBold
-            font.italic: rootRect.isItalic
-            horizontalAlignment: rootRect.customAlignment
-            verticalAlignment: TextEdit.AlignVCenter
-            selectByMouse: true
-            onActiveFocusChanged: {
-                if (!activeFocus && rootRect.isEditing) {
-                    rootRect.isEditing = false
-                    rootRect.currentDisplayText = customInput.text
-                }
+        // =====================================================
+        //  المظهر: ظل البطاقة، الخلفية، الإطار
+        // =====================================================
+        RectangularShadow {
+            anchors.fill: bgRect
+            z: -1
+            radius: bgRect.radius
+            blur: 24
+            offset: Qt.vector2d(0, 7)
+            spread: 0
+            color: Qt.rgba(0, 0, 0, 0.5)
+            cached: true
+            visible: rootRect.bgOpacity > 0 || rootRect.isEditing
+        }
+
+        Rectangle {
+            id: bgRect
+            anchors.fill: parent
+            radius: rootRect.bgRadius
+            color: rootRect.bgColor
+            opacity: rootRect.isEditing ? Math.max(rootRect.bgOpacity, 0.74) : rootRect.bgOpacity
+            visible: opacity > 0
+            Behavior on opacity { NumberAnimation { duration: Motion.fast; easing.type: Easing.OutCubic } }
+        }
+
+        Rectangle {
+            id: outlineRect
+            anchors.fill: parent
+            radius: rootRect.bgRadius
+            color: "transparent"
+            border.width: rootRect.isEditing ? 1.5 : 1
+            border.color: rootRect.isEditing
+                ? Theme.primary
+                : rootHover.hovered
+                    ? Theme.alpha(rootRect.activeColor, 0.42)
+                    : (bgRect.visible ? Theme.alpha(rootRect.activeColor, 0.10) : "transparent")
+            Behavior on border.color { ColorAnimation { duration: Motion.fast; easing.type: Easing.OutCubic } }
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            enabled: rootRect.isEditing
+            acceptedButtons: Qt.LeftButton
+            onClicked: customInput.forceActiveFocus()
+        }
+
+        // =====================================================
+        //  وضع العرض
+        // =====================================================
+        Flickable {
+            id: displayFlick
+            x: rootRect.padH
+            y: rootRect.padV
+            width: rootRect.contentWidth
+            height: rootRect.contentHeight
+            visible: !rootRect.isEditing
+            clip: true
+            interactive: false
+            boundsBehavior: Flickable.StopAtBounds
+            contentWidth: width
+            contentHeight: textFx.height
+            onHeightChanged: displayFlick.clampDisplayScroll()
+            onContentHeightChanged: displayFlick.clampDisplayScroll()
+
+            function clampDisplayScroll() {
+                const maxY = Math.max(0, contentHeight - height);
+                if (contentY > maxY) contentY = maxY;
+                if (contentY < 0) contentY = 0;
             }
-            Keys.onPressed: (event) => {
-                if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                    if (event.modifiers & Qt.ShiftModifier) { return; }
-                    else {
-                        rootRect.isEditing = false
-                        customInput.focus = false
-                        rootRect.currentDisplayText = customInput.text
-                        event.accepted = true
+
+            Item {
+                id: textFx
+                width: displayFlick.width
+                height: displayText.implicitHeight
+                y: Math.max(0, (displayFlick.height - height) / 2)
+                layer.enabled: rootRect.useShadow
+                layer.effect: MultiEffect {
+                    shadowEnabled: true
+                    shadowColor: rootRect.shadowColor
+                    blurMax: Math.max(1, rootRect.shadowRadius)
+                    shadowBlur: 1.0
+                    shadowOpacity: 0.9
+                    shadowHorizontalOffset: 2
+                    shadowVerticalOffset: 2
+                    autoPaddingEnabled: true
+                }
+
+                Text {
+                    id: displayText
+                    width: parent.width
+                    text: rootRect.currentDisplayText
+                    color: rootRect.activeColor
+                    font.family: rootRect.customFontFamily
+                    font.pixelSize: Math.round(rootRect.customFontSize)
+                    font.bold: rootRect.isBold
+                    font.italic: rootRect.isItalic
+                    textFormat: Text.PlainText
+                    wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                    lineHeight: rootRect.customLineHeight
+                    lineHeightMode: Text.ProportionalHeight
+                    horizontalAlignment: rootRect.customAlignment
+                    verticalAlignment: Text.AlignVCenter
+                }
+
+                LinearGradient {
+                    anchors.fill: displayText
+                    source: displayText
+                    visible: rootRect.useGradient
+                    gradient: Gradient {
+                        GradientStop { position: 0.0; color: rootRect.activeColor }
+                        GradientStop { position: 1.0; color: rootRect.activeSecondaryColor }
                     }
                 }
-                if (event.key === Qt.Key_Escape) {
-                    rootRect.isEditing = false
-                    customInput.focus = false
-                    event.accepted = true
+            }
+
+            Text {
+                anchors.centerIn: parent
+                visible: !rootRect.isEditing && rootRect.currentDisplayText.trim() === "" && rootHover.hovered
+                text: "ملاحظة فارغة"
+                color: Theme.alpha(Theme.fg, 0.55)
+                font.family: Theme.font
+                font.pixelSize: 12
+            }
+        }
+
+        // =====================================================
+        //  وضع الكتابة
+        // =====================================================
+        Flickable {
+            id: editFlick
+            x: rootRect.padH
+            y: rootRect.padV
+            width: rootRect.contentWidth
+            height: rootRect.contentHeight
+            visible: rootRect.isEditing
+            clip: true
+            interactive: false
+            boundsBehavior: Flickable.StopAtBounds
+            contentWidth: width
+            contentHeight: customInput.height
+            onHeightChanged: rootRect.ensureCursorVisible()
+            onContentHeightChanged: {
+                const maxY = Math.max(0, contentHeight - height);
+                if (contentY > maxY) contentY = maxY;
+                if (contentY < 0) contentY = 0;
+            }
+
+            TextEdit {
+                id: customInput
+                width: editFlick.width
+                height: Math.max(contentHeight, 1)
+                y: Math.max(0, (editFlick.height - height) / 2)
+                text: rootRect.currentDisplayText
+                color: rootRect.activeColor
+                selectionColor: Theme.alpha(Theme.primary, 0.38)
+                selectedTextColor: rootRect.activeColor
+                font.family: rootRect.customFontFamily
+                font.pixelSize: Math.round(rootRect.customFontSize)
+                font.bold: rootRect.isBold
+                font.italic: rootRect.isItalic
+                textFormat: TextEdit.PlainText
+                wrapMode: TextEdit.WrapAtWordBoundaryOrAnywhere
+                horizontalAlignment: rootRect.customAlignment
+                verticalAlignment: TextEdit.AlignTop
+                selectByMouse: true
+                persistentSelection: false
+                onCursorRectangleChanged: rootRect.ensureCursorVisible()
+                Keys.onPressed: (event) => {
+                    if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                        if (event.modifiers & Qt.ShiftModifier) return;
+                        rootRect.commitEdit();
+                        event.accepted = true;
+                    } else if (event.key === Qt.Key_Escape) {
+                        rootRect.cancelEdit();
+                        event.accepted = true;
+                    }
                 }
             }
         }
 
-        LinearGradient {
-            anchors.fill: displayText
-            source: displayText
-            visible: rootRect.useGradient && !rootRect.isEditing
-            gradient: Gradient {
-                GradientStop { position: 0.0; color: rootRect.activeColor }
-                GradientStop { position: 1.0; color: rootRect.secondaryColor }
-            }
+        // مؤشر التمرير للنص الطويل (وضع العرض)
+        Rectangle {
+            visible: displayFlick.visible && displayFlick.contentHeight > displayFlick.height + 1
+            width: 3
+            radius: 1.5
+            color: Theme.alpha(rootRect.activeColor, 0.38)
+            height: Math.max(18, rootRect.contentHeight * rootRect.contentHeight / Math.max(1, displayFlick.contentHeight))
+            x: rootRect.width - 8
+            y: rootRect.padV + (rootRect.contentHeight - height)
+                * (displayFlick.contentY / Math.max(1, displayFlick.contentHeight - displayFlick.height))
+        }
+
+        // مؤشر التمرير للنص الطويل (وضع الكتابة)
+        Rectangle {
+            visible: editFlick.visible && editFlick.contentHeight > editFlick.height + 1
+            width: 3
+            radius: 1.5
+            color: Theme.alpha(rootRect.activeColor, 0.38)
+            height: Math.max(18, rootRect.contentHeight * rootRect.contentHeight / Math.max(1, editFlick.contentHeight))
+            x: rootRect.width - 8
+            y: rootRect.padV + (rootRect.contentHeight - height)
+                * (editFlick.contentY / Math.max(1, editFlick.contentHeight - editFlick.height))
+        }
+
+        // =====================================================
+        //  السحب، النقر المزدوج، عجلة الماوس
+        // =====================================================
+        HoverHandler {
+            id: rootHover
+            onHoveredChanged: window.handleNoteHover(hovered)
         }
 
         MouseArea {
             id: dragArea
             anchors.fill: parent
-            anchors.rightMargin: 15; anchors.bottomMargin: 15; anchors.leftMargin: 15
+            enabled: !rootRect.isEditing && !window.anyOverlayOpen && !resizeArea.pressed && !rotateArea.pressed
             acceptedButtons: Qt.LeftButton | Qt.RightButton
-            enabled: !rootRect.isEditing && !rootRect.isManagingSlideshow && !rootRect.isPickingFont
             drag.target: rootRect.isLocked ? null : rootRect
             drag.axis: Drag.XAndYAxis
-            onClicked: (mouse) => { if (mouse.button === Qt.RightButton) contextMenu.popup() }
+            cursorShape: rootRect.isLocked
+                ? Qt.ArrowCursor
+                : (drag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor)
+
+            onClicked: (mouse) => {
+                if (mouse.button === Qt.RightButton) {
+                    const p = dragArea.mapToItem(null, mouse.x, mouse.y);
+                    window.openMenuAt(p.x, p.y);
+                }
+            }
             onDoubleClicked: (mouse) => {
-                if (mouse.button === Qt.LeftButton && !rootRect.isLocked) {
-                    customInput.text = rootRect.currentDisplayText // مزامنة النص قبل التعديل
-                    rootRect.isEditing = true
-                    customInput.forceActiveFocus()
-                    customInput.selectAll()
+                if (mouse.button === Qt.LeftButton)
+                    rootRect.beginEdit(true);
+            }
+            onReleased: {
+                if (!rootRect.isLocked)
+                    clampTimer.restart();
+            }
+        }
+
+        WheelHandler {
+            id: noteWheel
+            onWheel: (event) => {
+                if (event.modifiers & Qt.ControlModifier) {
+                    const step = event.angleDelta.y > 0 ? 1 : -1;
+                    rootRect.customFontSize = Math.max(10, Math.min(150, rootRect.customFontSize + step));
+                    event.accepted = true;
+                    return;
+                }
+                if (rootRect.isEditing) {
+                    const maxY = Math.max(0, customInput.height - editFlick.height);
+                    if (maxY > 0) {
+                        editFlick.contentY = Math.max(0, Math.min(maxY, editFlick.contentY - event.angleDelta.y * 0.5));
+                        event.accepted = true;
+                    }
+                } else {
+                    const maxY = Math.max(0, displayFlick.contentHeight - displayFlick.height);
+                    if (maxY > 0) {
+                        displayFlick.contentY = Math.max(0, Math.min(maxY, displayFlick.contentY - event.angleDelta.y * 0.5));
+                        event.accepted = true;
+                    }
                 }
             }
         }
 
+        // =====================================================
+        //  مقابض التحجيم والتدوير
+        // =====================================================
         Item {
             id: resizeHandle
-            width: 15; height: 15
-            anchors.right: parent.right; anchors.bottom: parent.bottom
-            opacity: (hoverHandler.hovered && !rootRect.isEditing && !rootRect.isLocked && !rootRect.isManagingSlideshow && !rootRect.isPickingFont) ? 1.0 : 0.0
-            Behavior on opacity { NumberAnimation { duration: 200 } }
+            width: 26
+            height: 26
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            anchors.rightMargin: 3
+            anchors.bottomMargin: 3
             visible: opacity > 0
+            opacity: (rootHover.hovered || resizeArea.pressed)
+                && !rootRect.isLocked && !rootRect.isEditing && !window.anyOverlayOpen ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: Motion.fast; easing.type: Easing.OutCubic } }
 
-            Canvas {
+            Rectangle {
                 anchors.fill: parent
-                onPaint: {
-                    var ctx = getContext("2d");
-                    ctx.fillStyle = "#89b4fa";
-                    ctx.beginPath();
-                    ctx.moveTo(width, 0); ctx.lineTo(width, height); ctx.lineTo(0, height);
-                    ctx.closePath(); ctx.fill();
+                radius: width / 2
+                color: Theme.alpha(Theme.surfaceHigh, 0.94)
+                border.width: 1
+                border.color: resizeArea.pressed ? Theme.primary : Theme.alpha(Theme.primary, 0.55)
+                Text {
+                    anchors.centerIn: parent
+                    text: "open_in_full"
+                    font.family: "Material Symbols Rounded"
+                    font.pixelSize: 14
+                    color: Theme.primary
                 }
             }
+
             MouseArea {
                 id: resizeArea
                 anchors.fill: parent
@@ -668,43 +1065,53 @@ PanelWindow {
                 property real pressX: 0
                 property real initialFontSize: 16
                 onPressed: (mouse) => {
-                    let mapped = mapToItem(null, mouse.x, mouse.y)
-                    pressX = mapped.x
-                    initialFontSize = rootRect.customFontSize
+                    const mapped = mapToItem(null, mouse.x, mouse.y);
+                    pressX = mapped.x;
+                    initialFontSize = rootRect.customFontSize;
                 }
                 onPositionChanged: (mouse) => {
                     if (mouse.buttons & Qt.LeftButton) {
-                        let mapped = mapToItem(null, mouse.x, mouse.y)
-                        let delta = mapped.x - pressX
-                        let rawSize = Math.max(10, Math.min(150, initialFontSize + delta * 0.3))
-                        if (mouse.modifiers & Qt.ShiftModifier) {
-                            rootRect.customFontSize = Math.round(rawSize / 5) * 5
-                        } else {
-                            rootRect.customFontSize = rawSize
-                        }
+                        const mapped = mapToItem(null, mouse.x, mouse.y);
+                        const delta = mapped.x - pressX;
+                        const rawSize = Math.max(10, Math.min(150, initialFontSize + delta * 0.3));
+                        if (mouse.modifiers & Qt.ShiftModifier)
+                            rootRect.customFontSize = Math.round(rawSize / 5) * 5;
+                        else
+                            rootRect.customFontSize = rawSize;
                     }
                 }
+                onReleased: clampTimer.restart()
             }
         }
 
         Item {
             id: rotateHandle
-            width: 15; height: 15
-            anchors.left: parent.left; anchors.bottom: parent.bottom
-            opacity: (hoverHandler.hovered && !rootRect.isEditing && !rootRect.isLocked && !rootRect.isManagingSlideshow && !rootRect.isPickingFont) ? 1.0 : 0.0
-            Behavior on opacity { NumberAnimation { duration: 200 } }
+            width: 26
+            height: 26
+            anchors.left: parent.left
+            anchors.bottom: parent.bottom
+            anchors.leftMargin: 3
+            anchors.bottomMargin: 3
             visible: opacity > 0
+            opacity: (rootHover.hovered || rotateArea.pressed)
+                && !rootRect.isLocked && !rootRect.isEditing && !window.anyOverlayOpen ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: Motion.fast; easing.type: Easing.OutCubic } }
 
-            Canvas {
+            Rectangle {
                 anchors.fill: parent
-                onPaint: {
-                    var ctx = getContext("2d");
-                    ctx.fillStyle = "#a6e3a1";
-                    ctx.beginPath();
-                    ctx.arc(width / 2, height / 2, width / 2, 0, Math.PI * 2);
-                    ctx.fill();
+                radius: width / 2
+                color: Theme.alpha(Theme.surfaceHigh, 0.94)
+                border.width: 1
+                border.color: rotateArea.pressed ? Theme.secondary : Theme.alpha(Theme.secondary, 0.55)
+                Text {
+                    anchors.centerIn: parent
+                    text: "rotate_right"
+                    font.family: "Material Symbols Rounded"
+                    font.pixelSize: 15
+                    color: Theme.secondary
                 }
             }
+
             MouseArea {
                 id: rotateArea
                 anchors.fill: parent
@@ -712,79 +1119,2010 @@ PanelWindow {
                 property real initialAngle: 0
                 property real initialRotation: 0
                 onPressed: (mouse) => {
-                    let center = rootRect.mapToItem(null, rootRect.width / 2, rootRect.height / 2)
-                    let m = mapToItem(null, mouse.x, mouse.y)
-                    initialAngle = Math.atan2(m.y - center.y, m.x - center.x) * 180 / Math.PI
-                    initialRotation = rootRect.rotation
+                    const center = rootRect.mapToItem(null, rootRect.width / 2, rootRect.height / 2);
+                    const m = mapToItem(null, mouse.x, mouse.y);
+                    initialAngle = Math.atan2(m.y - center.y, m.x - center.x) * 180 / Math.PI;
+                    initialRotation = rootRect.rotation;
                 }
                 onPositionChanged: (mouse) => {
                     if (mouse.buttons & Qt.LeftButton) {
-                        let center = rootRect.mapToItem(null, rootRect.width / 2, rootRect.height / 2)
-                        let m = mapToItem(null, mouse.x, mouse.y)
-                        let currentAngle = Math.atan2(m.y - center.y, m.x - center.x) * 180 / Math.PI
-                        let rawRotation = initialRotation + (currentAngle - initialAngle)
-                        if (mouse.modifiers & Qt.ShiftModifier) {
-                            rootRect.rotation = Math.round(rawRotation / 15) * 15
-                        } else {
-                            rootRect.rotation = rawRotation
-                        }
+                        const center = rootRect.mapToItem(null, rootRect.width / 2, rootRect.height / 2);
+                        const m = mapToItem(null, mouse.x, mouse.y);
+                        const currentAngle = Math.atan2(m.y - center.y, m.x - center.x) * 180 / Math.PI;
+                        const rawRotation = initialRotation + (currentAngle - initialAngle);
+                        if (mouse.modifiers & Qt.ShiftModifier)
+                            rootRect.rotation = Math.round(rawRotation / 15) * 15;
+                        else
+                            rootRect.rotation = rawRotation;
                     }
+                }
+                onReleased: {
+                    let wrapped = ((rootRect.rotation + 180) % 360 + 360) % 360 - 180;
+                    if (Math.abs(wrapped) < 0.0001) wrapped = 0;
+                    rootRect.rotation = wrapped;
+                    clampTimer.restart();
+                }
+            }
+        }
+
+        // =====================================================
+        //  مؤقت عرض الشرائح
+        // =====================================================
+        Timer {
+            id: slideshowTimer
+            interval: Math.max(1, rootRect.slideshowInterval) * 1000
+            running: rootRect.slideshowEnabled
+                && !rootRect.isEditing
+                && !window.widgetHidden
+                && !window.anyOverlayOpen
+                && rootRect.textList.length > 1
+            repeat: true
+            onTriggered: {
+                const list = rootRect.textList;
+                if (list.length === 0) return;
+                if (rootRect.randomMode) {
+                    if (list.length > 1) {
+                        let next = rootRect.currentIndex;
+                        let guard = 0;
+                        while (next === rootRect.currentIndex && guard < 20) {
+                            next = Math.floor(Math.random() * list.length);
+                            guard++;
+                        }
+                        rootRect.currentIndex = next;
+                    } else rootRect.currentIndex = 0;
+                } else {
+                    rootRect.currentIndex = (rootRect.currentIndex + 1) % list.length;
+                }
+                rootRect.currentDisplayText = list[rootRect.currentIndex];
+            }
+        }
+
+        // =====================================================
+        //  ملف الحفظ JSON (مع مراقبة التغييرات الخارجية)
+        // =====================================================
+        FileView {
+            id: noteFile
+            path: Quickshell.env("HOME") + "/.config/illogical-impulse/sticky-note.json"
+            watchChanges: true
+            atomicWrites: true
+            printErrors: false
+            onFileChanged: externalReloadTimer.restart()
+            onLoaded: {
+                const t = text() || "";
+                const trimmed = t.trim();
+                if (!rootRect.stateReady) {
+                    rootRect.stateReady = true;
+                    if (trimmed !== "") {
+                        if (rootRect.applyState(t)) {
+                            if (!rootRect.sameState(t))
+                                rootRect.scheduleSave();
+                        } else {
+                            rootRect.lastSavedJson = t;
+                        }
+                    } else {
+                        rootRect.lastSavedJson = "";
+                        rootRect.scheduleSave();
+                    }
+                    return;
+                }
+                if (trimmed === "") return;
+                if (trimmed === rootRect.lastSavedJson.trim()) return;
+                if (rootRect.sameState(t)) {
+                    rootRect.lastSavedJson = t;
+                    return;
+                }
+                if (rootRect.applyState(t)) {
+                    saveTimer.stop();
+                    if (!rootRect.sameState(t))
+                        rootRect.scheduleSave();
+                } else {
+                    console.log("sticky-note: external file ignored (invalid JSON)");
+                }
+            }
+            onLoadFailed: {
+                if (!rootRect.stateReady) {
+                    rootRect.stateReady = true;
+                    rootRect.lastSavedJson = "";
+                    rootRect.scheduleSave();
+                }
+            }
+            onSaveFailed: (error) => {
+                console.log("sticky-note: save failed", error);
+                rootRect.lastSavedJson = "";
+                saveTimer.restart();
+            }
+        }
+
+        Timer {
+            id: saveTimer
+            interval: 600
+            repeat: false
+            onTriggered: {
+                if (!rootRect.stateReady || rootRect.applyingState) return;
+                const json = rootRect.serializeState();
+                if (json === rootRect.lastSavedJson) return;
+                rootRect.lastSavedJson = json;
+                noteFile.setText(json);
+            }
+        }
+
+        Timer {
+            id: externalReloadTimer
+            interval: 160
+            repeat: false
+            onTriggered: noteFile.reload()
+        }
+    }
+
+    // =====================================================
+    //  شريط الأدوات العائم
+    // =====================================================
+    Item {
+        id: toolbar
+        z: 20
+        visible: opacity > 0
+        opacity: window.toolbarShown ? 1 : 0
+        scale: window.toolbarShown ? 1 : 0.94
+        transformOrigin: Item.Center
+        width: toolbarRow.implicitWidth + 20
+        height: 44
+        x: Math.max(8, Math.min(window.noteBounds.x + (window.noteBounds.width - width) / 2,
+                Math.max(8, window.width - width - 8)))
+        y: {
+            const b = window.noteBounds;
+            const above = b.y - height - 10;
+            if (above >= 8) return above;
+            return Math.max(8, Math.min(b.y + b.height + 10, Math.max(8, window.height - height - 8)));
+        }
+        Behavior on opacity { NumberAnimation { duration: Motion.fast; easing.type: Easing.OutCubic } }
+        Behavior on scale { NumberAnimation { duration: Motion.normal; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.spatialFast } }
+
+        RectangularShadow {
+            anchors.fill: toolbarBg
+            z: -1
+            radius: toolbarBg.radius
+            blur: 20
+            offset: Qt.vector2d(0, 6)
+            color: Qt.rgba(0, 0, 0, 0.45)
+            cached: true
+        }
+
+        Rectangle {
+            id: toolbarBg
+            anchors.fill: parent
+            radius: 16
+            color: Theme.alpha(Theme.surfaceHigh, 0.97)
+            border.width: 1
+            border.color: Theme.alpha(Theme.fg, 0.10)
+        }
+
+        HoverHandler {
+            id: toolbarHover
+            onHoveredChanged: window.handleToolbarHover(hovered)
+        }
+
+        RowLayout {
+            id: toolbarRow
+            anchors.fill: parent
+            anchors.leftMargin: 10
+            anchors.rightMargin: 10
+            anchors.topMargin: 6
+            anchors.bottomMargin: 6
+            spacing: 3
+
+            // وضع العرض
+            PillBtn {
+                visible: !rootRect.isEditing
+                text: "تعديل"
+                icon: "edit"
+                onClicked: rootRect.beginEdit(false)
+            }
+            PillBtn {
+                visible: !rootRect.isEditing
+                text: rootRect.isLocked ? "فك التثبيت" : "تثبيت"
+                icon: rootRect.isLocked ? "lock" : "lock_open"
+                active: rootRect.isLocked
+                onClicked: rootRect.isLocked = !rootRect.isLocked
+            }
+            PillBtn {
+                visible: !rootRect.isEditing
+                text: rootRect.slideshowEnabled ? "إيقاف التدوير" : "تدوير"
+                icon: rootRect.slideshowEnabled ? "pause" : "play_arrow"
+                active: rootRect.slideshowEnabled
+                onClicked: rootRect.slideshowEnabled = !rootRect.slideshowEnabled
+            }
+            PillBtn {
+                visible: !rootRect.isEditing
+                text: "نسخ"
+                icon: "content_copy"
+                onClicked: window.copyCurrentText()
+            }
+            PillBtn {
+                visible: !rootRect.isEditing
+                text: "إعدادات"
+                icon: "settings"
+                onClicked: window.openSettings()
+            }
+
+            // وضع الكتابة
+            PillBtn {
+                visible: rootRect.isEditing
+                text: "حفظ"
+                icon: "check"
+                active: true
+                onClicked: rootRect.commitEdit()
+            }
+            PillBtn {
+                visible: rootRect.isEditing
+                text: "إلغاء"
+                icon: "close"
+                onClicked: rootRect.cancelEdit()
+            }
+            Text {
+                visible: rootRect.isEditing
+                text: "Enter للحفظ • Shift+Enter لسطر جديد • Esc للإلغاء"
+                color: Theme.fgDim
+                font.family: Theme.font
+                font.pixelSize: 11
+                Layout.alignment: Qt.AlignVCenter
+            }
+        }
+    }
+
+    // شارة تعرض الحجم/الزاوية أثناء التحجيم أو التدوير
+    Rectangle {
+        id: transformBadge
+        z: 30
+        visible: resizeArea.pressed || rotateArea.pressed
+        opacity: visible ? 1 : 0
+        width: badgeText.implicitWidth + 22
+        height: 28
+        radius: 14
+        color: Theme.alpha(Theme.surfaceHigh, 0.97)
+        border.width: 1
+        border.color: Theme.alpha(Theme.primary, 0.35)
+        x: Math.max(8, Math.min(window.noteBounds.x + (window.noteBounds.width - width) / 2,
+                Math.max(8, window.width - width - 8)))
+        y: {
+            const b = window.noteBounds;
+            const above = b.y - height - 10;
+            if (above >= 8) return above;
+            return Math.max(8, Math.min(b.y + b.height + 10, Math.max(8, window.height - height - 8)));
+        }
+
+        Text {
+            id: badgeText
+            anchors.centerIn: parent
+            text: resizeArea.pressed
+                ? Math.round(rootRect.customFontSize) + " px"
+                : Math.round(rootRect.rotation * 10) / 10 + "°"
+            color: Theme.fg
+            font.family: Theme.font
+            font.pixelSize: 12
+            font.weight: Font.Medium
+        }
+    }
+
+    // خلفية الإطباق للنوافذ المنبثقة
+    MouseArea {
+        id: overlayBackdrop
+        anchors.fill: parent
+        z: 70
+        visible: window.anyOverlayOpen
+        enabled: visible
+        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+        onClicked: window.handleBackdropClick()
+    }
+
+    // =====================================================
+    //  القائمة السياقية (يمين-كليك)
+    // =====================================================
+    Item {
+        id: menuPanel
+        z: 100
+        property bool opened: false
+        property real anchorX: 0
+        property real anchorY: 0
+        visible: opened || opacity > 0
+        opacity: opened ? 1 : 0
+        scale: opened ? 1 : 0.94
+        width: 256
+        height: menuCol.implicitHeight + 16
+        x: Math.max(8, Math.min(anchorX, Math.max(8, window.width - width - 8)))
+        y: Math.max(8, Math.min(anchorY, Math.max(8, window.height - height - 8)))
+        focus: opened
+        Keys.onEscapePressed: window.dismissOverlays()
+        Behavior on opacity { NumberAnimation { duration: Motion.fast; easing.type: Easing.OutCubic } }
+        Behavior on scale { NumberAnimation { duration: Motion.normal; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.spatialFast } }
+
+        RectangularShadow {
+            anchors.fill: menuBg
+            z: -1
+            radius: menuBg.radius
+            blur: 28
+            offset: Qt.vector2d(0, 9)
+            color: Qt.rgba(0, 0, 0, 0.5)
+            cached: true
+        }
+
+        Rectangle {
+            id: menuBg
+            anchors.fill: parent
+            radius: 18
+            color: Theme.alpha(Theme.surfaceHigh, 0.97)
+            border.width: 1
+            border.color: Theme.alpha(Theme.fg, 0.10)
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.AllButtons
+        }
+
+        Column {
+            id: menuCol
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.leftMargin: 8
+            anchors.rightMargin: 8
+            anchors.topMargin: 8
+            spacing: 2
+
+            MenuRow {
+                icon: "edit"
+                text: "تعديل النص"
+                onClicked: {
+                    window.closeAllOverlays();
+                    rootRect.beginEdit(false);
+                }
+            }
+            MenuRow {
+                icon: rootRect.isLocked ? "lock" : "lock_open"
+                text: rootRect.isLocked ? "فك تثبيت المكان" : "تثبيت المكان"
+                active: rootRect.isLocked
+                onClicked: {
+                    window.closeAllOverlays();
+                    rootRect.isLocked = !rootRect.isLocked;
+                }
+            }
+            MenuRow {
+                icon: "content_copy"
+                text: "نسخ النص"
+                onClicked: {
+                    window.closeAllOverlays();
+                    window.copyCurrentText();
+                }
+            }
+
+            Item {
+                width: parent.width
+                height: 9
+                Rectangle {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width
+                    height: 1
+                    color: Theme.alpha(Theme.fg, 0.08)
+                }
+            }
+
+            MenuRow {
+                icon: rootRect.slideshowEnabled ? "pause" : "play_arrow"
+                text: rootRect.slideshowEnabled ? "إيقاف التدوير" : "تشغيل التدوير"
+                active: rootRect.slideshowEnabled
+                onClicked: {
+                    window.closeAllOverlays();
+                    rootRect.slideshowEnabled = !rootRect.slideshowEnabled;
+                }
+            }
+            MenuRow {
+                icon: "slideshow"
+                text: "تعديل نصوص التدوير..."
+                onClicked: window.openSlideshowEditor(false)
+            }
+
+            Item {
+                width: parent.width
+                height: 9
+                Rectangle {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width
+                    height: 1
+                    color: Theme.alpha(Theme.fg, 0.08)
+                }
+            }
+
+            MenuRow {
+                icon: "center_focus_strong"
+                text: "توسيط الملاحظة"
+                onClicked: {
+                    window.closeAllOverlays();
+                    window.centerOnScreen();
+                }
+            }
+            MenuRow {
+                icon: "settings"
+                text: "الإعدادات..."
+                onClicked: window.openSettings()
+            }
+
+            Item {
+                width: parent.width
+                height: 9
+                Rectangle {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width
+                    height: 1
+                    color: Theme.alpha(Theme.fg, 0.08)
+                }
+            }
+
+            MenuRow {
+                icon: "visibility_off"
+                text: "إخفاء الملاحظة"
+                onClicked: {
+                    window.closeAllOverlays();
+                    window.setHidden(true);
+                }
+            }
+            MenuRow {
+                icon: "restart_alt"
+                text: "استعادة الإعدادات الافتراضية"
+                danger: true
+                onClicked: {
+                    window.closeAllOverlays();
+                    rootRect.resetDefaults();
+                    window.showToast("تمت استعادة الإعدادات الافتراضية", 1800);
                 }
             }
         }
     }
 
-    // منتقي الخطوط: ابن مباشر للـ window (مش جوه rootRect) عشان ميتدورش مع الويدجت
-    Rectangle {
-        id: fontPickerBox
-        visible: rootRect.isPickingFont
-        anchors.centerIn: parent
-        width: 300
-        height: 360
-        color: "#1e1e2e"
-        border.color: "#89b4fa"
-        border.width: 2
-        radius: 8
+    // =====================================================
+    //  لوحة الإعدادات الكاملة
+    // =====================================================
+    Item {
+        id: settingsPanel
         z: 100
+        property bool opened: false
+        visible: opened || opacity > 0
+        opacity: opened ? 1 : 0
+        scale: opened ? 1 : 0.97
+        width: Math.min(408, Math.max(280, window.width - 16))
+        height: Math.min(660, Math.max(240, window.height - 24))
+        x: window.settingsPos.x
+        y: window.settingsPos.y
+        focus: opened
+        Keys.onEscapePressed: window.dismissOverlays()
+        Behavior on opacity { NumberAnimation { duration: Motion.fast; easing.type: Easing.OutCubic } }
+        Behavior on scale { NumberAnimation { duration: Motion.normal; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.spatialFast } }
 
-        MouseArea { anchors.fill: parent }
+        RectangularShadow {
+            anchors.fill: settingsBg
+            z: -1
+            radius: settingsBg.radius
+            blur: 34
+            offset: Qt.vector2d(0, 12)
+            color: Qt.rgba(0, 0, 0, 0.52)
+            cached: true
+        }
 
-        Column {
+        Rectangle {
+            id: settingsBg
             anchors.fill: parent
-            anchors.margins: 10
-            spacing: 8
+            radius: 22
+            color: Theme.alpha(Theme.surfaceContainer, 0.98)
+            border.width: 1
+            border.color: Theme.alpha(Theme.fg, 0.10)
+        }
 
-            TextField {
-                id: fontSearch
-                width: parent.width
-                placeholderText: "ابحث عن خط..."
-                Keys.onEscapePressed: rootRect.isPickingFont = false
-            }
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.AllButtons
+        }
 
-            ListView {
-                id: fontList
-                width: parent.width
-                height: parent.height - fontSearch.height - closeBtn.height - 16
-                clip: true
-                boundsBehavior: Flickable.StopAtBounds
-                ScrollBar.vertical: ScrollBar {}
-                model: window.allFonts.filter(f => f.toLowerCase().indexOf(fontSearch.text.toLowerCase()) !== -1)
-                delegate: ItemDelegate {
-                    width: ListView.view.width
-                    text: modelData
-                    font.family: modelData
-                    font.pixelSize: 15
-                    highlighted: modelData === rootRect.customFontFamily
-                    onClicked: rootRect.customFontFamily = modelData
+        Item {
+            id: settingsHeader
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            height: 52
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 14
+                anchors.rightMargin: 12
+                spacing: 8
+
+                IconBtn {
+                    icon: "close"
+                    size: 30
+                    onClicked: window.dismissOverlays()
+                }
+                Text {
+                    text: "إعدادات الملاحظة"
+                    color: Theme.fg
+                    font.family: Theme.font
+                    font.pixelSize: 16
+                    font.weight: Font.DemiBold
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignRight
+                    elide: Text.ElideRight
+                }
+                Text {
+                    text: "sticky_note_2"
+                    font.family: "Material Symbols Rounded"
+                    font.pixelSize: 22
+                    color: Theme.primary
+                    Layout.alignment: Qt.AlignVCenter
                 }
             }
 
-            Button {
-                id: closeBtn
-                text: "تم"
-                anchors.horizontalCenter: parent.horizontalCenter
-                onClicked: rootRect.isPickingFont = false
+            Rectangle {
+                anchors.bottom: parent.bottom
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.leftMargin: 14
+                anchors.rightMargin: 14
+                height: 1
+                color: Theme.alpha(Theme.fg, 0.08)
             }
         }
+
+        Flickable {
+            id: settingsFlick
+            anchors.top: settingsHeader.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            anchors.leftMargin: 0
+            anchors.rightMargin: 0
+            anchors.topMargin: 6
+            anchors.bottomMargin: 10
+            clip: true
+            interactive: true
+            flickableDirection: Flickable.VerticalFlick
+            boundsBehavior: Flickable.StopAtBounds
+            contentWidth: width
+            contentHeight: settingsCol.implicitHeight + 20
+            ScrollBar.vertical: SlimScrollBar {}
+
+            ColumnLayout {
+                id: settingsCol
+                x: 16
+                y: 6
+                width: settingsFlick.width - 32
+                spacing: 12
+
+                SectionLabel { text: "التدوير التلقائي" }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 10
+                    ToggleSwitch {
+                        checked: rootRect.slideshowEnabled
+                        onToggled: (v) => rootRect.slideshowEnabled = v
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
+                        Text {
+                            text: "تشغيل التدوير"
+                            color: Theme.fg
+                            font.family: Theme.font
+                            font.pixelSize: 13
+                            font.weight: Font.Medium
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignRight
+                        }
+                        Text {
+                            text: "تبديل الملاحظة تلقائياً بين النصوص"
+                            color: Theme.fgDim
+                            font.family: Theme.font
+                            font.pixelSize: 11
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignRight
+                            elide: Text.ElideRight
+                        }
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    Text {
+                        text: "الفترة بين كل نص"
+                        color: Theme.fg
+                        font.family: Theme.font
+                        font.pixelSize: 13
+                        Layout.fillWidth: true
+                        horizontalAlignment: Text.AlignRight
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 6
+                        PillBtn {
+                            Layout.fillWidth: true
+                            compact: true
+                            text: "3 ث"
+                            active: rootRect.slideshowInterval === 3
+                            onClicked: rootRect.slideshowInterval = 3
+                        }
+                        PillBtn {
+                            Layout.fillWidth: true
+                            compact: true
+                            text: "5 ث"
+                            active: rootRect.slideshowInterval === 5
+                            onClicked: rootRect.slideshowInterval = 5
+                        }
+                        PillBtn {
+                            Layout.fillWidth: true
+                            compact: true
+                            text: "10 ث"
+                            active: rootRect.slideshowInterval === 10
+                            onClicked: rootRect.slideshowInterval = 10
+                        }
+                        PillBtn {
+                            Layout.fillWidth: true
+                            compact: true
+                            text: "30 ث"
+                            active: rootRect.slideshowInterval === 30
+                            onClicked: rootRect.slideshowInterval = 30
+                        }
+                        PillBtn {
+                            Layout.fillWidth: true
+                            compact: true
+                            text: "60 ث"
+                            active: rootRect.slideshowInterval === 60
+                            onClicked: rootRect.slideshowInterval = 60
+                        }
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    PillBtn {
+                        text: "تعديل النصوص..."
+                        icon: "edit_note"
+                        compact: true
+                        onClicked: window.openSlideshowEditor(true)
+                    }
+                    Item { Layout.fillWidth: true }
+                    PillBtn {
+                        text: rootRect.randomMode ? "عشوائي" : "بالترتيب"
+                        icon: "shuffle"
+                        active: rootRect.randomMode
+                        compact: true
+                        onClicked: rootRect.randomMode = !rootRect.randomMode
+                    }
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    height: 1
+                    color: Theme.alpha(Theme.fg, 0.08)
+                }
+
+                SectionLabel { text: "الخط والنص" }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    PillBtn {
+                        text: "تغيير الخط..."
+                        icon: "font_download"
+                        compact: true
+                        onClicked: window.openFontPicker(true)
+                    }
+                    Text {
+                        text: rootRect.customFontFamily
+                        color: Theme.fg
+                        font.family: rootRect.customFontFamily
+                        font.pixelSize: 14
+                        Layout.fillWidth: true
+                        horizontalAlignment: Text.AlignRight
+                        elide: Text.ElideRight
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Text {
+                            text: Math.round(rootRect.customFontSize) + " px"
+                            color: Theme.primary
+                            font.family: Theme.font
+                            font.pixelSize: 12
+                            font.weight: Font.Medium
+                        }
+                        Item { Layout.fillWidth: true }
+                        Text {
+                            text: "حجم الخط"
+                            color: Theme.fg
+                            font.family: Theme.font
+                            font.pixelSize: 13
+                            font.weight: Font.Medium
+                        }
+                    }
+                    SlimSlider {
+                        Layout.fillWidth: true
+                        from: 10
+                        to: 150
+                        step: 1
+                        controlledValue: rootRect.customFontSize
+                        onValueEdited: (v) => rootRect.customFontSize = v
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    PillBtn {
+                        text: "عريض"
+                        icon: "format_bold"
+                        compact: true
+                        active: rootRect.isBold
+                        onClicked: rootRect.isBold = !rootRect.isBold
+                    }
+                    PillBtn {
+                        text: "مائل"
+                        icon: "format_italic"
+                        compact: true
+                        active: rootRect.isItalic
+                        onClicked: rootRect.isItalic = !rootRect.isItalic
+                    }
+                    Item { Layout.fillWidth: true }
+                    PillBtn {
+                        icon: "format_align_right"
+                        compact: true
+                        active: rootRect.customAlignment === Text.AlignRight
+                        onClicked: rootRect.customAlignment = Text.AlignRight
+                    }
+                    PillBtn {
+                        icon: "format_align_center"
+                        compact: true
+                        active: rootRect.customAlignment === Text.AlignHCenter
+                        onClicked: rootRect.customAlignment = Text.AlignHCenter
+                    }
+                    PillBtn {
+                        icon: "format_align_left"
+                        compact: true
+                        active: rootRect.customAlignment === Text.AlignLeft
+                        onClicked: rootRect.customAlignment = Text.AlignLeft
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Text {
+                            text: Number(rootRect.customLineHeight).toFixed(2) + "×"
+                            color: Theme.primary
+                            font.family: Theme.font
+                            font.pixelSize: 12
+                            font.weight: Font.Medium
+                        }
+                        Item { Layout.fillWidth: true }
+                        Text {
+                            text: "تباعد الأسطر"
+                            color: Theme.fg
+                            font.family: Theme.font
+                            font.pixelSize: 13
+                            font.weight: Font.Medium
+                        }
+                    }
+                    SlimSlider {
+                        Layout.fillWidth: true
+                        from: 0.6
+                        to: 3.0
+                        step: 0.05
+                        controlledValue: rootRect.customLineHeight
+                        onValueEdited: (v) => rootRect.customLineHeight = v
+                    }
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    height: 1
+                    color: Theme.alpha(Theme.fg, 0.08)
+                }
+
+                SectionLabel { text: "الألوان والتأثيرات" }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 10
+                    ToggleSwitch {
+                        checked: rootRect.useMatugen
+                        onToggled: (v) => rootRect.useMatugen = v
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
+                        Text {
+                            text: "ألوان Matugen"
+                            color: Theme.fg
+                            font.family: Theme.font
+                            font.pixelSize: 13
+                            font.weight: Font.Medium
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignRight
+                        }
+                        Text {
+                            text: "يتبع ألوان الخلفية الحالية تلقائياً"
+                            color: Theme.fgDim
+                            font.family: Theme.font
+                            font.pixelSize: 11
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignRight
+                            elide: Text.ElideRight
+                        }
+                    }
+                }
+
+                ColorRow {
+                    Layout.fillWidth: true
+                    label: "اللون الأساسي"
+                    swatch: rootRect.activeColor
+                    valueText: rootRect.useMatugen ? window.colorHex(Colors.primary) : rootRect.customColor
+                    dimmed: rootRect.useMatugen
+                    onPick: {
+                        textColorDialog.selectedColor = Qt.color(rootRect.customColor);
+                        textColorDialog.open();
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 10
+                    ToggleSwitch {
+                        checked: rootRect.useGradient
+                        onToggled: (v) => rootRect.useGradient = v
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
+                        Text {
+                            text: "تدرج لوني (Gradient)"
+                            color: Theme.fg
+                            font.family: Theme.font
+                            font.pixelSize: 13
+                            font.weight: Font.Medium
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignRight
+                        }
+                        Text {
+                            text: "من اللون الأساسي إلى اللون الثاني"
+                            color: Theme.fgDim
+                            font.family: Theme.font
+                            font.pixelSize: 11
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignRight
+                            elide: Text.ElideRight
+                        }
+                    }
+                }
+
+                ColorRow {
+                    Layout.fillWidth: true
+                    label: "لون التدرج الثاني"
+                    swatch: rootRect.activeSecondaryColor
+                    valueText: rootRect.useMatugen ? window.colorHex(Colors.secondary) : rootRect.secondaryColor
+                    dimmed: rootRect.useMatugen
+                    onPick: {
+                        secondaryColorDialog.selectedColor = Qt.color(rootRect.secondaryColor);
+                        secondaryColorDialog.open();
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Text {
+                            text: Math.round(rootRect.bgOpacity * 100) + "%"
+                            color: Theme.primary
+                            font.family: Theme.font
+                            font.pixelSize: 12
+                            font.weight: Font.Medium
+                        }
+                        Item { Layout.fillWidth: true }
+                        Text {
+                            text: "شفافية الخلفية"
+                            color: Theme.fg
+                            font.family: Theme.font
+                            font.pixelSize: 13
+                            font.weight: Font.Medium
+                        }
+                    }
+                    SlimSlider {
+                        Layout.fillWidth: true
+                        from: 0
+                        to: 100
+                        step: 1
+                        controlledValue: rootRect.bgOpacity * 100
+                        onValueEdited: (v) => rootRect.bgOpacity = v / 100
+                    }
+                }
+
+                ColorRow {
+                    Layout.fillWidth: true
+                    label: "لون الخلفية"
+                    swatch: rootRect.bgColor
+                    valueText: rootRect.bgColor
+                    onPick: {
+                        bgColorDialog.selectedColor = Qt.color(rootRect.bgColor);
+                        bgColorDialog.open();
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Text {
+                            text: Math.round(rootRect.bgRadius) + " px"
+                            color: Theme.primary
+                            font.family: Theme.font
+                            font.pixelSize: 12
+                            font.weight: Font.Medium
+                        }
+                        Item { Layout.fillWidth: true }
+                        Text {
+                            text: "استدارة زوايا الخلفية"
+                            color: Theme.fg
+                            font.family: Theme.font
+                            font.pixelSize: 13
+                            font.weight: Font.Medium
+                        }
+                    }
+                    SlimSlider {
+                        Layout.fillWidth: true
+                        from: 0
+                        to: 40
+                        step: 1
+                        controlledValue: rootRect.bgRadius
+                        onValueEdited: (v) => rootRect.bgRadius = v
+                    }
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    height: 1
+                    color: Theme.alpha(Theme.fg, 0.08)
+                }
+
+                SectionLabel { text: "ظل النص" }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 10
+                    ToggleSwitch {
+                        checked: rootRect.useShadow
+                        onToggled: (v) => rootRect.useShadow = v
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
+                        Text {
+                            text: "ظل خلف النص"
+                            color: Theme.fg
+                            font.family: Theme.font
+                            font.pixelSize: 13
+                            font.weight: Font.Medium
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignRight
+                        }
+                        Text {
+                            text: "يحسّن وضوح النص فوق أي خلفية"
+                            color: Theme.fgDim
+                            font.family: Theme.font
+                            font.pixelSize: 11
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignRight
+                            elide: Text.ElideRight
+                        }
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Text {
+                            text: Math.round(rootRect.shadowRadius) + " px"
+                            color: Theme.primary
+                            font.family: Theme.font
+                            font.pixelSize: 12
+                            font.weight: Font.Medium
+                        }
+                        Item { Layout.fillWidth: true }
+                        Text {
+                            text: "شدة الظل"
+                            color: Theme.fg
+                            font.family: Theme.font
+                            font.pixelSize: 13
+                            font.weight: Font.Medium
+                        }
+                    }
+                    SlimSlider {
+                        Layout.fillWidth: true
+                        from: 0
+                        to: 30
+                        step: 1
+                        controlledValue: rootRect.shadowRadius
+                        onValueEdited: (v) => rootRect.shadowRadius = v
+                    }
+                }
+
+                ColorRow {
+                    Layout.fillWidth: true
+                    label: "لون الظل"
+                    swatch: rootRect.shadowColor
+                    valueText: rootRect.shadowColor
+                    onPick: {
+                        shadowColorDialog.selectedColor = Qt.color(rootRect.shadowColor);
+                        shadowColorDialog.open();
+                    }
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    height: 1
+                    color: Theme.alpha(Theme.fg, 0.08)
+                }
+
+                SectionLabel { text: "إجراءات" }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    PillBtn {
+                        text: "توسيط"
+                        icon: "center_focus_strong"
+                        compact: true
+                        onClicked: window.centerOnScreen()
+                    }
+                    PillBtn {
+                        text: "نسخ النص"
+                        icon: "content_copy"
+                        compact: true
+                        onClicked: window.copyCurrentText()
+                    }
+                    Item { Layout.fillWidth: true }
+                    PillBtn {
+                        text: "إخفاء"
+                        icon: "visibility_off"
+                        compact: true
+                        onClicked: window.setHidden(true)
+                    }
+                }
+
+                PillBtn {
+                    Layout.fillWidth: true
+                    text: "استعادة الإعدادات الافتراضية"
+                    icon: "restart_alt"
+                    danger: true
+                    onClicked: {
+                        rootRect.resetDefaults();
+                        window.showToast("تمت استعادة الإعدادات الافتراضية", 1800);
+                    }
+                }
+
+                Item { Layout.preferredHeight: 4 }
+            }
+        }
+    }
+
+    // =====================================================
+    //  نافذة محرر نصوص التدوير
+    // =====================================================
+    Item {
+        id: slideshowEditorPanel
+        z: 115
+        property bool opened: false
+        visible: opened || opacity > 0
+        opacity: opened ? 1 : 0
+        scale: opened ? 1 : 0.97
+        width: Math.min(440, Math.max(280, window.width - 16))
+        height: Math.min(400, Math.max(260, window.height - 24))
+        x: Math.max(8, (window.width - width) / 2)
+        y: Math.max(8, (window.height - height) / 2)
+        focus: opened
+        Keys.onEscapePressed: window.closeSlideshowEditor()
+        Behavior on opacity { NumberAnimation { duration: Motion.fast; easing.type: Easing.OutCubic } }
+        Behavior on scale { NumberAnimation { duration: Motion.normal; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.spatialFast } }
+
+        readonly property var previewLines: slideTextEdit.text.split("\n")
+            .map(l => l.trim())
+            .filter(l => l !== "")
+
+        RectangularShadow {
+            anchors.fill: editorBg
+            z: -1
+            radius: editorBg.radius
+            blur: 32
+            offset: Qt.vector2d(0, 12)
+            color: Qt.rgba(0, 0, 0, 0.52)
+            cached: true
+        }
+
+        Rectangle {
+            id: editorBg
+            anchors.fill: parent
+            radius: 22
+            color: Theme.alpha(Theme.surfaceContainer, 0.98)
+            border.width: 1
+            border.color: Theme.alpha(Theme.fg, 0.10)
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.AllButtons
+        }
+
+        Item {
+            id: editorHeader
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            height: 50
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 14
+                anchors.rightMargin: 14
+                spacing: 8
+
+                IconBtn {
+                    icon: "close"
+                    size: 30
+                    onClicked: window.closeSlideshowEditor()
+                }
+                Text {
+                    text: "نصوص التدوير"
+                    color: Theme.fg
+                    font.family: Theme.font
+                    font.pixelSize: 16
+                    font.weight: Font.DemiBold
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignRight
+                }
+                Text {
+                    text: "slideshow"
+                    font.family: "Material Symbols Rounded"
+                    font.pixelSize: 21
+                    color: Theme.primary
+                }
+            }
+        }
+
+        Text {
+            id: editorCaption
+            anchors.top: editorHeader.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: 16
+            anchors.rightMargin: 16
+            text: "كل سطر يظهر كملاحظة مستقلة، والأسطر الفارغة يتم تجاهلها."
+            color: Theme.fgDim
+            font.family: Theme.font
+            font.pixelSize: 12
+            wrapMode: Text.Wrap
+            horizontalAlignment: Text.AlignRight
+        }
+
+        Rectangle {
+            id: editorBox
+            anchors.top: editorCaption.bottom
+            anchors.topMargin: 8
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: editorFooter.top
+            anchors.bottomMargin: 8
+            anchors.leftMargin: 14
+            anchors.rightMargin: 14
+            radius: 12
+            color: Theme.alpha(Theme.fg, 0.06)
+            border.width: 1
+            border.color: slideTextEdit.activeFocus ? Theme.alpha(Theme.primary, 0.65) : Theme.alpha(Theme.fg, 0.09)
+
+            Flickable {
+                id: slideFlick
+                anchors.fill: parent
+                anchors.margins: 10
+                clip: true
+                interactive: false
+                boundsBehavior: Flickable.StopAtBounds
+                contentWidth: width
+                contentHeight: slideTextEdit.height
+                onHeightChanged: window.ensureSlideCursorVisible()
+
+                WheelHandler {
+                    onWheel: (event) => {
+                        const maxY = Math.max(0, slideTextEdit.height - slideFlick.height);
+                        slideFlick.contentY = Math.max(0, Math.min(maxY,
+                            slideFlick.contentY - event.angleDelta.y * 0.5));
+                        event.accepted = true;
+                    }
+                }
+
+                TextEdit {
+                    id: slideTextEdit
+                    width: slideFlick.width
+                    height: Math.max(contentHeight, 1)
+                    color: Theme.fg
+                    selectionColor: Theme.alpha(Theme.primary, 0.38)
+                    selectedTextColor: Theme.fg
+                    font.family: Theme.font
+                    font.pixelSize: 14
+                    wrapMode: TextEdit.WrapAtWordBoundaryOrAnywhere
+                    selectByMouse: true
+                    onCursorRectangleChanged: window.ensureSlideCursorVisible()
+                    Keys.onPressed: (event) => {
+                        if (event.key === Qt.Key_Escape) {
+                            window.closeSlideshowEditor();
+                            event.accepted = true;
+                        } else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
+                            && (event.modifiers & Qt.ControlModifier)) {
+                            window.saveSlideshowEditor();
+                            event.accepted = true;
+                        }
+                    }
+                }
+            }
+        }
+
+        Item {
+            id: editorFooter
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            height: 52
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 14
+                anchors.rightMargin: 14
+                anchors.topMargin: 4
+                anchors.bottomMargin: 8
+                spacing: 8
+
+                PillBtn {
+                    text: "حفظ"
+                    icon: "check"
+                    active: true
+                    onClicked: window.saveSlideshowEditor()
+                }
+                PillBtn {
+                    text: "إلغاء"
+                    icon: "close"
+                    onClicked: window.closeSlideshowEditor()
+                }
+                Item { Layout.fillWidth: true }
+                Text {
+                    text: window.countLabel(slideshowEditorPanel.previewLines.length)
+                    color: Theme.fgDim
+                    font.family: Theme.font
+                    font.pixelSize: 12
+                    Layout.alignment: Qt.AlignVCenter
+                }
+            }
+        }
+    }
+
+    // =====================================================
+    //  نافذة منتقي الخطوط
+    // =====================================================
+    Item {
+        id: fontPickerPanel
+        z: 120
+        property bool opened: false
+        property int highlight: 0
+        property var filteredFonts: {
+            const all = window.allFonts || [];
+            const q = fontSearch.text.trim().toLowerCase();
+            if (q === "") return all;
+            return all.filter(f => String(f).toLowerCase().indexOf(q) !== -1);
+        }
+        visible: opened || opacity > 0
+        opacity: opened ? 1 : 0
+        scale: opened ? 1 : 0.97
+        width: Math.min(392, Math.max(260, window.width - 16))
+        height: Math.min(540, Math.max(240, window.height - 24))
+        x: Math.max(8, (window.width - width) / 2)
+        y: Math.max(8, (window.height - height) / 2)
+        focus: opened
+        Keys.onEscapePressed: window.closeFontPicker()
+        Behavior on opacity { NumberAnimation { duration: Motion.fast; easing.type: Easing.OutCubic } }
+        Behavior on scale { NumberAnimation { duration: Motion.normal; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.spatialFast } }
+
+        RectangularShadow {
+            anchors.fill: pickerBg
+            z: -1
+            radius: pickerBg.radius
+            blur: 32
+            offset: Qt.vector2d(0, 12)
+            color: Qt.rgba(0, 0, 0, 0.52)
+            cached: true
+        }
+
+        Rectangle {
+            id: pickerBg
+            anchors.fill: parent
+            radius: 22
+            color: Theme.alpha(Theme.surfaceContainer, 0.98)
+            border.width: 1
+            border.color: Theme.alpha(Theme.fg, 0.10)
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.AllButtons
+        }
+
+        Item {
+            id: fpHeader
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            height: 50
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 14
+                anchors.rightMargin: 14
+                spacing: 8
+
+                IconBtn {
+                    icon: "close"
+                    size: 30
+                    onClicked: window.closeFontPicker()
+                }
+                Text {
+                    text: "مكتبة الخطوط"
+                    color: Theme.fg
+                    font.family: Theme.font
+                    font.pixelSize: 16
+                    font.weight: Font.DemiBold
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignRight
+                }
+                Text {
+                    text: "font_download"
+                    font.family: "Material Symbols Rounded"
+                    font.pixelSize: 21
+                    color: Theme.primary
+                }
+            }
+        }
+
+        Rectangle {
+            id: searchBox
+            anchors.top: fpHeader.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: 14
+            anchors.rightMargin: 14
+            height: 40
+            radius: 12
+            color: Theme.alpha(Theme.fg, 0.07)
+            border.width: 1
+            border.color: fontSearch.activeFocus ? Theme.alpha(Theme.primary, 0.65) : Theme.alpha(Theme.fg, 0.08)
+
+            Item {
+                anchors.fill: parent
+
+                TextInput {
+                    id: fontSearch
+                    anchors.fill: parent
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 38
+                    verticalAlignment: TextInput.AlignVCenter
+                    color: Theme.fg
+                    selectionColor: Theme.primary
+                    selectedTextColor: Theme.on(Theme.primary)
+                    font.family: Theme.font
+                    font.pixelSize: 14
+                    clip: true
+                    onTextChanged: {
+                        fontPickerPanel.highlight = 0;
+                        fontList.positionViewAtBeginning();
+                    }
+                    Keys.onDownPressed: (event) => {
+                        const list = fontPickerPanel.filteredFonts || [];
+                        if (list.length > 0) {
+                            fontPickerPanel.highlight = Math.min(list.length - 1, fontPickerPanel.highlight + 1);
+                            fontList.positionViewAtIndex(fontPickerPanel.highlight, ListView.Contain);
+                        }
+                        event.accepted = true;
+                    }
+                    Keys.onUpPressed: (event) => {
+                        const list = fontPickerPanel.filteredFonts || [];
+                        if (list.length > 0) {
+                            fontPickerPanel.highlight = Math.max(0, fontPickerPanel.highlight - 1);
+                            fontList.positionViewAtIndex(fontPickerPanel.highlight, ListView.Contain);
+                        }
+                        event.accepted = true;
+                    }
+                    Keys.onPressed: (event) => {
+                        if (event.key === Qt.Key_Escape) {
+                            window.closeFontPicker();
+                            event.accepted = true;
+                        } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                            const list = fontPickerPanel.filteredFonts || [];
+                            if (list.length > 0) {
+                                const i = Math.max(0, Math.min(fontPickerPanel.highlight, list.length - 1));
+                                rootRect.customFontFamily = list[i];
+                                window.closeFontPicker();
+                            }
+                            event.accepted = true;
+                        }
+                    }
+                }
+
+                Text {
+                    anchors.left: parent.left
+                    anchors.leftMargin: 12
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: fontSearch.text === ""
+                    text: "ابحث عن خط..."
+                    color: Theme.alpha(Theme.fg, 0.42)
+                    font.family: Theme.font
+                    font.pixelSize: 14
+                }
+
+                IconBtn {
+                    anchors.right: parent.right
+                    anchors.rightMargin: 2
+                    anchors.verticalCenter: parent.verticalCenter
+                    icon: "close"
+                    size: 26
+                    visible: fontSearch.text !== ""
+                    onClicked: {
+                        fontSearch.text = "";
+                        fontSearch.forceActiveFocus();
+                    }
+                }
+            }
+        }
+
+        ListView {
+            id: fontList
+            anchors.top: searchBox.bottom
+            anchors.topMargin: 8
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: pickerFooter.top
+            anchors.bottomMargin: 4
+            anchors.leftMargin: 12
+            anchors.rightMargin: 12
+            clip: true
+            model: fontPickerPanel.filteredFonts
+            boundsBehavior: Flickable.StopAtBounds
+            spacing: 2
+            ScrollBar.vertical: SlimScrollBar {}
+
+            delegate: Rectangle {
+                id: fontDelegate
+                width: ListView.view.width
+                height: 46
+                radius: 10
+                color: rootRect.customFontFamily === modelData
+                    ? Theme.alpha(Theme.primary, 0.22)
+                    : (fontMouse.containsMouse ? Theme.alpha(Theme.fg, 0.08) : "transparent")
+                border.width: fontPickerPanel.highlight === index ? 1 : 0
+                border.color: Theme.alpha(Theme.primary, 0.55)
+                Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Easing.OutCubic } }
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 10
+                    anchors.rightMargin: 10
+                    spacing: 8
+
+                    Text {
+                        visible: rootRect.customFontFamily === modelData
+                        text: "check"
+                        font.family: "Material Symbols Rounded"
+                        font.pixelSize: 16
+                        color: Theme.primary
+                        Layout.alignment: Qt.AlignVCenter
+                    }
+                    Text {
+                        text: "أبجد Aa"
+                        color: Theme.fgDim
+                        font.family: modelData
+                        font.pixelSize: 16
+                        Layout.alignment: Qt.AlignVCenter
+                        Layout.maximumWidth: 120
+                        elide: Text.ElideRight
+                    }
+                    Text {
+                        text: modelData
+                        color: Theme.fg
+                        font.family: Theme.font
+                        font.pixelSize: 13
+                        font.weight: Font.Medium
+                        Layout.fillWidth: true
+                        horizontalAlignment: Text.AlignRight
+                        elide: Text.ElideRight
+                        Layout.alignment: Qt.AlignVCenter
+                    }
+                }
+
+                MouseArea {
+                    id: fontMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        fontPickerPanel.highlight = index;
+                        rootRect.customFontFamily = modelData;
+                        fontSearch.forceActiveFocus();
+                    }
+                    onDoubleClicked: {
+                        fontPickerPanel.highlight = index;
+                        rootRect.customFontFamily = modelData;
+                        window.closeFontPicker();
+                    }
+                }
+            }
+        }
+
+        Text {
+            visible: (fontPickerPanel.filteredFonts || []).length === 0
+            anchors.centerIn: fontList
+            text: "لا توجد نتائج مطابقة"
+            color: Theme.fgDim
+            font.family: Theme.font
+            font.pixelSize: 13
+        }
+
+        Item {
+            id: pickerFooter
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            height: 52
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 14
+                anchors.rightMargin: 14
+                anchors.topMargin: 4
+                anchors.bottomMargin: 8
+                spacing: 8
+
+                PillBtn {
+                    text: "تم"
+                    icon: "check"
+                    active: true
+                    onClicked: window.closeFontPicker()
+                }
+                Item { Layout.fillWidth: true }
+                Text {
+                    text: "Enter للاختيار • Esc للإغلاق"
+                    color: Theme.fgDim
+                    font.family: Theme.font
+                    font.pixelSize: 11
+                    Layout.alignment: Qt.AlignVCenter
+                }
+            }
+        }
+    }
+
+    // =====================================================
+    //  Toast
+    // =====================================================
+    Rectangle {
+        id: toast
+        property string message: ""
+        z: 300
+        visible: window.toastOpacity > 0
+        opacity: window.toastOpacity
+        width: toastLabel.implicitWidth + 36
+        height: 40
+        radius: 20
+        color: Theme.alpha(Theme.surfaceHigh, 0.97)
+        border.width: 1
+        border.color: Theme.alpha(Theme.fg, 0.12)
+        x: Math.max(8, (window.width - width) / 2)
+        y: Math.max(8, window.height - height - 28)
+        Behavior on opacity { NumberAnimation { duration: Motion.fast; easing.type: Easing.OutCubic } }
+
+        Text {
+            id: toastLabel
+            anchors.centerIn: parent
+            text: toast.message
+            color: Theme.fg
+            font.family: Theme.font
+            font.pixelSize: 13
+            font.weight: Font.Medium
+        }
+    }
+
+    // =====================================================
+    //  المؤقتات العامة
+    // =====================================================
+    Timer {
+        id: toastTimer
+        interval: 2000
+        repeat: false
+        onTriggered: window.toastOpacity = 0
+    }
+
+    Timer {
+        id: toolbarHideTimer
+        interval: 180
+        repeat: false
+        onTriggered: {
+            if (!rootHover.hovered && !toolbarHover.hovered && !rootRect.isEditing)
+                window.toolbarActive = false;
+        }
+    }
+
+    Timer {
+        id: clampTimer
+        interval: 30
+        repeat: false
+        onTriggered: rootRect.clampToWindow()
+    }
+
+    Process {
+        id: ensureDirProc
+        command: ["mkdir", "-p", Quickshell.env("HOME") + "/.config/illogical-impulse"]
+        onExited: noteFile.reload()
+    }
+
+    Component.onCompleted: {
+        rootRect.rebuildTextList();
+        ensureDirProc.running = true;
+    }
+
+    // =====================================================
+    //  IPC: qs -c end4-pC ipc call sticky <show|hide|toggle|edit|settings|reset|copy|center>
+    // =====================================================
+    IpcHandler {
+        target: "sticky"
+
+        function show(): void {
+            window.setHidden(false);
+        }
+        function hide(): void {
+            window.setHidden(true);
+        }
+        function toggle(): void {
+            if (window.widgetHidden) window.setHidden(false);
+            else window.setHidden(true);
+        }
+        function edit(): void {
+            window.ensureVisible();
+            window.closeAllOverlays();
+            rootRect.beginEdit(false);
+        }
+        function settings(): void {
+            window.ensureVisible();
+            window.openSettings();
+        }
+        function reset(): void {
+            window.ensureVisible();
+            rootRect.resetDefaults();
+            window.showToast("تمت استعادة الإعدادات الافتراضية", 1800);
+        }
+        function copy(): void {
+            window.copyCurrentText();
+        }
+        function center(): void {
+            window.ensureVisible();
+            window.centerOnScreen();
+        }
+    }
+
+    // =====================================================
+    //  مكوّنات واجهة قابلة لإعادة الاستخدام
+    // =====================================================
+    component PillBtn: Rectangle {
+        id: pb
+        property string text: ""
+        property string icon: ""
+        property bool active: false
+        property bool danger: false
+        property bool compact: false
+        signal clicked()
+
+        implicitHeight: 32
+        implicitWidth: btnRow.implicitWidth + (compact ? 20 : 26)
+        radius: 11
+        color: {
+            if (!pb.enabled) return "transparent";
+            if (pb.active) return Theme.primary;
+            if (ma.containsMouse) return Theme.alpha(Theme.fg, 0.12);
+            return Theme.alpha(Theme.fg, 0.055);
+        }
+        border.width: pb.active ? 0 : 1
+        border.color: Theme.alpha(Theme.fg, pb.active ? 0 : 0.09)
+        opacity: pb.enabled ? 1 : 0.45
+        scale: ma.pressed ? 0.96 : 1
+        Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Easing.OutCubic } }
+        Behavior on scale { NumberAnimation { duration: Motion.fast; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.spatialFast } }
+
+        RowLayout {
+            id: btnRow
+            anchors.centerIn: parent
+            spacing: 5
+            Text {
+                visible: pb.icon !== ""
+                text: pb.icon
+                font.family: "Material Symbols Rounded"
+                font.pixelSize: 17
+                color: pb.active ? Theme.on(Theme.primary) : (pb.danger ? Theme.error : Theme.fg)
+                Layout.alignment: Qt.AlignVCenter
+            }
+            Text {
+                visible: pb.text !== ""
+                text: pb.text
+                color: pb.active ? Theme.on(Theme.primary) : (pb.danger ? Theme.error : Theme.fg)
+                font.family: Theme.font
+                font.pixelSize: 13
+                font.weight: Font.Medium
+                Layout.alignment: Qt.AlignVCenter
+            }
+        }
+
+        MouseArea {
+            id: ma
+            anchors.fill: parent
+            enabled: pb.enabled
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: pb.clicked()
+        }
+    }
+
+    component IconBtn: Rectangle {
+        id: ib
+        property string icon: "close"
+        property bool active: false
+        property bool danger: false
+        property real size: 30
+        property real iconSize: Math.round(size * 0.58)
+        signal clicked()
+
+        implicitWidth: size
+        implicitHeight: size
+        radius: size / 2
+        color: ib.active ? Theme.primary : (ima.containsMouse ? Theme.alpha(Theme.fg, 0.12) : "transparent")
+        Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Easing.OutCubic } }
+
+        Text {
+            anchors.centerIn: parent
+            text: ib.icon
+            font.family: "Material Symbols Rounded"
+            font.pixelSize: ib.iconSize
+            color: ib.active ? Theme.on(Theme.primary) : (ib.danger ? Theme.error : Theme.fg)
+        }
+
+        MouseArea {
+            id: ima
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: ib.clicked()
+        }
+    }
+
+    component ToggleSwitch: Rectangle {
+        id: sw
+        property bool checked: false
+        signal toggled(bool value)
+
+        implicitWidth: 46
+        implicitHeight: 26
+        radius: height / 2
+        color: sw.checked ? Theme.primary : Theme.surfaceHighest
+        border.width: sw.checked ? 0 : 1.5
+        border.color: Theme.outline
+        Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Easing.OutCubic } }
+
+        Rectangle {
+            id: thumb
+            width: sw.checked ? 20 : 16
+            height: width
+            radius: width / 2
+            anchors.verticalCenter: parent.verticalCenter
+            x: sw.checked ? sw.width - width - 3 : 5
+            color: sw.checked ? Theme.on(Theme.primary) : Theme.outline
+            Behavior on x { NumberAnimation { duration: Motion.normal; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.spatial } }
+            Behavior on width { NumberAnimation { duration: Motion.fast; easing.type: Easing.OutCubic } }
+            Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Easing.OutCubic } }
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: sw.toggled(!sw.checked)
+        }
+    }
+
+    component MenuRow: Rectangle {
+        id: mr
+        property string icon: ""
+        property string text: ""
+        property bool active: false
+        property bool danger: false
+        signal clicked()
+
+        width: parent ? parent.width : 240
+        implicitHeight: 36
+        height: 36
+        radius: 10
+        color: mra.containsMouse ? Theme.alpha(Theme.fg, 0.10) : "transparent"
+        Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Easing.OutCubic } }
+
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 10
+            anchors.rightMargin: 10
+            spacing: 10
+            Text {
+                text: mr.icon
+                font.family: "Material Symbols Rounded"
+                font.pixelSize: 18
+                color: mr.active ? Theme.primary : (mr.danger ? Theme.error : Theme.fgDim)
+                Layout.alignment: Qt.AlignVCenter
+            }
+            Text {
+                text: mr.text
+                color: mr.active ? Theme.primary : (mr.danger ? Theme.error : Theme.fg)
+                font.family: Theme.font
+                font.pixelSize: 13
+                font.weight: mr.active ? Font.Medium : Font.Normal
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignRight
+                elide: Text.ElideRight
+                Layout.alignment: Qt.AlignVCenter
+            }
+        }
+
+        MouseArea {
+            id: mra
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: mr.clicked()
+        }
+    }
+
+    component SectionLabel: Text {
+        color: Theme.primary
+        font.family: Theme.font
+        font.pixelSize: 12
+        font.weight: Font.DemiBold
+        horizontalAlignment: Text.AlignRight
+        Layout.fillWidth: true
+    }
+
+    component ColorRow: RowLayout {
+        id: cr
+        property string label: ""
+        property color swatch: "#000000"
+        property string valueText: ""
+        property bool dimmed: false
+        signal pick()
+
+        spacing: 8
+        opacity: cr.dimmed ? 0.45 : 1
+
+        PillBtn {
+            text: "اختيار"
+            icon: "palette"
+            compact: true
+            enabled: !cr.dimmed
+            onClicked: cr.pick()
+        }
+        Rectangle {
+            implicitWidth: 20
+            implicitHeight: 20
+            radius: 6
+            color: cr.swatch
+            border.width: 1
+            border.color: Theme.alpha(Theme.fg, 0.25)
+            Layout.alignment: Qt.AlignVCenter
+        }
+        Text {
+            text: cr.valueText
+            color: Theme.fgDim
+            font.family: Theme.mono
+            font.pixelSize: 11
+            Layout.alignment: Qt.AlignVCenter
+        }
+        Text {
+            text: cr.label
+            color: Theme.fg
+            font.family: Theme.font
+            font.pixelSize: 13
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignRight
+            elide: Text.ElideRight
+            Layout.alignment: Qt.AlignVCenter
+        }
+    }
+
+    component SlimSlider: Slider {
+        id: sl
+        property real step: 0
+        property real controlledValue: 0
+        signal valueEdited(real v)
+
+        from: 0
+        to: 100
+        implicitHeight: 28
+        focusPolicy: Qt.NoFocus
+        padding: 0
+
+        Binding {
+            target: sl
+            property: "value"
+            value: sl.controlledValue
+            when: !sl.pressed
+            restoreMode: Binding.RestoreBindingOrValue
+        }
+
+        background: Rectangle {
+            x: 0
+            y: (sl.height - height) / 2
+            width: sl.width
+            height: 6
+            radius: 3
+            color: Theme.alpha(Theme.fg, 0.14)
+            Rectangle {
+                width: sl.visualPosition * parent.width
+                height: parent.height
+                radius: parent.radius
+                color: Theme.primary
+            }
+        }
+        handle: Rectangle {
+            x: sl.leftPadding + sl.visualPosition * (sl.availableWidth - width)
+            y: sl.topPadding + (sl.availableHeight - height) / 2
+            implicitWidth: 20
+            implicitHeight: 20
+            radius: 10
+            color: Theme.primary
+            border.width: 2
+            border.color: Theme.surface
+            scale: sl.pressed ? 1.15 : 1
+            Behavior on scale { NumberAnimation { duration: Motion.fast; easing.type: Easing.OutCubic } }
+        }
+
+        onMoved: {
+            let v = value;
+            if (step > 0) v = Math.round(v / step) * step;
+            if (step >= 1) v = Math.round(v);
+            else v = Math.round(v * 1000) / 1000;
+            sl.valueEdited(v);
+        }
+    }
+
+    component SlimScrollBar: ScrollBar {
+        id: sb
+        policy: ScrollBar.AsNeeded
+        width: 8
+        contentItem: Rectangle {
+            implicitWidth: 4
+            implicitHeight: 24
+            radius: 2
+            color: Theme.alpha(Theme.fg, sb.pressed ? 0.45 : 0.22)
+        }
+        background: Item {}
     }
 }

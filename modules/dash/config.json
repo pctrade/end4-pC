@@ -32,8 +32,7 @@
         "eyeReminder": true
     },
     "drawers": {
-        "customTiles": [
-        ],
+        "customTiles": [],
         "hoverOpen": false,
         "left": true,
         "right": true
@@ -46,7 +45,7 @@
         "workMinutes": 25
     },
     "fx": {
-        "ambient": true,
+        "ambient": false,
         "ambientOnBattery": true,
         "cornerRadius": 18,
         "corners": true,
