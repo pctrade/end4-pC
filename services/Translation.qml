@@ -89,7 +89,7 @@ Singleton {
             return key;
         
         // Normal cases
-        var translation = root.translations[key] || root.generatedTranslations[key] || key;
+        var translation = root.generatedTranslations[key] || root.translations[key] || key;
         // print(key, "-> [", root.translations[key], root.generatedTranslations[key], key, "] ->", translation);
         if (translation.endsWith(root.translationKeepSuffix)) {
             translation = translation.substring(0, translation.length - root.translationKeepSuffix.length).trim();

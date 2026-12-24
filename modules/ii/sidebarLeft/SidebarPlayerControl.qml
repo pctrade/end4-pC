@@ -253,7 +253,7 @@ Item {
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                         elide: Text.ElideRight
-                        text: StringUtils.cleanMusicTitle(root.player?.trackTitle) || "Play"
+                        text: StringUtils.cleanMusicTitle(root.player?.trackTitle) || Translation.tr("Play")
 
                         Behavior on text {
                             SequentialAnimation {
@@ -279,7 +279,7 @@ Item {
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                         elide: Text.ElideRight
-                        text: root.player?.trackArtist || "Something"
+                        text: root.player?.trackArtist || Translation.tr("Something")
 
                         Behavior on text {
                             SequentialAnimation {

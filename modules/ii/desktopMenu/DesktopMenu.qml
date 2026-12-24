@@ -225,7 +225,7 @@ Scope {
                                         anchors { fill: parent; leftMargin: 12; rightMargin: 12 }
                                         spacing: 12
                                         MaterialSymbol { text: menuRow.modelData.icon; iconSize: Appearance.font.pixelSize.larger; color: Appearance.colors.colOnLayer1 }
-                                        StyledText { Layout.fillWidth: true; text: menuRow.modelData.label; font.pixelSize: Appearance.font.pixelSize.normal; color: Appearance.colors.colOnLayer1 }
+                                        StyledText { Layout.fillWidth: true; text: Translation.tr(menuRow.modelData.label); font.pixelSize: Appearance.font.pixelSize.normal; color: Appearance.colors.colOnLayer1 }
                                         StyledText {
                                             visible: menuRow.modelData.kind === "dropshelf" && DropShelf.items.length > 0
                                             text: DropShelf.items.length

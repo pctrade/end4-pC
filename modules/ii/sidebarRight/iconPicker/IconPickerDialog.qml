@@ -20,7 +20,7 @@ WindowDialog {
     }
 
     WindowDialogTitle {
-        text: "Select icon"
+        text: Translation.tr("Select icon")
     }
 
     WindowDialogSeparator {
@@ -87,7 +87,7 @@ WindowDialog {
         }
 
         DialogButton {
-            buttonText: "Reset"
+            buttonText: Translation.tr("Reset")
             onClicked: {
                 Config.setNestedValue("custom.distroIcon", "")
                 root.dismiss()
@@ -95,7 +95,7 @@ WindowDialog {
         }
 
         DialogButton {
-            buttonText: "Done"
+            buttonText: Translation.tr("Done")
             onClicked: root.dismiss()
         }
     }

@@ -106,7 +106,7 @@ AbstractBackgroundWidget {
             value: root.hasBattery
                 ? Math.round(Battery.percentage * 100) + "%"
                 : Math.round(ResourceUsage.diskUsedPercentage * 100) + "%"
-            label: root.hasBattery ? "Battery" : "Disk"
+            label: root.hasBattery ? Translation.tr("Battery") : Translation.tr("Disk")
             shape: MaterialShape.Shape.Cookie12Sided
             bgColor: Appearance.colors.colTertiaryContainer
             shapeColor: Appearance.colors.colTertiary

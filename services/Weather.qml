@@ -17,8 +17,29 @@ Singleton {
     readonly property bool useUSCS: Config.options.bar.weather.useUSCS
     property bool gpsActive: Config.options.bar.weather.enableGPS
 
+    readonly property string apiLang: {
+        const code = (Translation.languageCode ?? "").toLowerCase()
+        if (code.startsWith("zh_tw") || code.startsWith("zh_hk")) return "zh_tw"
+        if (code.startsWith("zh")) return "zh_cn"
+        if (code.startsWith("pt_br")) return "pt_br"
+        if (code.startsWith("ko")) return "kr"
+        if (code.startsWith("ja")) return "ja"
+        if (code.startsWith("es")) return "es"
+        if (code.startsWith("fr")) return "fr"
+        if (code.startsWith("de")) return "de"
+        if (code.startsWith("ru")) return "ru"
+        if (code.startsWith("it")) return "it"
+        if (code.startsWith("tr")) return "tr"
+        if (code.startsWith("uk")) return "uk"
+        if (code.startsWith("vi")) return "vi"
+        if (code.startsWith("id")) return "id"
+        if (code.startsWith("he")) return "he"
+        return "en"
+    }
+
     onUseUSCSChanged: root.getData()
     onCityChanged: root.getData()
+    onApiLangChanged: root.getData()
 
     property var location: ({
         valid: false,
@@ -54,12 +75,7 @@ Singleton {
             : "0%"
         temp.humidity = (data?.main?.humidity || 0) + "%"
 
-        const fmt = (unix) => new Date(unix * 1000).toLocaleTimeString("en-US", {
-            hour: "numeric",
-            minute: "2-digit",
-            second: "2-digit",
-            hour12: true
-        })
+        const fmt = (unix) => Qt.locale().toString(new Date(unix * 1000), Config.options?.time?.format ?? "hh:mm")
 
         temp.sunrise = data?.sys?.sunrise ? fmt(data.sys.sunrise) : "0"
         temp.sunset  = data?.sys?.sunset  ? fmt(data.sys.sunset)  : "0"
@@ -111,6 +127,7 @@ Singleton {
         }
 
         url += `&units=${units}`
+        url += `&lang=${root.apiLang}`
         url += `&appid=${apiKey}`
 
         let command = `curl -s "${url}"`

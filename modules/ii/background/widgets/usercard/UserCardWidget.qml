@@ -90,9 +90,9 @@ AbstractBackgroundWidget {
     }
 
     function greetingFor(hour) {
-        if (hour < 12) return "Good Morning"
-        if (hour < 18) return "Good Afternoon"
-        return "Good Evening"
+        if (hour < 12) return Translation.tr("Good Morning")
+        if (hour < 18) return Translation.tr("Good Afternoon")
+        return Translation.tr("Good Evening")
     }
 
     readonly property string greetingText: greetingFor(DateTime.hour24)
@@ -194,7 +194,7 @@ AbstractBackgroundWidget {
 
                         StyledText {
                             Layout.fillWidth: true
-                            text: "Hi, " + root.username + "!"
+                            text: Translation.tr("Hi, %1!").arg(root.username)
                             font.pixelSize: Appearance.font.pixelSize.normal
                             font.weight: Font.Bold
                             color: Appearance.colors.colOnPrimaryContainer
@@ -391,7 +391,7 @@ AbstractBackgroundWidget {
                                         font.pixelSize: Appearance.font.pixelSize.small
                                         font.weight: Font.DemiBold
                                         color: Appearance.colors.colPrimaryContainer
-                                        text: GlobalStates.screenLocked ? "Locked" : "Lock"
+                                        text: GlobalStates.screenLocked ? Translation.tr("Locked") : Translation.tr("Lock")
                                     }
                                 }
                                 MouseArea {
@@ -472,7 +472,7 @@ AbstractBackgroundWidget {
                     }
                     StyledText {
                         Layout.fillWidth: true
-                        text: "Up • " + DateTime.uptime
+                        text: Translation.tr("Up • %1").arg(DateTime.uptime)
                         font.pixelSize: Appearance.font.pixelSize.smaller
                         color: Appearance.colors.colOnLayer1
                         opacity: 0.6
@@ -608,7 +608,7 @@ AbstractBackgroundWidget {
                                 }
                                 StyledText {
                                     Layout.alignment: Qt.AlignHCenter
-                                    text: "days"
+                                    text: Translation.tr("days")
                                     font.pixelSize: Appearance.font.pixelSize.smaller
                                     color: Appearance.colors.colOnPrimaryContainer
                                     opacity: 0.6
@@ -633,7 +633,7 @@ AbstractBackgroundWidget {
                                 }
                                 StyledText {
                                     Layout.alignment: Qt.AlignHCenter
-                                    text: "hours"
+                                    text: Translation.tr("hours")
                                     font.pixelSize: Appearance.font.pixelSize.smaller
                                     color: Appearance.colors.colOnPrimaryContainer
                                     opacity: 0.6
@@ -658,7 +658,7 @@ AbstractBackgroundWidget {
                                 }
                                 StyledText {
                                     Layout.alignment: Qt.AlignHCenter
-                                    text: "min"
+                                    text: Translation.tr("min")
                                     font.pixelSize: Appearance.font.pixelSize.smaller
                                     color: Appearance.colors.colOnPrimaryContainer
                                     opacity: 0.6
@@ -685,7 +685,7 @@ AbstractBackgroundWidget {
                                         font.pixelSize: Appearance.font.pixelSize.small
                                         font.weight: Font.DemiBold
                                         color: Appearance.colors.colPrimaryContainer
-                                        text: GlobalStates.screenLocked ? "Locked" : "Lock"
+                                        text: GlobalStates.screenLocked ? Translation.tr("Locked") : Translation.tr("Lock")
                                     }
                                 }
                                 MouseArea {

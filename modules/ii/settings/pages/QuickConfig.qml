@@ -537,7 +537,7 @@ ContentPage {
                                 }
                             }
                             StyledToolTip {
-                                text: "Change accent color"
+                                text: Translation.tr("Change accent color")
                             }
                         }
 
@@ -556,7 +556,7 @@ ContentPage {
                             backdrop: wallpaperImg
                             popupTitle: Translation.tr("Color scheme")
                             readonly property bool namedMode: ColorSchemes.current !== ""
-                            options: namedMode ? [{ displayName: "Material", icon: "auto_awesome", value: "" }].concat(
+                            options: namedMode ? [{ displayName: Translation.tr("Material"), icon: "auto_awesome", value: "" }].concat(
                                 ColorSchemes.schemeOptions().filter(o => o.value !== "").map(o => ({ displayName: o.displayName, icon: "palette", value: o.value }))
                             ) : [
                                 { displayName: Translation.tr("Auto"),        icon: "auto_awesome",  value: "auto" },

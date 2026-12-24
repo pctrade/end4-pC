@@ -191,7 +191,7 @@ Item {
         font.pixelSize: Appearance.font.pixelSize.large
         color: root.blendedColors.colOnLayer0
         elide: Text.ElideRight
-        text: StringUtils.cleanMusicTitle(root.player?.trackTitle) || "Untitled"
+        text: StringUtils.cleanMusicTitle(root.player?.trackTitle) || Translation.tr("Untitled")
         animateChange: true
         animationDistanceX: 6
         animationDistanceY: 0
