@@ -28,7 +28,7 @@ StyledOverlayWidget {
 
                 BigRecorderButton {
                     materialSymbol: "screenshot_region"
-                    name: "Screenshot region"
+                    name: Translation.tr("Screenshot region")
                     onClicked: {
                         GlobalStates.overlayOpen = false;
                         Quickshell.execDetached(["qs", "-p", Quickshell.shellPath(""), "ipc", "call", "region", "screenshot"]);
@@ -37,7 +37,7 @@ StyledOverlayWidget {
 
                 BigRecorderButton {
                     materialSymbol: "photo_camera"
-                    name: "Screenshot"
+                    name: Translation.tr("Screenshot")
                     onClicked: {
                         GlobalStates.overlayOpen = false;
                         Quickshell.execDetached(["bash", "-c", "grim - | wl-copy --type image/png"]);
@@ -46,7 +46,7 @@ StyledOverlayWidget {
 
                 BigRecorderButton {
                     materialSymbol: "screen_record"
-                    name: "Record region"
+                    name: Translation.tr("Record region")
                     onClicked: {
                         GlobalStates.overlayOpen = false;
                         Quickshell.execDetached(["qs", "-p", Quickshell.shellPath(""), "ipc", "call", "region", "recordWithSound"]);
@@ -55,7 +55,7 @@ StyledOverlayWidget {
                 
                 BigRecorderButton {
                     materialSymbol: "capture"
-                    name: "Record screen"
+                    name: Translation.tr("Record screen")
                     onClicked: {
                         GlobalStates.overlayOpen = false;
                         Quickshell.execDetached([Directories.recordScriptPath, "--fullscreen", "--sound"]);

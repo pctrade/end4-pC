@@ -361,7 +361,7 @@ ApplicationWindow {
                         Layout.fillWidth: true
 
                         ContentSubsection {
-                            title: "Weeb"
+                            title: Translation.tr("Weeb")
 
                             ConfigSelectionArray {
                                 currentValue: Config.options.policies.weeb

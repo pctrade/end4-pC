@@ -85,7 +85,7 @@ Item {
     readonly property int columns: Math.max(2, Math.round(width / 340))
 
     readonly property var barPositions: [Translation.tr("Top"), Translation.tr("Bottom"), Translation.tr("Left"), Translation.tr("Right")]
-    readonly property var barStyles: ["Hug", "Float", "Islands", "M3", "M3 Hug", "Panel", "Split Hug"]
+    readonly property var barStyles: [Translation.tr("Hug"), Translation.tr("Float"), Translation.tr("Islands"), Translation.tr("M3"), Translation.tr("M3 Hug"), Translation.tr("Panel"), Translation.tr("Split Hug")]
 
     function summaryOf(data) {
         const bar = data?.bar ?? {};

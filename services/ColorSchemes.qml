@@ -29,13 +29,13 @@ Singleton {
     function materialPreview() {
         const colors = Appearance.colors
         return [
-            { value: "primary", color: colors.colPrimary, displayName: "Primary" },
-            { value: "secondary", color: colors.colSecondary, displayName: "Secondary" },
-            { value: "tertiary", color: colors.colTertiary, displayName: "Tertiary" },
-            { value: "primaryContainer", color: colors.colPrimaryContainer, displayName: "Primary container" },
-            { value: "secondaryContainer", color: colors.colSecondaryContainer, displayName: "Secondary container" },
-            { value: "tertiaryContainer", color: colors.colTertiaryContainer, displayName: "Tertiary container" },
-            { value: "error", color: colors.colError, displayName: "Error" }
+            { value: "primary", color: colors.colPrimary, displayName: Translation.tr("Primary") },
+            { value: "secondary", color: colors.colSecondary, displayName: Translation.tr("Secondary") },
+            { value: "tertiary", color: colors.colTertiary, displayName: Translation.tr("Tertiary") },
+            { value: "primaryContainer", color: colors.colPrimaryContainer, displayName: Translation.tr("Primary container") },
+            { value: "secondaryContainer", color: colors.colSecondaryContainer, displayName: Translation.tr("Secondary container") },
+            { value: "tertiaryContainer", color: colors.colTertiaryContainer, displayName: Translation.tr("Tertiary container") },
+            { value: "error", color: colors.colError, displayName: Translation.tr("Error") }
         ]
     }
 

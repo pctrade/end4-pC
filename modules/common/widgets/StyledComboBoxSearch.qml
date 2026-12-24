@@ -298,7 +298,7 @@ ComboBox {
                         id: searchField
                         ContextMenu.menu: StyledTextEditMenu { editor: searchField }
                         Layout.fillWidth: true
-                        placeholderText: "Search..."
+                        placeholderText: Translation.tr("Search...")
                         placeholderTextColor: root.colSearchHint
                         color: root.colOnSearch
                         background: null
