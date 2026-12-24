@@ -213,7 +213,7 @@ Item {
 
                 StyledText {
                     Layout.fillWidth: true
-                    text: StringUtils.cleanMusicTitle(root.trackTitle) || "Untitled"
+                    text: StringUtils.cleanMusicTitle(root.trackTitle) || Translation.tr("Untitled")
                     font.pixelSize: Appearance.font.pixelSize.normal - 4
                     color: root.blendedColors.colOnLayer0
                     elide: Text.ElideRight

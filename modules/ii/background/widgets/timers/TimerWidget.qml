@@ -124,7 +124,7 @@ AbstractBackgroundWidget {
         TimerCard {
             icon: TimerService.pomodoroBreak ? "coffee" : "visibility"
             value: TimerService.formatSeconds(TimerService.pomodoroSecondsLeft)
-            label: TimerService.pomodoroBreak ? "Break" : "Focus"
+            label: TimerService.pomodoroBreak ? Translation.tr("Break") : Translation.tr("Focus")
             running: TimerService.pomodoroRunning
             bgColor: Appearance.colors.colTertiaryContainer
             shapeColor: Appearance.colors.colTertiary
@@ -137,7 +137,7 @@ AbstractBackgroundWidget {
         TimerCard {
             icon: "timer"
             value: TimerService.formatSeconds(TimerService.stopwatchTime / 100)
-            label: "Stopwatch"
+            label: Translation.tr("Stopwatch")
             running: TimerService.stopwatchRunning
             shape: MaterialShape.Shape.Sunny
             bgColor: Appearance.colors.colSecondaryContainer
@@ -150,7 +150,7 @@ AbstractBackgroundWidget {
         TimerCard {
             icon: "hourglass_top"
             value: TimerService.formatSeconds(TimerService.countdownSecondsLeft)
-            label: "Countdown"
+            label: Translation.tr("Countdown")
             running: TimerService.countdownRunning
             shape: MaterialShape.Shape.Bun
             onToggle: () => TimerService.toggleCountdown()

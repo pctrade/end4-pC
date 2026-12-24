@@ -48,7 +48,7 @@ AbstractBackgroundWidget {
             root.queueDone++
             if (exitCode !== 0) {
                 root.dropStatus = "error"
-                root.statusMessage = "Failed: " + inputPath.replace(/.*\//, "")
+                root.statusMessage = Translation.tr("Failed: %1").arg(inputPath.replace(/.*\//, ""))
                 root.fileQueue = []
                 root.queueTotal = 0
                 root.queueDone = 0
@@ -56,13 +56,13 @@ AbstractBackgroundWidget {
                 return
             }
             if (root.fileQueue.length > 0) {
-                root.statusMessage = "Converting " + root.queueDone + " / " + root.queueTotal + "..."
+                root.statusMessage = Translation.tr("Converting %1 / %2...").arg(root.queueDone).arg(root.queueTotal)
                 processNext()
             } else {
                 root.dropStatus = "done"
                 root.statusMessage = root.queueTotal === 1
-                    ? "Saved: " + outputPath.replace(/.*\//, "")
-                    : root.queueTotal + " files converted"
+                    ? Translation.tr("Saved: %1").arg(outputPath.replace(/.*\//, ""))
+                    : Translation.tr("%1 files converted").arg(root.queueTotal)
                 root.queueTotal = 0
                 root.queueDone = 0
                 resetTimer.start()
@@ -77,11 +77,11 @@ AbstractBackgroundWidget {
             if (exitCode === 0) {
                 root.dropStatus = "done"
                 root.statusMessage = root.batchPaths.length === 1
-                    ? "Saved: " + outputPath.replace(/.*\//, "")
-                    : root.batchPaths.length + " pages → " + outputPath.replace(/.*\//, "")
+                    ? Translation.tr("Saved: %1").arg(outputPath.replace(/.*\//, ""))
+                    : Translation.tr("%1 pages → %2").arg(root.batchPaths.length).arg(outputPath.replace(/.*\//, ""))
             } else {
                 root.dropStatus = "error"
-                root.statusMessage = "PDF failed.\nIs ImageMagick installed?"
+                root.statusMessage = Translation.tr("PDF failed.\nIs ImageMagick installed?")
             }
             root.batchPaths = []
             resetTimer.start()
@@ -113,7 +113,7 @@ AbstractBackgroundWidget {
         }
         if (valid.length === 0) {
             root.dropStatus = "error"
-            root.statusMessage = "No supported files dropped."
+            root.statusMessage = Translation.tr("No supported files dropped.")
             resetTimer.start()
             return
         }
@@ -123,8 +123,8 @@ AbstractBackgroundWidget {
         if (root.selectedFormat === "pdf") {
             root.batchPaths = valid
             root.statusMessage = valid.length === 1
-                ? "Converting to PDF..."
-                : "Merging " + valid.length + " images into PDF..."
+                ? Translation.tr("Converting to PDF...")
+                : Translation.tr("Merging %1 images into PDF...").arg(valid.length)
             var outPdf = valid[0].replace(/\.[^/.]+$/, "") + (valid.length > 1 ? "_merged" : "_converted") + ".pdf"
             pdfMaker.outputPath = outPdf
             pdfMaker.command = ["convert"].concat(valid).concat([outPdf])
@@ -135,7 +135,7 @@ AbstractBackgroundWidget {
         root.fileQueue  = valid.slice(1)
         root.queueTotal = valid.length
         root.queueDone  = 0
-        root.statusMessage = valid.length > 1 ? "Converting 0 / " + valid.length + "..." : "Converting..."
+        root.statusMessage = valid.length > 1 ? Translation.tr("Converting %1 / %2...").arg(0).arg(valid.length) : Translation.tr("Converting...")
         converter.inputPath  = valid[0]
         converter.outputPath = valid[0].replace(/\.[^/.]+$/, "") + "_converted." + root.selectedFormat
         converter.running = true
@@ -249,8 +249,8 @@ AbstractBackgroundWidget {
                     opacity: root.dropStatus === "idle" ? 0.6 : 1.0
                     text: {
                         switch (root.dropStatus) {
-                            case "idle":       return "Drop image(s) here\nto convert to ." + root.selectedFormat.toUpperCase()
-                            case "hover":      return "Release to convert to ." + root.selectedFormat.toUpperCase()
+                            case "idle":       return Translation.tr("Drop image(s) here\nto convert to .%1").arg(root.selectedFormat.toUpperCase())
+                            case "hover":      return Translation.tr("Release to convert to .%1").arg(root.selectedFormat.toUpperCase())
                             case "converting": return root.statusMessage
                             case "done":       return root.statusMessage
                             case "error":      return root.statusMessage
@@ -276,7 +276,7 @@ AbstractBackgroundWidget {
                             root.enqueueFiles(drop.urls)
                         } else {
                             root.dropStatus = "error"
-                            root.statusMessage = "Could not read file path."
+                            root.statusMessage = Translation.tr("Could not read file path.")
                             resetTimer.start()
                         }
                     }
@@ -289,7 +289,7 @@ AbstractBackgroundWidget {
 
                 StyledText {
                     Layout.leftMargin: 3
-                    text: "Convert to:"
+                    text: Translation.tr("Convert to:")
                     font.pixelSize: Appearance.font.pixelSize.small
                     color: Appearance.colors.colOnLayer1
                     opacity: 0.7

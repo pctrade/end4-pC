@@ -85,10 +85,16 @@ Singleton {
         }
     }
 
+    function cityNameFor(tz) {
+        const parts = tz.split("/")
+        const rawCity = (parts[parts.length - 1] ?? tz).replace(/_/g, " ")
+        return Translation.tr(rawCity)
+    }
+
     function labelFor(tz) {
         const parts = tz.split("/")
-        const city = (parts[parts.length - 1] ?? tz).replace(/_/g, " ")
-        const region = parts[0] ?? ""
+        const city = root.cityNameFor(tz)
+        const region = parts[0] ? Translation.tr(parts[0]) : ""
         return region ? `${city} (${region})` : city
     }
 
@@ -238,7 +244,7 @@ Singleton {
 
     readonly property var entries: root.timezones.map((tz, i) => ({
         tz: tz,
-        name: root.labelFor(tz).split(" (")[0],
+        name: root.cityNameFor(tz),
         time: root.timeStringFor(i),
         offset: root.offsetLabelFor(i),
         isDay: root.isDaytimeFor(i)

@@ -118,7 +118,7 @@ DashboardCard {
                     color: Appearance.colors.colOnLayer1
                 }
                 StyledText {
-                    text: ColorSchemes.currentData?.name ?? "Material"
+                    text: ColorSchemes.currentData?.name ?? Translation.tr("Material")
                     font.pixelSize: Appearance.font.pixelSize.smaller
                     color: Appearance.colors.colSubtext
                 }
