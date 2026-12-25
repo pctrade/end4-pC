@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Io
 import qs.modules.common
 import qs.modules.common.functions
 import qs.services
@@ -17,47 +18,91 @@ Singleton {
     readonly property string idleConfiguratorScriptPath: Quickshell.shellPath("scripts/hyprland/hypridleconfigurator.py")
     readonly property string hypridlePath: FileUtils.trimFileProtocol(`${Directories.config}/hypr/hypridle.conf`)
 
+    // Every edit rewrites the whole overrides file, so they run one at a time:
+    // parallel runs would undo each other. Values changed while an edit is running
+    // are merged into the next one, where the last value of a key wins.
+    property var pendingJobs: []
+
+    function queueEdits(edits) {
+        if (Object.keys(edits).length === 0) return
+        const last = root.pendingJobs[root.pendingJobs.length - 1]
+        if (last?.edits) Object.assign(last.edits, edits)
+        else root.pendingJobs.push({ edits: Object.assign({}, edits) })
+        root.runNextJob()
+    }
+
+    function queueCommand(command) {
+        root.pendingJobs.push({ command: command })
+        root.runNextJob()
+    }
+
+    function runNextJob() {
+        if (jobProc.running || root.pendingJobs.length === 0) return
+        const job = root.pendingJobs.shift()
+        jobProc.command = job.command ?? root.editCommand(job.edits)
+        jobProc.running = true
+    }
+
+    // A null value removes the override
+    function editCommand(edits) {
+        let args = ["python3", root.configuratorScriptPath, "--file", root.shellOverridesPath]
+        for (let key in edits) {
+            if (edits[key] === null) args.push("--reset", key)
+            else args.push("--set", key, edits[key])
+        }
+        return args
+    }
+
+    Process {
+        id: jobProc
+        onRunningChanged: if (!running) Qt.callLater(root.runNextJob)
+    }
+
+    property var pendingIdle: null
+
     function setIdle(lock: int, screenOff: int, suspend: int) {
-        Quickshell.execDetached([
-            "python3", root.idleConfiguratorScriptPath,
+        root.pendingIdle = [lock, screenOff, suspend].map(String)
+        root.runNextIdle()
+    }
+
+    function runNextIdle() {
+        if (idleProc.running || root.pendingIdle === null) return
+        const [lock, screenOff, suspend] = root.pendingIdle
+        root.pendingIdle = null
+        idleProc.command = [
+            "bash", "-c", 'python3 "$@"; pkill -x hypridle; sleep 0.3; setsid -f hypridle >/dev/null 2>&1', "idle",
+            root.idleConfiguratorScriptPath,
             "--file", root.hypridlePath,
-            "--lock", String(lock),
-            "--screen-off", String(screenOff),
-            "--suspend", String(suspend)
-        ])
-        Quickshell.execDetached(["bash", "-c", "pkill -x hypridle; sleep 0.3; setsid -f hypridle >/dev/null 2>&1"])
+            "--lock", lock,
+            "--screen-off", screenOff,
+            "--suspend", suspend
+        ]
+        idleProc.running = true
+    }
+
+    Process {
+        id: idleProc
+        onRunningChanged: if (!running) Qt.callLater(root.runNextIdle)
     }
 
     function set(key: string, value: var) {
-        Quickshell.execDetached([
-            "python3", root.configuratorScriptPath,
-            "--file", root.shellOverridesPath,
-            "--set", key, String(value)
-        ])
+        root.queueEdits({ [key]: String(value) })
     }
 
     function setMany(entries: var) {
-        let args = ["python3", root.configuratorScriptPath, "--file", root.shellOverridesPath]
-        for (let key in entries) {
-            args.push("--set", key, String(entries[key]))
-        }
-        Quickshell.execDetached(args)
+        const edits = {}
+        for (let key in entries) edits[key] = String(entries[key])
+        root.queueEdits(edits)
     }
 
     function reset(key: string) {
-        Quickshell.execDetached([
-            "python3", root.configuratorScriptPath,
-            "--file", root.shellOverridesPath,
-            "--reset", key
-        ])
+        root.queueEdits({ [key]: null })
     }
 
     function resetMany(keys: list<string>) {
-        let args = ["python3", root.configuratorScriptPath, "--file", root.shellOverridesPath]
-        for (let i = 0; i < keys.length; i++) {
-            args.push("--reset", keys[i])
-        }
-        Quickshell.execDetached(args)
+        const edits = {}
+        for (let i = 0; i < keys.length; i++) edits[keys[i]] = null
+        root.queueEdits(edits)
     }
 
     readonly property string borderActiveKey: "general:col:active_border"
@@ -98,11 +143,12 @@ Singleton {
     }
 
     function setAnimPreset(preset: string) {
-        Quickshell.execDetached([
+        root.queueCommand([
             "python3", root.configuratorScriptPath,
             "--anim-preset", preset,
             "--anim-file", root.animOverridesPath
         ])
+        root.queueCommand(["hyprctl", "reload"])
     }
 
     // The palette can be loaded before the config, in which case the first

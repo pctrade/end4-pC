@@ -15,8 +15,6 @@ ContentPage {
     Component.onCompleted: {
         HyprlandOptions.refresh()
         const h = Config.options.hyprland
-        // One setMany for everything: separate calls would be separate
-        // processes racing to rewrite the same overrides file.
         HyprlandConfig.setMany(Object.assign({
             "decoration:rounding":                  h.decoration.rounding,
             "decoration:blur:enabled":              h.decoration.blur.enabled ? 1 : 0,
@@ -1191,12 +1189,7 @@ ContentPage {
                     currentValue: Config.options.hyprland.animations.animation
                     onSelected: newValue => {
                         Config.options.hyprland.animations.animation = newValue
-                        saveAnimProc.command = [
-                            "python3",
-                            HyprlandConfig.configuratorScriptPath,
-                            "--anim-preset", newValue
-                        ]
-                        saveAnimProc.running = true
+                        HyprlandConfig.setAnimPreset(newValue)
                     }
                     options: [
                         { displayName: Translation.tr("Elastic"),   icon: "move_selection_right", value: "fast"   },
@@ -1234,15 +1227,6 @@ ContentPage {
                         onTriggered: copySourceButton.justCopied = false
                     }
                 }
-            }
-
-            Process {
-                id: saveAnimProc
-                onRunningChanged: if (!running) reloadAnimProc.running = true
-            }
-            Process {
-                id: reloadAnimProc
-                command: ["hyprctl", "reload"]
             }
         }
     }
