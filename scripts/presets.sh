@@ -45,6 +45,14 @@ UI_FILTER='with_entries(select(.key as $k | ["appearance","background","bar","cr
 SHARE_FILTER='with_entries(select(.key as $k | ["appearance","background","bar","calendar","crosshair","dock","interactions","launcher","light","lock","media","notifications","osd","osk","overlay","overview","panelFamily","profile","regionSelector","resources","settings","sidebar","tray","wallpaperSelector","windows","hyprland"] | index($k)))
   | if (.hyprland | type) == "object" then .hyprland |= with_entries(select(.key as $k | ["decoration","gaps","animations","general"] | index($k))) else . end'
 
+# Settings that would keep covering the preset's own wallpaper and colors when it
+# was made before they existed. Reset them for every section the preset includes.
+APPLY_BASELINE='{
+  "appearance": {"uiBackground": "themed", "palette": {"accentColor": "", "namedScheme": "", "namedSchemePrimary": "", "namedSchemeSecondary": ""}},
+  "background": {"collage": {"enable": false}, "widgets": {"glass": {"enable": false}, "sticker": {"enable": false}, "customText": {"enable": false}, "imageCard": {"enable": false}}},
+  "bar": {"widgetStyles": []}
+}'
+
 action="$1"
 shift
 
@@ -178,8 +186,21 @@ case "$action" in
         fi
         # Filter preset input before merge so blacklisted keys never overwrite local config
         tmp=$(mktemp)
-        jq "$UI_FILTER" "$preset_file" > "$tmp"
-        jq -s '.[0] * .[1] | del(._presetMeta)' "$CONFIG_FILE" "$tmp" | config_json_replace "$CONFIG_FILE"
+        if ! jq "$UI_FILTER" "$preset_file" > "$tmp" || [ ! -s "$tmp" ]; then
+            rm -f "$tmp"
+            notify-send -a "Presets" "Could not apply the preset" "${name} is not a valid preset file" || true
+            exit 1
+        fi
+        # Keep the current wallpaper when the preset points at one that is not here
+        wallpaper=$(jq -r '.background.wallpaperPath // empty' "$tmp")
+        if [ -n "$wallpaper" ] && [ ! -f "$wallpaper" ]; then
+            config_json_update "$tmp" 'del(.background.wallpaperPath)'
+            notify-send -a "Presets" "Wallpaper not found" "Keeping your current wallpaper: ${wallpaper##*/} is missing" || true
+        fi
+        jq -s --argjson baseline "$APPLY_BASELINE" '
+            .[1] as $preset
+            | .[0] * ($baseline | with_entries(select(.key as $k | $preset | has($k)))) * $preset
+            | del(._presetMeta)' "$CONFIG_FILE" "$tmp" | config_json_replace "$CONFIG_FILE"
         rm -f "$tmp"
         "$SWITCHWALL" --noswitch
         ;;
