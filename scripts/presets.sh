@@ -2,7 +2,7 @@
 # presets.sh - manage shell config presets | just for fun I could have done it from quickshell directly =P
 # Usage:
 #   presets.sh --save <name> [description]
-#   presets.sh --remove <name> [--online]
+#   presets.sh --remove <name> [--online|--imported]   (keeps images still in use)
 #   presets.sh --apply <name> [--online]
 #   presets.sh --rename <name> <new_name>
 #   presets.sh --export-zip <name>
@@ -52,6 +52,44 @@ APPLY_BASELINE='{
   "background": {"collage": {"enable": false}, "widgets": {"glass": {"enable": false}, "sticker": {"enable": false}, "customText": {"enable": false}, "imageCard": {"enable": false}}},
   "bar": {"widgetStyles": []}
 }'
+
+# Every image the current config or a remaining preset points at, one per line.
+# The collage layout is JSON inside a string, so strings are parsed as well.
+# Fails when any of those files can't be read.
+referenced_images() {
+    local file
+    for file in "$CONFIG_FILE" "$LOCAL_PRESETS_DIR"/*.json "$ONLINE_PRESETS_DIR"/*.json "$IMPORTED_PRESETS_DIR"/*.json; do
+        [ -e "$file" ] || continue
+        [ -s "$file" ] || return 1
+        jq -r '[.. | strings | ., (fromjson? | .. | strings)] | .[] | sub("^file://"; "") | sub("^~/"; env.HOME + "/") | select(startswith("/"))' "$file" || return 1
+    done
+}
+
+# Presets that were removed leave a .removed marker in their image folder. Delete
+# the images nothing uses anymore and keep the rest, which a later run cleans up
+# once they stop being used.
+clean_removed_assets() {
+    local refs marker dir image
+    if ! refs=$(referenced_images 2>/dev/null); then
+        echo "Keeping the preset images: could not read every config and preset" >&2
+        return 0
+    fi
+    for marker in "$ONLINE_PRESETS_DIR"/assets/*/.removed "$IMPORTED_PRESETS_DIR"/assets/*/.removed; do
+        [ -e "$marker" ] || continue
+        dir="${marker%/.removed}"
+        # Downloaded or imported again since
+        if [ -e "${dir%/assets/*}/${dir##*/}.json" ]; then
+            rm -f "$marker"
+            continue
+        fi
+        while IFS= read -r -d '' image; do
+            grep -qxF -- "$image" <<< "$refs" || rm -f -- "$image"
+        done < <(find "$dir" -type f ! -name .removed -print0)
+        if [ -z "$(find "$dir" -type f ! -name .removed -print -quit)" ]; then
+            rm -rf -- "$dir"
+        fi
+    done
+}
 
 action="$1"
 shift
@@ -164,10 +202,9 @@ case "$action" in
         ;;
     --remove)
         rm -f "$PRESETS_DIR/${name}.json"
-        if $online; then
-            rm -rf "$ONLINE_PRESETS_DIR/assets/${name}"
-        elif $imported; then
-            rm -rf "$IMPORTED_PRESETS_DIR/assets/${name}"
+        if $online || $imported; then
+            [ -d "$PRESETS_DIR/assets/$name" ] && touch "$PRESETS_DIR/assets/$name/.removed"
+            clean_removed_assets
         fi
         ;;
     --rename)
