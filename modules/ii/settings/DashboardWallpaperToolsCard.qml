@@ -63,8 +63,9 @@ DashboardCard {
                     required property var modelData
 
                     Layout.fillWidth: true
-                    Layout.preferredWidth: 1
+                    Layout.preferredWidth: implicitWidth
                     implicitHeight: 40
+                    horizontalPadding: root.width < 250 ? 8 : 12
                     buttonRadius: 20
                     colBackground: modelData.primary ? Appearance.colors.colPrimary : Qt.rgba(1, 1, 1, 0.14)
                     colBackgroundHover: modelData.primary ? Appearance.colors.colPrimaryHover : Qt.rgba(1, 1, 1, 0.26)
@@ -77,22 +78,10 @@ DashboardCard {
                         });
                     }
 
-                    contentItem: RowLayout {
-                        spacing: 6
-
-                        Item { Layout.fillWidth: true }
-                        MaterialSymbol {
-                            text: tool.modelData.icon
-                            iconSize: 18
-                            color: tool.modelData.primary ? Appearance.colors.colOnPrimary : Appearance.colors.colOnPrimaryContainer
-                        }
-                        StyledText {
-                            text: tool.modelData.label
-                            font.pixelSize: Appearance.font.pixelSize.small
-                            font.weight: Font.Medium
-                            color: tool.modelData.primary ? Appearance.colors.colOnPrimary : Appearance.colors.colOnPrimaryContainer
-                        }
-                        Item { Layout.fillWidth: true }
+                    contentItem: DashboardPillLabel {
+                        icon: tool.modelData.icon
+                        text: tool.modelData.label
+                        color: tool.modelData.primary ? Appearance.colors.colOnPrimary : Appearance.colors.colOnPrimaryContainer
                     }
                 }
             }

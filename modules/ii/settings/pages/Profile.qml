@@ -486,7 +486,11 @@ ContentPage {
                     confirmButtonIcon: "save"
                     onConfirmClicked: {
                         Presets.save(presetNameField.value)
-                        presetNameField.value = ""
+                    }
+
+                    Connections {
+                        target: Presets
+                        function onSaved() { presetNameField.value = "" }
                     }
                 }
 

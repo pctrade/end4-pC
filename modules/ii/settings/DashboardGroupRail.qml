@@ -75,6 +75,7 @@ ColumnLayout {
                         SpringAnimation { spring: 4 * root.speed; damping: 0.22 }
                     }
 
+                    horizontalPadding: 4
                     contentItem: ColumnLayout {
                         spacing: 1
 
@@ -89,8 +90,12 @@ ColumnLayout {
                         }
 
                         StyledText {
-                            Layout.alignment: Qt.AlignHCenter
+                            Layout.fillWidth: true
                             Layout.bottomMargin: 6
+                            horizontalAlignment: Text.AlignHCenter
+                            fontSizeMode: Text.HorizontalFit
+                            minimumPixelSize: 8
+                            elide: Text.ElideRight
                             text: box.modelData.name
                             font.pixelSize: Appearance.font.pixelSize.smallest
                             font.weight: Font.DemiBold

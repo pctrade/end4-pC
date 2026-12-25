@@ -17,6 +17,7 @@ Item {
     property string source: "mine"
     property var selected: null
 
+    readonly property bool compact: width < 960
     readonly property var sources: [
         { id: "mine", name: Translation.tr("My presets"), icon: "person", model: Presets.folderModel, count: Presets.folderModel.count },
         { id: "downloaded", name: Translation.tr("Downloaded"), icon: "cloud_download", model: Presets.onlineFolderModel, count: Presets.onlineFolderModel.count },
@@ -198,8 +199,10 @@ Item {
 
                     readonly property bool active: root.source === modelData.id
 
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: implicitWidth
                     implicitHeight: 44
-                    horizontalPadding: 18
+                    horizontalPadding: root.compact ? 12 : 18
                     buttonRadius: 22
                     glass: true
                     toggled: active
@@ -212,7 +215,7 @@ Item {
                         Qt.callLater(() => { root.source = id; });
                     }
                     contentItem: RowLayout {
-                        spacing: 8
+                        spacing: root.compact ? 6 : 8
                         MaterialSymbol {
                             text: sourceButton.modelData.icon
                             iconSize: 20
@@ -220,7 +223,10 @@ Item {
                             color: sourceButton.active ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer1
                         }
                         StyledText {
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
                             text: sourceButton.modelData.name
+                            font.pixelSize: root.compact ? Appearance.font.pixelSize.smaller : Appearance.font.pixelSize.small
                             font.weight: Font.Medium
                             color: sourceButton.active ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer1
                         }
@@ -316,7 +322,10 @@ Item {
                             }
 
                             StyledText {
+                                anchors.left: parent.left
+                                anchors.right: parent.right
                                 anchors.verticalCenter: parent.verticalCenter
+                                elide: Text.ElideRight
                                 visible: saveInput.text === "" && !saveInput.activeFocus
                                 text: Translation.tr("Save current setup as…  name, description")
                                 font.pixelSize: Appearance.font.pixelSize.small
@@ -782,14 +791,16 @@ Item {
             if (newName === "" || root.selected === null || root.selected.name !== oldName) return;
             root.selected = Object.assign({}, root.selected, { name: newName });
         }
+        function onSaved() {
+            saveInput.text = "";
+            saveInput.focus = false;
+            root.pager.forceActiveFocus();
+        }
     }
 
     function saveCurrent() {
         const text = saveInput.text.trim();
         if (text === "") return;
         Presets.save(text);
-        saveInput.text = "";
-        saveInput.focus = false;
-        pager.forceActiveFocus();
     }
 }

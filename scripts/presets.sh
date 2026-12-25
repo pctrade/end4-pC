@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # presets.sh - manage shell config presets | just for fun I could have done it from quickshell directly =P
 # Usage:
-#   presets.sh --save <name> [description]
-#   presets.sh --remove <name> [--online]
+#   presets.sh --save <name> [description] [--force]   (exits 4 if it already exists)
+#   presets.sh --remove <name> [--online|--imported]   (keeps images still in use)
 #   presets.sh --apply <name> [--online]
 #   presets.sh --rename <name> <new_name>
 #   presets.sh --export-zip <name>
@@ -20,22 +20,76 @@ source "$SCRIPT_DIR/lib/config.sh"
 
 mkdir -p "$LOCAL_PRESETS_DIR" "$ONLINE_PRESETS_DIR" "$IMPORTED_PRESETS_DIR"
 
-# Blacklist: appearance.fonts (UI font families can break the layout) + General (time/battery/audio/sounds/language/workSafety) + Services (ai/networking/musicRecognition/search/screenRecord/screenSnip/updates/bar.weather) + Hyprland non-styling
-# Keep: appearance/background/bar(non-weather)/dock/lock/overview/panelFamily etc. + hyprland.decoration/gaps/animations
-# Note: apps/profile/wallpaperSelector are NOT blacklisted here (would make preset look empty) - only General+Services per Settings tabs
-BLACKLIST_FILTER='del(._presetMeta)
-  | del(.time, .battery, .audio, .sounds, .language, .workSafety)
-  | del(.ai, .networking, .musicRecognition, .search, .screenRecord, .screenSnip, .updates)
-  | del(.bar.weather)
+# A preset only carries the look of the shell. Sections are allowlisted, so commands
+# (apps.*), key and mouse bindings, input, idle, search, audio, time and account
+# settings never leave or enter the config, no matter what a preset file contains.
+# The del() list covers the settings inside those sections that are not looks:
+# actions, behavior, monitor names and personal data.
+UI_FILTER='with_entries(select(.key as $k | ["appearance","background","bar","crosshair","custom","dock","lock","notifications","osd","overlay","overview","panelFamily","profile","regionSelector","settings","sidebar","tray","wallpaperSelector","windows","hyprland"] | index($k)))
+  | if has("hyprland") then .hyprland |= with_entries(select(.key as $k | ["decoration","gaps","animations","general"] | index($k))) else . end
+  | if has("profile") then .profile |= with_entries(select(.key as $k | ["avatarPath","avatarPicture","descriptionText"] | index($k))) else . end
+  | if has("wallpaperSelector") then .wallpaperSelector |= with_entries(select(.key as $k | ["columns","showBlurBackground","showHomePath","showSearchbar"] | index($k))) else . end
   | del(.appearance.fonts)
-  | del(.profile.onlinePresets, .profile.uploadGuideSeen)
-  | del(.hyprland.input, .hyprland.autostartApps, .hyprland.general.layout)
-  | del(.dock.pinnedApps, .launcher.pinnedApps, .tray.pinnedItems)
-  | del(.sidebar.booru, .wallpaperSelector.userPath)
+  | del(.background.screenList, .background.liveWallpaper)
+  | del(.bar.weather, .bar.aiUsage, .bar.screenList, .bar.media.preferredPlayer, .bar.autoHide.showWhenPressingSuper)
+  | del(.custom.iconsPath)
+  | del(.dock.pinnedApps, .dock.ignoredAppRegexes)
+  | del(.hyprland.general.layout)
+  | del(.lock.useHyprlock, .lock.launchOnStartup, .lock.security)
+  | del(.notifications.timeout)
+  | del(.regionSelector.annotation)
+  | del(.sidebar.booru, .sidebar.football, .sidebar.translator, .sidebar.cornerOpen)
+  | del(.tray.pinnedItems)
   | walk(if type == "object" then with_entries(select(.key | test("^(.*api[-_]?key|secret|password|token|username|e-?mail)$"; "i") | not)) else . end)'
 
 SHARE_FILTER='with_entries(select(.key as $k | ["appearance","background","bar","calendar","crosshair","dock","interactions","launcher","light","lock","media","notifications","osd","osk","overlay","overview","panelFamily","profile","regionSelector","resources","settings","sidebar","tray","wallpaperSelector","windows","hyprland"] | index($k)))
   | if (.hyprland | type) == "object" then .hyprland |= with_entries(select(.key as $k | ["decoration","gaps","animations","general"] | index($k))) else . end'
+
+# Settings that would keep covering the preset's own wallpaper and colors when it
+# was made before they existed. Reset them for every section the preset includes.
+APPLY_BASELINE='{
+  "appearance": {"uiBackground": "themed", "palette": {"accentColor": "", "namedScheme": "", "namedSchemePrimary": "", "namedSchemeSecondary": ""}},
+  "background": {"collage": {"enable": false}, "widgets": {"glass": {"enable": false}, "sticker": {"enable": false}, "customText": {"enable": false}, "imageCard": {"enable": false}}},
+  "bar": {"widgetStyles": []}
+}'
+
+# Every image the current config or a remaining preset points at, one per line.
+# The collage layout is JSON inside a string, so strings are parsed as well.
+# Fails when any of those files can't be read.
+referenced_images() {
+    local file
+    for file in "$CONFIG_FILE" "$LOCAL_PRESETS_DIR"/*.json "$ONLINE_PRESETS_DIR"/*.json "$IMPORTED_PRESETS_DIR"/*.json; do
+        [ -e "$file" ] || continue
+        [ -s "$file" ] || return 1
+        jq -r '[.. | strings | ., (fromjson? | .. | strings)] | .[] | sub("^file://"; "") | sub("^~/"; env.HOME + "/") | select(startswith("/"))' "$file" || return 1
+    done
+}
+
+# Presets that were removed leave a .removed marker in their image folder. Delete
+# the images nothing uses anymore and keep the rest, which a later run cleans up
+# once they stop being used.
+clean_removed_assets() {
+    local refs marker dir image
+    if ! refs=$(referenced_images 2>/dev/null); then
+        echo "Keeping the preset images: could not read every config and preset" >&2
+        return 0
+    fi
+    for marker in "$ONLINE_PRESETS_DIR"/assets/*/.removed "$IMPORTED_PRESETS_DIR"/assets/*/.removed; do
+        [ -e "$marker" ] || continue
+        dir="${marker%/.removed}"
+        # Downloaded or imported again since
+        if [ -e "${dir%/assets/*}/${dir##*/}.json" ]; then
+            rm -f "$marker"
+            continue
+        fi
+        while IFS= read -r -d '' image; do
+            grep -qxF -- "$image" <<< "$refs" || rm -f -- "$image"
+        done < <(find "$dir" -type f ! -name .removed -print0)
+        if [ -z "$(find "$dir" -type f ! -name .removed -print -quit)" ]; then
+            rm -rf -- "$dir"
+        fi
+    done
+}
 
 action="$1"
 shift
@@ -47,6 +101,7 @@ preview=""
 origin=""
 display=""
 folder_out=false
+force=false
 while [ $# -gt 0 ]; do
     arg="$1"
     if [ "$arg" = "--online" ]; then
@@ -55,6 +110,8 @@ while [ $# -gt 0 ]; do
         imported=true
     elif [ "$arg" = "--folder" ]; then
         folder_out=true
+    elif [ "$arg" = "--force" ]; then
+        force=true
     elif [ "$arg" = "--preview" ]; then
         shift
         preview="$1"
@@ -117,7 +174,7 @@ if [ "$action" = "--import-zip" ]; then
             | tojson) catch .)
         else . end
       | del(._presetMeta) | ._presetMeta.source = "imported"
-    ' "$json_file" | jq "$BLACKLIST_FILTER" > "$IMPORTED_PRESETS_DIR/${base}.json"
+    ' "$json_file" | jq "$UI_FILTER" > "$IMPORTED_PRESETS_DIR/${base}.json"
     echo "Imported $base to $IMPORTED_PRESETS_DIR/${base}.json with assets in $asset_cache"
     trap - EXIT
     rm -rf "$tmpdir"
@@ -139,7 +196,11 @@ fi
 
 case "$action" in
     --save)
-        jq "$BLACKLIST_FILTER" "$CONFIG_FILE" > "$PRESETS_DIR/${name}.json"
+        if [ -e "$PRESETS_DIR/${name}.json" ] && ! $force; then
+            echo "Error: preset already exists: $name" >&2
+            exit 4
+        fi
+        jq "$UI_FILTER" "$CONFIG_FILE" > "$PRESETS_DIR/${name}.json"
         if [ -n "$description" ]; then
             jq --arg desc "$description" '._presetMeta = {"description": $desc}' \
                 "$PRESETS_DIR/${name}.json" > "$PRESETS_DIR/${name}.json.tmp" \
@@ -148,10 +209,9 @@ case "$action" in
         ;;
     --remove)
         rm -f "$PRESETS_DIR/${name}.json"
-        if $online; then
-            rm -rf "$ONLINE_PRESETS_DIR/assets/${name}"
-        elif $imported; then
-            rm -rf "$IMPORTED_PRESETS_DIR/assets/${name}"
+        if $online || $imported; then
+            [ -d "$PRESETS_DIR/assets/$name" ] && touch "$PRESETS_DIR/assets/$name/.removed"
+            clean_removed_assets
         fi
         ;;
     --rename)
@@ -170,8 +230,21 @@ case "$action" in
         fi
         # Filter preset input before merge so blacklisted keys never overwrite local config
         tmp=$(mktemp)
-        jq "$BLACKLIST_FILTER" "$preset_file" > "$tmp"
-        jq -s '.[0] * .[1] | del(._presetMeta)' "$CONFIG_FILE" "$tmp" | config_json_replace "$CONFIG_FILE"
+        if ! jq "$UI_FILTER" "$preset_file" > "$tmp" || [ ! -s "$tmp" ]; then
+            rm -f "$tmp"
+            notify-send -a "Presets" "Could not apply the preset" "${name} is not a valid preset file" || true
+            exit 1
+        fi
+        # Keep the current wallpaper when the preset points at one that is not here
+        wallpaper=$(jq -r '.background.wallpaperPath // empty' "$tmp")
+        if [ -n "$wallpaper" ] && [ ! -f "$wallpaper" ]; then
+            config_json_update "$tmp" 'del(.background.wallpaperPath)'
+            notify-send -a "Presets" "Wallpaper not found" "Keeping your current wallpaper: ${wallpaper##*/} is missing" || true
+        fi
+        jq -s --argjson baseline "$APPLY_BASELINE" '
+            .[1] as $preset
+            | .[0] * ($baseline | with_entries(select(.key as $k | $preset | has($k)))) * $preset
+            | del(._presetMeta)' "$CONFIG_FILE" "$tmp" | config_json_replace "$CONFIG_FILE"
         rm -f "$tmp"
         "$SWITCHWALL" --noswitch
         ;;
@@ -198,7 +271,7 @@ case "$action" in
         trap 'rm -rf "$tmpdir"' EXIT
         # Use filtered preset for export
         filtered="$tmpdir/${name}.json"
-        jq "$BLACKLIST_FILTER | $SHARE_FILTER" "$preset_file" > "$filtered"
+        jq "$UI_FILTER | $SHARE_FILTER" "$preset_file" > "$filtered"
         # Build meta.json + collect all image assets like online presets (ahri/meta.json)
         collect_asset() {
             local src="$1"; local key="$2"

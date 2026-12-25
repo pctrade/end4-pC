@@ -303,4 +303,9 @@ Item {
             }
         }
     }
+
+    SettingsDialogs {
+        anchors.fill: parent
+        scrimRadius: root.parent?.radius ?? 0
+    }
 }

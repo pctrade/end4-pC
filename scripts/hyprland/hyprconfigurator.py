@@ -1,5 +1,6 @@
 #!/usr/bin/env -S /bin/sh -c "source $(eval echo $ILLOGICAL_IMPULSE_VIRTUAL_ENV)/bin/activate&&exec python -E \"$0\" \"$@\""
 import argparse
+import json
 import os
 import re
 import tempfile
@@ -181,6 +182,44 @@ def edit_lua(file_path, set_pairs, reset_keys):
     write_atomic(file_path, "".join(new_lines))
 
 
+def read_lines(file_path):
+    try:
+        with open(file_path) as f:
+            return f.readlines()
+    except FileNotFoundError:
+        return []
+
+
+def find_line(lines, key):
+    marker = make_marker(key)
+    return next((line for line in lines if marker in line), None)
+
+
+def stash_keys(file_path, stash_path, set_pairs):
+    """Remember what the file says about these keys before they are overridden."""
+    if os.path.exists(stash_path):
+        return
+    lines = read_lines(file_path)
+    write_atomic(stash_path, json.dumps(
+        {k: {"before": find_line(lines, k), "during": to_lua_line(k, v)} for k, v in set_pairs}, indent=2))
+
+
+def restore_keys(file_path, stash_path):
+    """Put the stashed lines back, except for keys that were changed since."""
+    try:
+        with open(stash_path) as f:
+            stash = json.load(f)
+    except FileNotFoundError:
+        return
+    lines = read_lines(file_path)
+    for entry in stash.values():
+        if entry["during"] in lines:
+            index = lines.index(entry["during"])
+            lines[index:index + 1] = [entry["before"]] if entry["before"] else []
+    write_atomic(file_path, "".join(lines))
+    os.remove(stash_path)
+
+
 def save_preset(anim_file, preset_name):
     content = ANIM_PRESETS.get(preset_name)
     if not content:
@@ -197,6 +236,8 @@ if __name__ == "__main__":
     p.add_argument("--reset", action="append", metavar="KEY")
     p.add_argument("--anim-preset", metavar="PRESET")
     p.add_argument("--anim-file", default="~/.config/hypr/hyprland/shellOverrides/animations.lua")
+    p.add_argument("--stash", metavar="FILE", help="save the current values of the --set keys to FILE first")
+    p.add_argument("--restore", metavar="FILE", help="restore the values saved with --stash")
     args = p.parse_args()
 
     if args.anim_preset:
@@ -211,7 +252,12 @@ if __name__ == "__main__":
         else:
             set_pairs.append((k, v))
 
-    if set_pairs or reset_keys:
+    if args.stash:
+        stash_keys(os.path.expanduser(args.file), os.path.expanduser(args.stash), set_pairs)
+
+    if args.restore:
+        restore_keys(os.path.expanduser(args.file), os.path.expanduser(args.restore))
+    elif set_pairs or reset_keys:
         edit_lua(os.path.expanduser(args.file), set_pairs, reset_keys)
     elif not args.anim_preset:
         print("Error: specify --set, --reset, or --anim-preset")

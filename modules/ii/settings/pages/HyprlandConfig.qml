@@ -15,9 +15,7 @@ ContentPage {
     Component.onCompleted: {
         HyprlandOptions.refresh()
         const h = Config.options.hyprland
-        // One setMany for everything: separate calls would be separate
-        // processes racing to rewrite the same overrides file.
-        HyprlandConfig.setMany(Object.assign({
+        const values = Object.assign({
             "decoration:rounding":                  h.decoration.rounding,
             "decoration:blur:enabled":              h.decoration.blur.enabled ? 1 : 0,
             "decoration:blur:size":                 h.decoration.blur.size,
@@ -39,7 +37,12 @@ ContentPage {
             "input:touchpad:clickfinger_behavior":  h.input.touchpad.clickfingerBehavior ? 1 : 0,
             "input:touchpad:scroll_factor":         h.input.touchpad.scrollFactor,
             "misc:focus_on_activate":               h.misc.focusOnActivate ? 1 : 0
-        }, HyprlandConfig.borderColorEntries()))
+        }, HyprlandConfig.borderColorEntries())
+        // Game mode owns these until it is turned off
+        if (HyprlandConfig.gameMode) {
+            for (const key in HyprlandConfig.gameModeValues) delete values[key]
+        }
+        HyprlandConfig.setMany(values)
     }
     MonitorConfigOption { id: monitorConfig }
 
@@ -1191,12 +1194,7 @@ ContentPage {
                     currentValue: Config.options.hyprland.animations.animation
                     onSelected: newValue => {
                         Config.options.hyprland.animations.animation = newValue
-                        saveAnimProc.command = [
-                            "python3",
-                            HyprlandConfig.configuratorScriptPath,
-                            "--anim-preset", newValue
-                        ]
-                        saveAnimProc.running = true
+                        HyprlandConfig.setAnimPreset(newValue)
                     }
                     options: [
                         { displayName: Translation.tr("Elastic"),   icon: "move_selection_right", value: "fast"   },
@@ -1234,15 +1232,6 @@ ContentPage {
                         onTriggered: copySourceButton.justCopied = false
                     }
                 }
-            }
-
-            Process {
-                id: saveAnimProc
-                onRunningChanged: if (!running) reloadAnimProc.running = true
-            }
-            Process {
-                id: reloadAnimProc
-                command: ["hyprctl", "reload"]
             }
         }
     }

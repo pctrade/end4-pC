@@ -511,7 +511,7 @@ Singleton {
             () => root.hypr.animations.animation,
             value => {
                 root.hypr.animations.animation = value;
-                Quickshell.execDetached(["python3", HyprlandConfig.configuratorScriptPath, "--anim-preset", value]);
+                HyprlandConfig.setAnimPreset(value);
             },
             [
                 { displayName: Translation.tr("Elastic"),   icon: "move_selection_right", value: "fast"   },

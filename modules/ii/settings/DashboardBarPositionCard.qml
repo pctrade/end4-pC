@@ -118,7 +118,7 @@ DashboardCard {
                     readonly property bool selected: root.current === modelData.value
 
                     Layout.fillWidth: true
-                    Layout.preferredWidth: 1
+                    Layout.preferredWidth: implicitWidth
                     implicitHeight: 40
                     buttonRadius: 20
                     colBackground: selected ? Appearance.colors.colSecondary : Qt.rgba(1, 1, 1, 0.12)
@@ -129,21 +129,13 @@ DashboardCard {
                         Qt.callLater(() => root.control.set(value));
                     }
 
-                    contentItem: RowLayout {
+                    contentItem: DashboardPillLabel {
+                        icon: option.modelData.icon
+                        iconSize: 16
                         spacing: 4
-                        Item { Layout.fillWidth: true }
-                        MaterialSymbol {
-                            text: option.modelData.icon
-                            iconSize: 16
-                            color: option.selected ? Appearance.colors.colOnSecondary : Appearance.colors.colOnSecondaryContainer
-                        }
-                        StyledText {
-                            text: option.modelData.displayName
-                            font.pixelSize: Appearance.font.pixelSize.smaller
-                            font.weight: Font.Medium
-                            color: option.selected ? Appearance.colors.colOnSecondary : Appearance.colors.colOnSecondaryContainer
-                        }
-                        Item { Layout.fillWidth: true }
+                        pixelSize: Appearance.font.pixelSize.smaller
+                        text: option.modelData.displayName
+                        color: option.selected ? Appearance.colors.colOnSecondary : Appearance.colors.colOnSecondaryContainer
                     }
                 }
             }

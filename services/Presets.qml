@@ -16,25 +16,42 @@ Singleton {
     property alias onlineFolderModel: onlinePresetsFolderModel
     property alias importedFolderModel: importedPresetsFolderModel
 
+    readonly property string localDir: Directories.userPresetsPath
+    readonly property string onlineDir: `${Quickshell.env("HOME")}/.cache/quickshell/presets`
+    readonly property string importedDir: `${Quickshell.env("HOME")}/.cache/quickshell/presets_imported`
+
     signal renamed(string oldName, string newName)
+    signal saved()
+
+    // FolderListModel falls back to the working directory when its folder does
+    // not exist yet, so the folders are created first and then listed again.
+    Process {
+        running: true
+        command: ["mkdir", "-p", root.localDir, root.onlineDir, root.importedDir]
+        onExited: {
+            root.refresh()
+            root.refreshOnline()
+            root.refreshImported()
+        }
+    }
 
     FolderListModel {
         id: presetsFolderModel
-        folder: Qt.resolvedUrl(Directories.userPresetsPath)
+        folder: Qt.resolvedUrl(root.localDir)
         showDirs: false
         nameFilters: ["*.json"]
     }
 
     FolderListModel {
         id: onlinePresetsFolderModel
-        folder: Qt.resolvedUrl(`${Quickshell.env("HOME")}/.cache/quickshell/presets`)
+        folder: Qt.resolvedUrl(root.onlineDir)
         showDirs: false
         nameFilters: ["*.json"]
     }
 
     FolderListModel {
         id: importedPresetsFolderModel
-        folder: Qt.resolvedUrl(`${Quickshell.env("HOME")}/.cache/quickshell/presets_imported`)
+        folder: Qt.resolvedUrl(root.importedDir)
         showDirs: false
         nameFilters: ["*.json"]
     }
@@ -54,26 +71,32 @@ Singleton {
     }
 
     function refresh() {
-        const current = presetsFolderModel.folder
         presetsFolderModel.folder = ""
-        presetsFolderModel.folder = current
+        presetsFolderModel.folder = Qt.resolvedUrl(root.localDir)
     }
 
     function refreshOnline() {
-        const current = onlinePresetsFolderModel.folder
         onlinePresetsFolderModel.folder = ""
-        onlinePresetsFolderModel.folder = current
+        onlinePresetsFolderModel.folder = Qt.resolvedUrl(root.onlineDir)
     }
 
     function refreshImported() {
-        const current = importedPresetsFolderModel.folder
         importedPresetsFolderModel.folder = ""
-        importedPresetsFolderModel.folder = current
+        importedPresetsFolderModel.folder = Qt.resolvedUrl(root.importedDir)
     }
 
     Process {
         id: saveProc
-        onExited: root.refresh()
+        property string name: ""
+        property string description: ""
+        onExited: code => {
+            if (code === 4) {
+                root.overwriteName = saveProc.name
+                return
+            }
+            root.refresh()
+            if (code === 0) root.saved()
+        }
     }
 
     Process {
@@ -358,8 +381,31 @@ Singleton {
         name = name.replace(/\s/g, "_")
         if (name.length === 0) return
 
+        if (saveProc.running) return
+        saveProc.name = name
+        saveProc.description = description
         saveProc.command = ["bash", Directories.presetsScriptPath, "--save", name, description]
         saveProc.running = true
+    }
+
+    // Set while asking whether to replace the preset that already has this name
+    property string overwriteName: ""
+
+    function confirmOverwrite() {
+        saveProc.command = ["bash", Directories.presetsScriptPath, "--save", saveProc.name, saveProc.description, "--force"]
+        saveProc.running = true
+        root.overwriteName = ""
+    }
+
+    function cancelOverwrite() {
+        root.overwriteName = ""
+    }
+
+    Connections {
+        target: GlobalStates
+        function onSettingsOpenChanged() {
+            if (!GlobalStates.settingsOpen) root.cancelOverwrite()
+        }
     }
 
     function apply(name) {
@@ -409,7 +455,7 @@ Singleton {
 
     function overwrite(name) {
         // Overwrite with same name (presets.sh --save filters General+Services)
-        overwriteProc.command = ["bash", Directories.presetsScriptPath, "--save", name]
+        overwriteProc.command = ["bash", Directories.presetsScriptPath, "--save", name, "--force"]
         overwriteProc.running = true
     }
 

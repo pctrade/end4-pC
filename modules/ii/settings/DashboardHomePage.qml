@@ -702,23 +702,28 @@ Item {
                             }
 
                             ColumnLayout {
+                                Layout.fillWidth: true
                                 spacing: 0
 
                                 StyledText {
+                                    Layout.fillWidth: true
+                                    fontSizeMode: Text.HorizontalFit
+                                    minimumPixelSize: 13
+                                    elide: Text.ElideRight
                                     text: !Updates.available ? Translation.tr("Updates") : Updates.count > 0 ? Updates.count + " " + Translation.tr("updates available") : Translation.tr("System up to date")
                                     font.pixelSize: Appearance.font.pixelSize.larger
                                     font.weight: Font.DemiBold
                                     color: Appearance.colors.colOnTertiaryContainer
                                 }
                                 StyledText {
+                                    Layout.fillWidth: true
+                                    elide: Text.ElideRight
                                     text: !Updates.available ? Translation.tr("Update check unavailable") : Updates.checking ? Translation.tr("Checking...") : Translation.tr("Pacman + AUR")
                                     font.pixelSize: Appearance.font.pixelSize.smaller
                                     color: Appearance.colors.colOnTertiaryContainer
                                     opacity: 0.75
                                 }
                             }
-
-                            Item { Layout.fillWidth: true }
 
                             RippleButton {
                                 Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
@@ -752,20 +757,10 @@ Item {
                                 colBackgroundHover: Appearance.colors.colTertiary
                                 colRipple: Qt.rgba(1, 1, 1, 0.3)
                                 downAction: () => DotsUpdater.runSystemUpdate()
-                                contentItem: RowLayout {
-                                    spacing: 6
-                                    Item { Layout.fillWidth: true }
-                                    MaterialSymbol {
-                                        text: "system_update_alt"
-                                        iconSize: 18
-                                        color: Appearance.colors.colOnTertiary
-                                    }
-                                    StyledText {
-                                        text: Translation.tr("Update system")
-                                        font.weight: Font.Medium
-                                        color: Appearance.colors.colOnTertiary
-                                    }
-                                    Item { Layout.fillWidth: true }
+                                contentItem: DashboardPillLabel {
+                                    icon: "system_update_alt"
+                                    text: Translation.tr("Update system")
+                                    color: Appearance.colors.colOnTertiary
                                 }
                             }
 
@@ -775,21 +770,11 @@ Item {
                                 buttonRadius: 19
                                 colBackground: Qt.rgba(1, 1, 1, 0.12)
                                 colBackgroundHover: Qt.rgba(1, 1, 1, 0.22)
-                                downAction: () => DotsUpdater.runUpdateDots()
-                                contentItem: RowLayout {
-                                    spacing: 6
-                                    Item { Layout.fillWidth: true }
-                                    MaterialSymbol {
-                                        text: "deployed_code_update"
-                                        iconSize: 18
-                                        color: Appearance.colors.colOnTertiaryContainer
-                                    }
-                                    StyledText {
-                                        text: Translation.tr("Update Dots")
-                                        font.weight: Font.Medium
-                                        color: Appearance.colors.colOnTertiaryContainer
-                                    }
-                                    Item { Layout.fillWidth: true }
+                                downAction: () => DotsUpdater.askUpdateDots()
+                                contentItem: DashboardPillLabel {
+                                    icon: "deployed_code_update"
+                                    text: Translation.tr("Update Dots")
+                                    color: Appearance.colors.colOnTertiaryContainer
                                 }
                             }
                         }

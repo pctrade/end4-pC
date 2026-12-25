@@ -86,7 +86,7 @@ DashboardCard {
                     Layout.fillWidth: true
                     Layout.preferredWidth: implicitWidth
                     implicitHeight: 44
-                    horizontalPadding: 20
+                    horizontalPadding: 12
                     buttonRadius: 22
                     colBackground: selected ? Appearance.colors.colTertiary : Qt.rgba(1, 1, 1, 0.12)
                     colBackgroundHover: selected ? Appearance.colors.colTertiary : Qt.rgba(1, 1, 1, 0.22)
@@ -96,28 +96,11 @@ DashboardCard {
                         Qt.callLater(() => root.control.set(value));
                     }
 
-                    contentItem: Item {
-                        implicitWidth: optionRow.implicitWidth
-                        implicitHeight: optionRow.implicitHeight
-
-                        RowLayout {
-                            id: optionRow
-                            anchors.centerIn: parent
-                            spacing: 6
-
-                            MaterialSymbol {
-                                text: option.modelData.icon ?? ""
-                                iconSize: 18
-                                fill: option.selected ? 1 : 0
-                                color: option.selected ? Appearance.colors.colOnTertiary : Appearance.colors.colOnTertiaryContainer
-                            }
-                            StyledText {
-                                text: option.modelData.displayName
-                                font.pixelSize: Appearance.font.pixelSize.small
-                                font.weight: Font.Medium
-                                color: option.selected ? Appearance.colors.colOnTertiary : Appearance.colors.colOnTertiaryContainer
-                            }
-                        }
+                    contentItem: DashboardPillLabel {
+                        icon: option.modelData.icon ?? ""
+                        iconFill: option.selected ? 1 : 0
+                        text: option.modelData.displayName
+                        color: option.selected ? Appearance.colors.colOnTertiary : Appearance.colors.colOnTertiaryContainer
                     }
                 }
             }

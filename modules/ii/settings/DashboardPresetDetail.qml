@@ -124,6 +124,8 @@ Item {
         if (preset.source === "mine" && !(info.origin ?? "")) Presets.checkOwnership(preset.name);
     }
 
+    readonly property bool compact: width < 960
+
     readonly property var facts: (online && onlineSummary === null) ? [] : [
         { icon: "toast", label: Translation.tr("Bar position"), value: info.barPosition ?? "" },
         { icon: "style", label: Translation.tr("Bar style"), value: info.barStyle ?? "" },
@@ -424,23 +426,21 @@ Item {
             }
 
             RippleButton {
+                Layout.fillWidth: true
+                Layout.maximumWidth: implicitWidth
                 implicitHeight: 48
-                horizontalPadding: 20
+                horizontalPadding: root.compact ? 12 : 20
                 buttonRadius: 24
                 colBackground: Appearance.colors.colLayer1
                 colBackgroundHover: Appearance.colors.colLayer1Hover
                 downAction: () => Qt.callLater(() => root.back())
-                contentItem: RowLayout {
+                contentItem: DashboardPillLabel {
+                    icon: "arrow_back"
+                    iconSize: 20
                     spacing: 8
-                    MaterialSymbol {
-                        text: "arrow_back"
-                        iconSize: 20
-                        color: Appearance.colors.colOnLayer1
-                    }
-                    StyledText {
-                        text: Translation.tr("Back")
-                        color: Appearance.colors.colOnLayer1
-                    }
+                    weight: Font.Normal
+                    text: Translation.tr("Back")
+                    color: Appearance.colors.colOnLayer1
                 }
             }
 
@@ -468,8 +468,10 @@ Item {
                     readonly property bool done: (modelData.id === "overwrite" && root.overwritten) || (modelData.id === "export" && root.exported) || (modelData.id === "install" && root.installed)
 
                     visible: !root.online && modelData.scope.includes(root.preset.source) && (!modelData.own || !(root.info.origin ?? "")) && (modelData.id === "upload" ? !Presets.isPublished(root.preset.name) : (!modelData.published || Presets.isPublished(root.preset.name)))
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: implicitWidth
                     implicitHeight: 48
-                    horizontalPadding: 18
+                    horizontalPadding: root.compact ? 12 : 18
                     buttonRadius: 24
                     colBackground: unshareArmed ? Appearance.colors.colPrimary : armed ? Appearance.colors.colError : done ? Appearance.m3colors.m3success : Appearance.colors.colLayer1
                     colBackgroundHover: unshareArmed ? Appearance.colors.colPrimaryHover : armed ? Appearance.colors.colError : done ? Appearance.m3colors.m3success : Appearance.colors.colLayer1Hover
@@ -513,44 +515,36 @@ Item {
                             }
                         });
                     }
-                    contentItem: RowLayout {
+                    contentItem: DashboardPillLabel {
+                        icon: secondary.done ? "check_circle" : secondary.modelData.icon
+                        iconSize: 20
+                        iconFill: secondary.done ? 1 : 0
                         spacing: 8
-                        MaterialSymbol {
-                            text: secondary.done ? "check_circle" : secondary.modelData.icon
-                            iconSize: 20
-                            fill: secondary.done ? 1 : 0
-                            color: secondary.unshareArmed ? Appearance.colors.colOnPrimary : secondary.armed ? Appearance.colors.colOnError : secondary.done ? Appearance.m3colors.m3onSuccess : Appearance.colors.colOnLayer1
-                        }
-                        StyledText {
-                            text: secondary.unshareArmed ? Translation.tr("Tap again to remove") : secondary.armed ? Translation.tr("Tap again to delete") : secondary.done ? (secondary.modelData.id === "export" ? Translation.tr("Exported") : secondary.modelData.id === "install" ? Translation.tr("Installed") : Translation.tr("Overwritten")) : secondary.modelData.label
-                            color: secondary.unshareArmed ? Appearance.colors.colOnPrimary : secondary.armed ? Appearance.colors.colOnError : secondary.done ? Appearance.m3colors.m3onSuccess : Appearance.colors.colOnLayer1
-                        }
+                        weight: Font.Normal
+                        text: secondary.unshareArmed ? Translation.tr("Tap again to remove") : secondary.armed ? Translation.tr("Tap again to delete") : secondary.done ? (secondary.modelData.id === "export" ? Translation.tr("Exported") : secondary.modelData.id === "install" ? Translation.tr("Installed") : Translation.tr("Overwritten")) : secondary.modelData.label
+                        color: secondary.unshareArmed ? Appearance.colors.colOnPrimary : secondary.armed ? Appearance.colors.colOnError : secondary.done ? Appearance.m3colors.m3onSuccess : Appearance.colors.colOnLayer1
                     }
                 }
             }
 
             RippleButton {
+                Layout.fillWidth: true
+                Layout.maximumWidth: implicitWidth
                 implicitHeight: 48
-                horizontalPadding: 26
+                horizontalPadding: root.compact ? 14 : 26
                 buttonRadius: 24
                 colBackground: Appearance.colors.colPrimary
                 colBackgroundHover: Appearance.colors.colPrimaryHover
                 colRipple: Appearance.colors.colPrimaryActive
                 enabled: !root.busy
                 downAction: () => Qt.callLater(() => root.applyRequested())
-                contentItem: RowLayout {
+                contentItem: DashboardPillLabel {
+                    icon: root.busy ? "hourglass_top" : root.online ? "download" : "check"
+                    iconSize: 22
+                    iconFill: 1
                     spacing: 8
-                    MaterialSymbol {
-                        text: root.busy ? "hourglass_top" : root.online ? "download" : "check"
-                        iconSize: 22
-                        fill: 1
-                        color: Appearance.colors.colOnPrimary
-                    }
-                    StyledText {
-                        text: root.busy ? Translation.tr("Downloading…") : root.online ? Translation.tr("Download preset") : Translation.tr("Apply preset")
-                        font.weight: Font.Medium
-                        color: Appearance.colors.colOnPrimary
-                    }
+                    text: root.busy ? Translation.tr("Downloading…") : root.online ? Translation.tr("Download preset") : Translation.tr("Apply preset")
+                    color: Appearance.colors.colOnPrimary
                 }
             }
         }
