@@ -791,14 +791,16 @@ Item {
             if (newName === "" || root.selected === null || root.selected.name !== oldName) return;
             root.selected = Object.assign({}, root.selected, { name: newName });
         }
+        function onSaved() {
+            saveInput.text = "";
+            saveInput.focus = false;
+            root.pager.forceActiveFocus();
+        }
     }
 
     function saveCurrent() {
         const text = saveInput.text.trim();
         if (text === "") return;
         Presets.save(text);
-        saveInput.text = "";
-        saveInput.focus = false;
-        pager.forceActiveFocus();
     }
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # presets.sh - manage shell config presets | just for fun I could have done it from quickshell directly =P
 # Usage:
-#   presets.sh --save <name> [description]
+#   presets.sh --save <name> [description] [--force]   (exits 4 if it already exists)
 #   presets.sh --remove <name> [--online|--imported]   (keeps images still in use)
 #   presets.sh --apply <name> [--online]
 #   presets.sh --rename <name> <new_name>
@@ -101,6 +101,7 @@ preview=""
 origin=""
 display=""
 folder_out=false
+force=false
 while [ $# -gt 0 ]; do
     arg="$1"
     if [ "$arg" = "--online" ]; then
@@ -109,6 +110,8 @@ while [ $# -gt 0 ]; do
         imported=true
     elif [ "$arg" = "--folder" ]; then
         folder_out=true
+    elif [ "$arg" = "--force" ]; then
+        force=true
     elif [ "$arg" = "--preview" ]; then
         shift
         preview="$1"
@@ -193,6 +196,10 @@ fi
 
 case "$action" in
     --save)
+        if [ -e "$PRESETS_DIR/${name}.json" ] && ! $force; then
+            echo "Error: preset already exists: $name" >&2
+            exit 4
+        fi
         jq "$UI_FILTER" "$CONFIG_FILE" > "$PRESETS_DIR/${name}.json"
         if [ -n "$description" ]; then
             jq --arg desc "$description" '._presetMeta = {"description": $desc}' \

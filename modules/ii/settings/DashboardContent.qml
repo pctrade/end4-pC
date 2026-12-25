@@ -53,6 +53,11 @@ Item {
         id: mediaState
     }
 
+    SettingsDialogs {
+        anchors.fill: parent
+        z: 10
+    }
+
     Component.onCompleted: {
         Wallpapers.load();
         forceActiveFocus();

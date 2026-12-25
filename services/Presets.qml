@@ -21,6 +21,8 @@ Singleton {
     readonly property string importedDir: `${Quickshell.env("HOME")}/.cache/quickshell/presets_imported`
 
     signal renamed(string oldName, string newName)
+    signal saved()
+
     // FolderListModel falls back to the working directory when its folder does
     // not exist yet, so the folders are created first and then listed again.
     Process {
@@ -85,7 +87,16 @@ Singleton {
 
     Process {
         id: saveProc
-        onExited: root.refresh()
+        property string name: ""
+        property string description: ""
+        onExited: code => {
+            if (code === 4) {
+                root.overwriteName = saveProc.name
+                return
+            }
+            root.refresh()
+            if (code === 0) root.saved()
+        }
     }
 
     Process {
@@ -370,8 +381,31 @@ Singleton {
         name = name.replace(/\s/g, "_")
         if (name.length === 0) return
 
+        if (saveProc.running) return
+        saveProc.name = name
+        saveProc.description = description
         saveProc.command = ["bash", Directories.presetsScriptPath, "--save", name, description]
         saveProc.running = true
+    }
+
+    // Set while asking whether to replace the preset that already has this name
+    property string overwriteName: ""
+
+    function confirmOverwrite() {
+        saveProc.command = ["bash", Directories.presetsScriptPath, "--save", saveProc.name, saveProc.description, "--force"]
+        saveProc.running = true
+        root.overwriteName = ""
+    }
+
+    function cancelOverwrite() {
+        root.overwriteName = ""
+    }
+
+    Connections {
+        target: GlobalStates
+        function onSettingsOpenChanged() {
+            if (!GlobalStates.settingsOpen) root.cancelOverwrite()
+        }
     }
 
     function apply(name) {
@@ -421,7 +455,7 @@ Singleton {
 
     function overwrite(name) {
         // Overwrite with same name (presets.sh --save filters General+Services)
-        overwriteProc.command = ["bash", Directories.presetsScriptPath, "--save", name]
+        overwriteProc.command = ["bash", Directories.presetsScriptPath, "--save", name, "--force"]
         overwriteProc.running = true
     }
 
