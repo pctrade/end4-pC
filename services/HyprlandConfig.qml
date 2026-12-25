@@ -18,6 +18,8 @@ Singleton {
     readonly property string idleConfiguratorScriptPath: Quickshell.shellPath("scripts/hyprland/hypridleconfigurator.py")
     readonly property string hypridlePath: FileUtils.trimFileProtocol(`${Directories.config}/hypr/hypridle.conf`)
 
+    readonly property string gameModeStashPath: FileUtils.trimFileProtocol(`${Directories.config}/hypr/hyprland/shellOverrides/gamemode.json`)
+
     // Every edit rewrites the whole overrides file, so they run one at a time:
     // parallel runs would undo each other. Values changed while an edit is running
     // are merged into the next one, where the last value of a key wins.
@@ -103,6 +105,34 @@ Singleton {
         const edits = {}
         for (let i = 0; i < keys.length; i++) edits[keys[i]] = null
         root.queueEdits(edits)
+    }
+
+    readonly property var gameModeValues: ({
+        "animations:enabled": "0",
+        "decoration:shadow:enabled": "0",
+        "decoration:blur:enabled": "0",
+        "general:gaps_in": "0",
+        "general:gaps_out": "0",
+        "general:border_size": "1",
+        "decoration:rounding": "0",
+        "general:allow_tearing": "1"
+    })
+    property bool gameMode: false
+
+    // Turning it on stashes the user's own values, turning it off puts them back
+    function setGameMode(enable: bool) {
+        if (root.gameMode === enable) return
+        root.gameMode = enable
+        root.queueCommand(enable
+            ? root.editCommand(root.gameModeValues).concat("--stash", root.gameModeStashPath)
+            : root.editCommand({}).concat("--restore", root.gameModeStashPath))
+    }
+
+    // The stash exists for as long as game mode is on, also across restarts
+    FileView {
+        path: root.gameModeStashPath
+        printErrors: false
+        onLoaded: root.gameMode = true
     }
 
     readonly property string borderActiveKey: "general:col:active_border"
