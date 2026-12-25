@@ -445,7 +445,10 @@ Item {
                         }
 
                         StyledText {
+                            anchors.left: parent.left
+                            anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
+                            elide: Text.ElideRight
                             visible: searchInput.text === ""
                             text: root.pendingPage === root.presetsPage ? Translation.tr("Search presets") : root.pendingPage === root.wallpapersPage ? Translation.tr("Search wallpapers") : Translation.tr("Search settings")
                             font.pixelSize: Appearance.font.pixelSize.normal

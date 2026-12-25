@@ -31,7 +31,7 @@ DashboardCard {
         readonly property bool selected: card.currentValue === option.value
 
         implicitHeight: 40
-        horizontalPadding: 16
+        horizontalPadding: 10
         buttonRadius: 14
         colBackground: selected ? Appearance.colors.colSecondary : Qt.rgba(1, 1, 1, 0.12)
         colBackgroundHover: selected ? Appearance.colors.colSecondary : Qt.rgba(1, 1, 1, 0.22)
@@ -42,25 +42,11 @@ DashboardCard {
             Qt.callLater(() => control.set(value));
         }
 
-        contentItem: RowLayout {
-            spacing: 6
-
-            Item { Layout.fillWidth: true }
-
-            MaterialSymbol {
-                text: pill.option.icon
-                iconSize: 18
-                fill: pill.selected ? 1 : 0
-                color: pill.selected ? Appearance.colors.colOnSecondary : Appearance.colors.colOnSecondaryContainer
-            }
-            StyledText {
-                text: pill.option.displayName
-                font.pixelSize: Appearance.font.pixelSize.small
-                font.weight: Font.Medium
-                color: pill.selected ? Appearance.colors.colOnSecondary : Appearance.colors.colOnSecondaryContainer
-            }
-
-            Item { Layout.fillWidth: true }
+        contentItem: DashboardPillLabel {
+            icon: pill.option.icon ?? ""
+            iconFill: pill.selected ? 1 : 0
+            text: pill.option.displayName ?? ""
+            color: pill.selected ? Appearance.colors.colOnSecondary : Appearance.colors.colOnSecondaryContainer
         }
     }
 
@@ -71,8 +57,8 @@ DashboardCard {
 
         Rectangle {
             Layout.fillHeight: true
-            Layout.preferredWidth: 300
-            Layout.maximumWidth: 300
+            Layout.preferredWidth: Math.min(300, root.width * 0.3)
+            Layout.maximumWidth: Layout.preferredWidth
             radius: 18
             color: "transparent"
 
@@ -144,7 +130,7 @@ DashboardCard {
                             required property var modelData
 
                             Layout.fillWidth: true
-                            Layout.preferredWidth: 1
+                            Layout.preferredWidth: implicitWidth
                             card: root
                             option: modelData
                         }
@@ -162,7 +148,7 @@ DashboardCard {
                             required property var modelData
 
                             Layout.fillWidth: true
-                            Layout.preferredWidth: 1
+                            Layout.preferredWidth: implicitWidth
                             card: root
                             option: modelData
                         }

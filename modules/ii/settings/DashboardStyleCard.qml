@@ -36,22 +36,29 @@ DashboardCard {
             }
 
             ColumnLayout {
+                Layout.fillWidth: true
                 spacing: 0
 
                 StyledText {
+                    Layout.fillWidth: true
+                    fontSizeMode: Text.HorizontalFit
+                    minimumPixelSize: 12
+                    elide: Text.ElideRight
                     text: Translation.tr("Settings Panel")
                     font.pixelSize: Appearance.font.pixelSize.larger
                     font.weight: Font.DemiBold
                     color: Appearance.colors.colOnLayer1
                 }
                 StyledText {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    maximumLineCount: 2
+                    elide: Text.ElideRight
                     text: Translation.tr("Choose how settings open")
                     font.pixelSize: Appearance.font.pixelSize.smaller
                     color: Appearance.colors.colSubtext
                 }
             }
-
-            Item { Layout.fillWidth: true }
 
             ColumnLayout {
                 visible: Config.options.settings.style === "dashboard"
@@ -80,7 +87,7 @@ DashboardCard {
                             required property var modelData
                             readonly property bool picked: (Config.options.settings.animationSpeed ?? 1) === modelData.value
 
-                            implicitWidth: 44
+                            implicitWidth: root.width < 440 ? 36 : 44
                             implicitHeight: 28
                             buttonRadius: 14
                             colBackground: picked ? Appearance.colors.colPrimary : Appearance.colors.colSecondaryContainer
@@ -130,7 +137,7 @@ DashboardCard {
                     }
 
                     contentItem: ColumnLayout {
-                        spacing: 8
+                        spacing: 3
 
                         Item { Layout.fillHeight: true }
 
@@ -140,7 +147,7 @@ DashboardCard {
                             text: option.modelData.icon
                             iconSize: 34
                             fill: 1
-                            padding: 16
+                            padding: 13
                             color: option.selected ? Appearance.colors.colOnPrimary : Appearance.colors.colPrimary
                             colSymbol: option.selected ? Appearance.colors.colPrimary : Appearance.colors.colOnPrimary
                         }
@@ -167,7 +174,7 @@ DashboardCard {
 
                         Rectangle {
                             Layout.alignment: Qt.AlignHCenter
-                            Layout.bottomMargin: 8
+                            Layout.bottomMargin: 4
                             implicitWidth: 26
                             implicitHeight: 26
                             radius: 13
