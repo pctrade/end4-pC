@@ -180,6 +180,10 @@ Singleton {
         id: updateConnectionType
         property string buffer
         command: ["sh", "-c", "nmcli -t -f TYPE,STATE d status && nmcli -t -f CONNECTIVITY g"]
+        environment: ({
+            LANG: "C",
+            LC_ALL: "C"
+        })
         running: true
         function startCheck() {
             buffer = "";
@@ -197,7 +201,8 @@ Singleton {
             let hasWifi = false;
             let wifiStatus = "disconnected";
             lines.forEach(line => {
-                if (line.includes("ethernet") && line.includes("connected"))
+                // "connected" or "connected (externally)", but not "disconnected"
+                if (line.startsWith("ethernet:connected"))
                     hasEthernet = true;
                 else if (line.includes("wifi:")) {
                     if (line.includes("disconnected")) {
