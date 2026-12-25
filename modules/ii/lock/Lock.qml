@@ -95,7 +95,7 @@ LockScreen {
     Process {
         id: lockThemeProc
         command: ["bash", "-c",
-            `${Directories.wallpaperSwitchScriptPath} --mode ${Appearance.m3colors.darkmode ? "dark" : "light"} --colors_lock --image '${Config.options.background.lockWall}'`
+            `${Directories.wallpaperSwitchScriptPath} --mode ${Appearance.m3colors.darkmode ? "dark" : "light"} --colors_lock --image '${StringUtils.shellSingleQuoteEscape(Config.options.background.lockWall)}'`
         ]
         onExited: {
             MaterialThemeLoader.useLockTheme()
