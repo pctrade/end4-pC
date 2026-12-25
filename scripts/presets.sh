@@ -20,18 +20,26 @@ source "$SCRIPT_DIR/lib/config.sh"
 
 mkdir -p "$LOCAL_PRESETS_DIR" "$ONLINE_PRESETS_DIR" "$IMPORTED_PRESETS_DIR"
 
-# Blacklist: appearance.fonts (UI font families can break the layout) + General (time/battery/audio/sounds/language/workSafety) + Services (ai/networking/musicRecognition/search/screenRecord/screenSnip/updates/bar.weather) + Hyprland non-styling
-# Keep: appearance/background/bar(non-weather)/dock/lock/overview/panelFamily etc. + hyprland.decoration/gaps/animations
-# Note: apps/profile/wallpaperSelector are NOT blacklisted here (would make preset look empty) - only General+Services per Settings tabs
-BLACKLIST_FILTER='del(._presetMeta)
-  | del(.time, .battery, .audio, .sounds, .language, .workSafety)
-  | del(.ai, .networking, .musicRecognition, .search, .screenRecord, .screenSnip, .updates)
-  | del(.bar.weather)
+# A preset only carries the look of the shell. Sections are allowlisted, so commands
+# (apps.*), key and mouse bindings, input, idle, search, audio, time and account
+# settings never leave or enter the config, no matter what a preset file contains.
+# The del() list covers the settings inside those sections that are not looks:
+# actions, behavior, monitor names and personal data.
+UI_FILTER='with_entries(select(.key as $k | ["appearance","background","bar","crosshair","custom","dock","lock","notifications","osd","overlay","overview","panelFamily","profile","regionSelector","settings","sidebar","tray","wallpaperSelector","windows","hyprland"] | index($k)))
+  | if has("hyprland") then .hyprland |= with_entries(select(.key as $k | ["decoration","gaps","animations","general"] | index($k))) else . end
+  | if has("profile") then .profile |= with_entries(select(.key as $k | ["avatarPath","avatarPicture","descriptionText"] | index($k))) else . end
+  | if has("wallpaperSelector") then .wallpaperSelector |= with_entries(select(.key as $k | ["columns","showBlurBackground","showHomePath","showSearchbar"] | index($k))) else . end
   | del(.appearance.fonts)
-  | del(.profile.onlinePresets, .profile.uploadGuideSeen)
-  | del(.hyprland.input, .hyprland.autostartApps, .hyprland.general.layout)
-  | del(.dock.pinnedApps, .launcher.pinnedApps, .tray.pinnedItems)
-  | del(.sidebar.booru, .wallpaperSelector.userPath)
+  | del(.background.screenList, .background.liveWallpaper)
+  | del(.bar.weather, .bar.aiUsage, .bar.screenList, .bar.media.preferredPlayer, .bar.autoHide.showWhenPressingSuper)
+  | del(.custom.iconsPath)
+  | del(.dock.pinnedApps, .dock.ignoredAppRegexes)
+  | del(.hyprland.general.layout)
+  | del(.lock.useHyprlock, .lock.launchOnStartup, .lock.security)
+  | del(.notifications.timeout)
+  | del(.regionSelector.annotation)
+  | del(.sidebar.booru, .sidebar.football, .sidebar.translator, .sidebar.cornerOpen)
+  | del(.tray.pinnedItems)
   | walk(if type == "object" then with_entries(select(.key | test("^(.*api[-_]?key|secret|password|token|username|e-?mail)$"; "i") | not)) else . end)'
 
 SHARE_FILTER='with_entries(select(.key as $k | ["appearance","background","bar","calendar","crosshair","dock","interactions","launcher","light","lock","media","notifications","osd","osk","overlay","overview","panelFamily","profile","regionSelector","resources","settings","sidebar","tray","wallpaperSelector","windows","hyprland"] | index($k)))
@@ -117,7 +125,7 @@ if [ "$action" = "--import-zip" ]; then
             | tojson) catch .)
         else . end
       | del(._presetMeta) | ._presetMeta.source = "imported"
-    ' "$json_file" | jq "$BLACKLIST_FILTER" > "$IMPORTED_PRESETS_DIR/${base}.json"
+    ' "$json_file" | jq "$UI_FILTER" > "$IMPORTED_PRESETS_DIR/${base}.json"
     echo "Imported $base to $IMPORTED_PRESETS_DIR/${base}.json with assets in $asset_cache"
     trap - EXIT
     rm -rf "$tmpdir"
@@ -139,7 +147,7 @@ fi
 
 case "$action" in
     --save)
-        jq "$BLACKLIST_FILTER" "$CONFIG_FILE" > "$PRESETS_DIR/${name}.json"
+        jq "$UI_FILTER" "$CONFIG_FILE" > "$PRESETS_DIR/${name}.json"
         if [ -n "$description" ]; then
             jq --arg desc "$description" '._presetMeta = {"description": $desc}' \
                 "$PRESETS_DIR/${name}.json" > "$PRESETS_DIR/${name}.json.tmp" \
@@ -170,7 +178,7 @@ case "$action" in
         fi
         # Filter preset input before merge so blacklisted keys never overwrite local config
         tmp=$(mktemp)
-        jq "$BLACKLIST_FILTER" "$preset_file" > "$tmp"
+        jq "$UI_FILTER" "$preset_file" > "$tmp"
         jq -s '.[0] * .[1] | del(._presetMeta)' "$CONFIG_FILE" "$tmp" | config_json_replace "$CONFIG_FILE"
         rm -f "$tmp"
         "$SWITCHWALL" --noswitch
@@ -198,7 +206,7 @@ case "$action" in
         trap 'rm -rf "$tmpdir"' EXIT
         # Use filtered preset for export
         filtered="$tmpdir/${name}.json"
-        jq "$BLACKLIST_FILTER | $SHARE_FILTER" "$preset_file" > "$filtered"
+        jq "$UI_FILTER | $SHARE_FILTER" "$preset_file" > "$filtered"
         # Build meta.json + collect all image assets like online presets (ahri/meta.json)
         collect_asset() {
             local src="$1"; local key="$2"
