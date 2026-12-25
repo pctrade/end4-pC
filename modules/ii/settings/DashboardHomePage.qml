@@ -770,7 +770,7 @@ Item {
                                 buttonRadius: 19
                                 colBackground: Qt.rgba(1, 1, 1, 0.12)
                                 colBackgroundHover: Qt.rgba(1, 1, 1, 0.22)
-                                downAction: () => DotsUpdater.runUpdateDots()
+                                downAction: () => DotsUpdater.askUpdateDots()
                                 contentItem: DashboardPillLabel {
                                     icon: "deployed_code_update"
                                     text: Translation.tr("Update Dots")

@@ -16,8 +16,6 @@ ContentPage {
 
     function runSystemUpdate() { DotsUpdater.runSystemUpdate() }
 
-    function runUpdateDots() { DotsUpdater.runUpdateDots() }
-
     Rectangle {
         Layout.fillWidth: true
         Layout.preferredHeight: 156 
@@ -108,7 +106,7 @@ ContentPage {
                     colBackground: Appearance.colors.colPrimaryContainer
                     colBackgroundHover: Appearance.colors.colPrimaryContainerHover
                     Layout.preferredHeight: 44
-                    downAction: () => runUpdateDots()
+                    downAction: () => DotsUpdater.askUpdateDots()
                     contentItem: StyledText {
                         text: parent.buttonText
                         horizontalAlignment: Text.AlignHCenter
