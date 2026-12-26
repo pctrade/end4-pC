@@ -86,10 +86,34 @@ Singleton {
         objects: [sink, source]
     }
 
+    // The protection baseline belongs to one device. When the default sink
+    // changes (headphones plugged/unplugged, Bluetooth connect/disconnect,
+    // A2DP <-> HFP switch for calls), the old device's volume must not be
+    // compared with or written to the new one: doing so forced new devices
+    // down to the old device's level, often 0, and WirePlumber then saved
+    // that 0 as the device's volume.
+    onSinkChanged: {
+        sinkProtection.lastReady = false;
+        sinkProtection.lastVolume = 0;
+        sinkProtection.lastNodeId = sink?.id ?? -1;
+        sinkProtectionSettle.restart();
+    }
+
+    // WirePlumber restores the saved route volume shortly after a device
+    // appears; treat volume changes in this window as the baseline, not as
+    // user increments.
+    Timer {
+        id: sinkProtectionSettle
+        interval: 1500
+        repeat: false
+    }
+
     Connections { // Protection against sudden volume changes
+        id: sinkProtection
         target: sink?.audio ?? null
         property bool lastReady: false
         property real lastVolume: 0
+        property int lastNodeId: -1
         function onVolumeChanged() {
             if (!Config.options.audio.protection.enable) return;
             const newVolume = sink.audio.volume;
@@ -99,9 +123,10 @@ Singleton {
                 lastVolume = 0;
                 return;
             }
-            if (!lastReady) {
+            if (!lastReady || !sink.ready || sink.id !== lastNodeId || sinkProtectionSettle.running) {
+                lastNodeId = sink.id;
                 lastVolume = newVolume;
-                lastReady = true;
+                lastReady = sink.ready;
                 return;
             }
             const maxAllowedIncrease = Config.options.audio.protection.maxAllowedIncrease / 100; 
