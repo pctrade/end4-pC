@@ -20,6 +20,8 @@ BOOL_KEYS = {
     "input:touchpad:tap-to-click",
     "input:touchpad:tap-and-drag",
     "input:touchpad:middle_button_emulation",
+    "input:tablet:left_handed",
+    "input:tablet:relative_input",
     "misc:focus_on_activate",
     "misc:disable_hyprland_logo",
     "misc:disable_splash_rendering",

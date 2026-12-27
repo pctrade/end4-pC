@@ -518,6 +518,38 @@ Singleton {
                 { displayName: Translation.tr("Normal"),    icon: "animation",            value: "normal" },
                 { displayName: Translation.tr("Niri Like"), icon: "mobiledata_arrows",    value: "niri"   }
             ]
+        ),
+        "hyprland:Input/Drawing Tablet/Orientation": root.select(
+            () => HyprlandOptions.get("input:tablet:transform", 0),
+            value => HyprlandOptions.apply("input:tablet:transform", value),
+            [
+                { displayName: Translation.tr("Normal"), icon: "screen_rotation_alt",   value: 0 },
+                { displayName: "90°",                    icon: "rotate_90_degrees_cw",  value: 1 },
+                { displayName: "180°",                   icon: "screen_rotation",       value: 2 },
+                { displayName: "270°",                   icon: "rotate_90_degrees_ccw", value: 3 }
+            ]
+        ),
+        "hyprland:Input/Drawing Tablet/Left-handed mode (rotate 180°)": root.toggle(
+            () => Boolean(HyprlandOptions.get("input:tablet:left_handed", false)),
+            value => HyprlandOptions.apply("input:tablet:left_handed", value)
+        ),
+        "hyprland:Input/Drawing Tablet/Relative input (trackpad mode)": root.toggle(
+            () => Boolean(HyprlandOptions.get("input:tablet:relative_input", false)),
+            value => HyprlandOptions.apply("input:tablet:relative_input", value)
+        ),
+        "niri:Input/Drawing Tablet/Orientation": root.select(
+            () => NiriConfig.options.input.tablet.transform,
+            value => NiriConfig.options.input.tablet.transform = value,
+            [
+                { displayName: Translation.tr("Normal"), icon: "screen_rotation_alt",   value: 0 },
+                { displayName: "90°",                    icon: "rotate_90_degrees_cw",  value: 1 },
+                { displayName: "180°",                   icon: "screen_rotation",       value: 2 },
+                { displayName: "270°",                   icon: "rotate_90_degrees_ccw", value: 3 }
+            ]
+        ),
+        "niri:Input/Drawing Tablet/Left-handed mode": root.toggle(
+            () => NiriConfig.options.input.tablet.leftHanded,
+            value => NiriConfig.options.input.tablet.leftHanded = value
         )
     })
 
