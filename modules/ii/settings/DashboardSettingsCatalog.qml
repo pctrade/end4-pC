@@ -81,9 +81,27 @@ QtObject {
         "hyprland:opt:input:touchpad:tap-to-click": hyprToggle("input:touchpad:tap-to-click"),
         "hyprland:opt:input:touchpad:tap-and-drag": hyprToggle("input:touchpad:tap-and-drag"),
         "hyprland:opt:input:touchpad:middle_button_emulation": hyprToggle("input:touchpad:middle_button_emulation"),
-        "hyprland:opt:input:tablet:transform": hyprSelect("input:tablet:transform", 0, [{ displayName: Translation.tr("Normal"), icon: "screen_rotation_alt", value: 0 }, { displayName: "90°", icon: "rotate_90_degrees_cw", value: 1 }, { displayName: "180°", icon: "screen_rotation", value: 2 }, { displayName: "270°", icon: "rotate_90_degrees_ccw", value: 3 }]),
-        "hyprland:opt:input:tablet:left_handed": hyprToggle("input:tablet:left_handed"),
-        "hyprland:opt:input:tablet:relative_input": hyprToggle("input:tablet:relative_input"),
+        "hyprland:opt:input:tablet:transform": {
+            type: "select",
+            get enabled() { return DrawingTablet.connected; },
+            get: () => HyprlandOptions.get("input:tablet:transform", 0),
+            set: v => { if (DrawingTablet.connected) HyprlandOptions.apply("input:tablet:transform", v); },
+            options: [{ displayName: Translation.tr("Normal"), icon: "screen_rotation_alt", value: 0 }, { displayName: "90°", icon: "rotate_90_degrees_cw", value: 1 }, { displayName: "180°", icon: "screen_rotation", value: 2 }, { displayName: "270°", icon: "rotate_90_degrees_ccw", value: 3 }]
+        },
+        "hyprland:opt:input:tablet:left_handed": {
+            type: "switch",
+            get enabled() { return DrawingTablet.connected; },
+            disabledText: Translation.tr("No tablet detected"),
+            get: () => Boolean(HyprlandOptions.get("input:tablet:left_handed", false)),
+            set: v => { if (DrawingTablet.connected) HyprlandOptions.apply("input:tablet:left_handed", v); }
+        },
+        "hyprland:opt:input:tablet:relative_input": {
+            type: "switch",
+            get enabled() { return DrawingTablet.connected; },
+            disabledText: Translation.tr("No tablet detected"),
+            get: () => Boolean(HyprlandOptions.get("input:tablet:relative_input", false)),
+            set: v => { if (DrawingTablet.connected) HyprlandOptions.apply("input:tablet:relative_input", v); }
+        },
         "hyprland:opt:decoration:shadow:enabled": hyprToggle("decoration:shadow:enabled"),
         "hyprland:opt:decoration:shadow:range": hyprSpin("decoration:shadow:range", 0, 50, 1, 1, 0),
         "hyprland:opt:decoration:dim_inactive": hyprToggle("decoration:dim_inactive"),
@@ -136,8 +154,9 @@ QtObject {
         "hyprland:Idle standby": { type: "duration", get: () => Config.options.hyprland.idle.suspend, set: v => { Config.options.hyprland.idle.suspend = v; HyprlandConfig.setIdle(Config.options.hyprland.idle.lock, Config.options.hyprland.idle.screenOff, Config.options.hyprland.idle.suspend); } },
         "hyprland:opt:input:tablet:output": {
             type: "select",
+            get enabled() { return DrawingTablet.connected; },
             get: () => String(HyprlandOptions.get("input:tablet:output", "")),
-            set: v => HyprlandOptions.apply("input:tablet:output", v),
+            set: v => { if (DrawingTablet.connected) HyprlandOptions.apply("input:tablet:output", v); },
             get options() {
                 const current = String(HyprlandOptions.get("input:tablet:output", ""));
                 const opts = [

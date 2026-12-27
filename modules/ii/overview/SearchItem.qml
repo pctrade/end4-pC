@@ -275,6 +275,8 @@ RippleButton {
             id: controlLoader
             active: root.hasControl
             visible: active
+            enabled: root.control?.enabled ?? true
+            opacity: enabled ? 1 : 0.45
             Layout.fillWidth: false
             Layout.alignment: Qt.AlignVCenter
             Layout.preferredWidth: root.control?.type === "slider" ? 180 : implicitWidth
@@ -291,7 +293,8 @@ RippleButton {
             id: switchControl
             StyledSwitch {
                 id: toggleSwitch
-                onClicked: root.control.set(checked)
+                enabled: root.control?.enabled ?? true
+                onClicked: if (enabled) root.control.set(checked)
 
                 Binding {
                     target: toggleSwitch
@@ -343,10 +346,11 @@ RippleButton {
             id: selectControl
             ConfigSelectionArray {
                 id: selectionArray
+                enabled: root.control?.enabled ?? true
                 options: root.control.options
                 textOnlyWhenActive: root.control.options.every(option => option.icon) && (root.control.options.length > 2 || root.control.options.reduce((total, option) => total + option.displayName.length, 0) > 16)
                 currentValue: root.control.get()
-                onSelected: newValue => root.control.set(newValue)
+                onSelected: newValue => { if (enabled) root.control.set(newValue) }
             }
         }
 

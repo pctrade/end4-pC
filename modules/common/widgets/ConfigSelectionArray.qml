@@ -51,6 +51,7 @@ RowLayout {
         Layout.fillWidth: !root.text
         Layout.alignment: Qt.AlignRight
         spacing: 2
+        opacity: root.enabled ? 1 : 0.4
         Layout.preferredWidth: root.textOnlyWhenActive ? singleRowWidth() : implicitWidth
         Layout.minimumWidth: root.textOnlyWhenActive ? Layout.preferredWidth : 0
         Layout.preferredHeight: root.textOnlyWhenActive ? singleRowHeight() : implicitHeight

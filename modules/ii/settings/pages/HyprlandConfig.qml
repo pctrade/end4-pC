@@ -14,6 +14,7 @@ ContentPage {
 
     Component.onCompleted: {
         HyprlandOptions.refresh()
+        DrawingTablet.refresh()
         const h = Config.options.hyprland
         // One setMany for everything: separate calls would be separate
         // processes racing to rewrite the same overrides file.
@@ -636,11 +637,19 @@ ContentPage {
 
             ContentSubsection {
                 title: Translation.tr("Drawing Tablet")
+
+                NoticeBox {
+                    Layout.fillWidth: true
+                    visible: DrawingTablet.checked && !DrawingTablet.connected
+                    text: Translation.tr("No drawing tablet detected. Connect a drawing tablet to configure its orientation and mapping.")
+                }
+
                 GroupedList {
                     HyprOptionSelection {
                         optionKey: "input:tablet:transform"
                         icon: "mobile_rotate"
                         text: Translation.tr("Orientation")
+                        enabled: DrawingTablet.connected
                         fallback: 0
                         options: [
                             { displayName: Translation.tr("Normal"), icon: "screen_rotation_alt", value: 0 },
@@ -654,6 +663,7 @@ ContentPage {
                         Layout.fillWidth: true
                         buttonIcon: "monitor"
                         text: Translation.tr("Map to display")
+                        enabled: DrawingTablet.connected
                         currentValue: String(HyprlandOptions.get("input:tablet:output", ""))
                         model: {
                             const current = String(HyprlandOptions.get("input:tablet:output", ""))
@@ -683,12 +693,14 @@ ContentPage {
                         optionKey: "input:tablet:left_handed"
                         buttonIcon: "front_hand"
                         text: Translation.tr("Left-handed mode (rotate 180°)")
+                        enabled: DrawingTablet.connected
                     }
 
                     HyprOptionSwitch {
                         optionKey: "input:tablet:relative_input"
                         buttonIcon: "mouse"
                         text: Translation.tr("Relative input (trackpad mode)")
+                        enabled: DrawingTablet.connected
                     }
                 }
             }

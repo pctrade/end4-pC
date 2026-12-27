@@ -15,7 +15,10 @@ ContentPage {
     // "ok" | "misplaced" | "missing"
     property string includeStatus: "ok"
 
-    Component.onCompleted: includeCheckProc.running = true
+    Component.onCompleted: {
+        includeCheckProc.running = true
+        DrawingTablet.refresh()
+    }
 
     Process {
         id: includeCheckProc
@@ -427,10 +430,18 @@ rm -f "$tmp"`]
 
             ContentSubsection {
                 title: Translation.tr("Drawing Tablet")
+
+                NoticeBox {
+                    Layout.fillWidth: true
+                    visible: DrawingTablet.checked && !DrawingTablet.connected
+                    text: Translation.tr("No drawing tablet detected. Connect a drawing tablet to configure its orientation and mapping.")
+                }
+
                 GroupedList {
                     ConfigSelectionArray {
                         text: Translation.tr("Orientation")
                         icon: "mobile_rotate"
+                        enabled: DrawingTablet.connected
                         currentValue: NiriConfig.options.input.tablet.transform
                         onSelected: newValue => {
                             if (newValue === NiriConfig.options.input.tablet.transform) return
@@ -448,6 +459,7 @@ rm -f "$tmp"`]
                         Layout.fillWidth: true
                         buttonIcon: "monitor"
                         text: Translation.tr("Map to display")
+                        enabled: DrawingTablet.connected
                         currentValue: NiriConfig.options.input.tablet.mapToOutput
                         model: {
                             const current = String(NiriConfig.options.input.tablet.mapToOutput ?? "")
@@ -475,6 +487,7 @@ rm -f "$tmp"`]
                     ConfigSwitch {
                         buttonIcon: "front_hand"
                         text: Translation.tr("Left-handed mode")
+                        enabled: DrawingTablet.connected
                         checked: NiriConfig.options.input.tablet.leftHanded
                         onCheckedChanged: {
                             if (checked === NiriConfig.options.input.tablet.leftHanded) return

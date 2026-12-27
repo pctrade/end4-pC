@@ -20,6 +20,7 @@ DashboardCard {
     signal actionTriggered()
     readonly property var control: override ?? SettingsQuickControls.controls[controlKey] ?? null
     readonly property bool checked: control ? !!control.get() : false
+    readonly property bool isEnabled: control?.enabled ?? true
 
     tint: checked ? Appearance.colors.colPrimaryContainer : Appearance.colors.colLayer1
 
@@ -31,6 +32,7 @@ DashboardCard {
         anchors.fill: parent
         anchors.margins: 14
         spacing: 0
+        opacity: root.isEnabled ? 1 : 0.45
 
         RowLayout {
             Layout.fillWidth: true
@@ -109,7 +111,7 @@ DashboardCard {
             elide: Text.ElideRight
         }
         StyledText {
-            text: root.checked ? Translation.tr("On") : Translation.tr("Off")
+            text: !root.isEnabled && root.control?.disabledText ? root.control.disabledText : (root.checked ? Translation.tr("On") : Translation.tr("Off"))
             font.pixelSize: Appearance.font.pixelSize.smaller
             color: root.checked ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colSubtext
             opacity: 0.8
@@ -118,9 +120,10 @@ DashboardCard {
 
     MouseArea {
         anchors.fill: parent
-        cursorShape: Qt.PointingHandCursor
+        enabled: root.isEnabled
+        cursorShape: root.isEnabled ? Qt.PointingHandCursor : Qt.ArrowCursor
         onClicked: {
-            if (!root.control) return;
+            if (!root.control || !root.isEnabled) return;
             const next = !root.checked;
             Qt.callLater(() => root.control.set(next));
         }
