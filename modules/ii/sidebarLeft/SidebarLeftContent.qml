@@ -23,7 +23,8 @@ Item {
         ...(root.translatorEnabled ? [{"key": "translator", "icon": "translate", "name": Translation.tr("Translator")}] : []),
         ...(root.mediaEnabled ? [{"key": "media", "icon": "music_note", "name": Translation.tr("Media")}] : []),
         ...(root.footballEnabled ? [{"key": "sports", "icon": "sports", "name": Translation.tr("Sports")}] : []),
-        ...((root.animeEnabled && !root.animeCloset) ? [{"key": "anime", "icon": "bookmark_heart", "name": Translation.tr("Anime")}] : [])
+        ...((root.animeEnabled && !root.animeCloset) ? [{"key": "anime", "icon": "wallpaper", "name": Translation.tr("Booru")}] : []),
+        ...((root.animeEnabled && !root.animeCloset) ? [{"key": "animeStream", "icon": "movie", "name": Translation.tr("Anime")}] : [])
     ]
     readonly property var pageKeys: ["home", ...root.featurePages.map(page => page.key)]
     property string currentKey: "home"
@@ -31,7 +32,7 @@ Item {
     readonly property var currentPage: root.featurePages.find(page => page.key === root.currentKey) ?? null
     property bool restored: false
     property int direction: 1
-    readonly property bool glassPage: ["media", "sports", "ai", "anime", "translator"].includes(root.currentKey)
+    readonly property bool glassPage: ["media", "sports", "ai", "anime", "animeStream", "translator"].includes(root.currentKey)
 
     function goTo(key) {
         if (root.pageKeys.indexOf(key) < 0) key = "home"
@@ -148,7 +149,7 @@ Item {
 
             WindowGlass {
                 anchors.fill: parent
-                glassEnabled: root.currentKey === "sports" || root.currentKey === "ai" || root.currentKey === "anime" || root.currentKey === "translator"
+                glassEnabled: root.currentKey === "sports" || root.currentKey === "ai" || root.currentKey === "anime" || root.currentKey === "animeStream" || root.currentKey === "translator"
                 cardRadius: pagesBox.radius
             }
 
@@ -210,6 +211,7 @@ Item {
                 PageSlot { pageKey: "media"; enabledPage: root.mediaEnabled; page: media }
                 PageSlot { pageKey: "sports"; enabledPage: root.footballEnabled; page: football }
                 PageSlot { pageKey: "anime"; enabledPage: root.animeEnabled && !root.animeCloset; page: anime }
+                PageSlot { pageKey: "animeStream"; enabledPage: root.animeEnabled && !root.animeCloset; page: animeStream }
             }
         }
 
@@ -239,6 +241,10 @@ Item {
         Component {
             id: anime
             Anime {}
+        }
+        Component {
+            id: animeStream
+            AnimeStream {}
         }
     }
 }
