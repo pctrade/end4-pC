@@ -81,6 +81,27 @@ QtObject {
         "hyprland:opt:input:touchpad:tap-to-click": hyprToggle("input:touchpad:tap-to-click"),
         "hyprland:opt:input:touchpad:tap-and-drag": hyprToggle("input:touchpad:tap-and-drag"),
         "hyprland:opt:input:touchpad:middle_button_emulation": hyprToggle("input:touchpad:middle_button_emulation"),
+        "hyprland:opt:input:tablet:transform": {
+            type: "select",
+            get enabled() { return DrawingTablet.connected; },
+            get: () => HyprlandOptions.get("input:tablet:transform", 0),
+            set: v => { if (DrawingTablet.connected) HyprlandOptions.apply("input:tablet:transform", v); },
+            options: [{ displayName: Translation.tr("Normal"), icon: "screen_rotation_alt", value: 0 }, { displayName: "90°", icon: "rotate_90_degrees_cw", value: 1 }, { displayName: "180°", icon: "screen_rotation", value: 2 }, { displayName: "270°", icon: "rotate_90_degrees_ccw", value: 3 }]
+        },
+        "hyprland:opt:input:tablet:left_handed": {
+            type: "switch",
+            get enabled() { return DrawingTablet.connected; },
+            disabledText: Translation.tr("No tablet detected"),
+            get: () => Boolean(HyprlandOptions.get("input:tablet:left_handed", false)),
+            set: v => { if (DrawingTablet.connected) HyprlandOptions.apply("input:tablet:left_handed", v); }
+        },
+        "hyprland:opt:input:tablet:relative_input": {
+            type: "switch",
+            get enabled() { return DrawingTablet.connected; },
+            disabledText: Translation.tr("No tablet detected"),
+            get: () => Boolean(HyprlandOptions.get("input:tablet:relative_input", false)),
+            set: v => { if (DrawingTablet.connected) HyprlandOptions.apply("input:tablet:relative_input", v); }
+        },
         "hyprland:opt:decoration:shadow:enabled": hyprToggle("decoration:shadow:enabled"),
         "hyprland:opt:decoration:shadow:range": hyprSpin("decoration:shadow:range", 0, 50, 1, 1, 0),
         "hyprland:opt:decoration:dim_inactive": hyprToggle("decoration:dim_inactive"),
@@ -131,6 +152,30 @@ QtObject {
         "hyprland:Idle lock": { type: "duration", get: () => Config.options.hyprland.idle.lock, set: v => { Config.options.hyprland.idle.lock = v; HyprlandConfig.setIdle(Config.options.hyprland.idle.lock, Config.options.hyprland.idle.screenOff, Config.options.hyprland.idle.suspend); } },
         "hyprland:Idle screen off": { type: "duration", get: () => Config.options.hyprland.idle.screenOff, set: v => { Config.options.hyprland.idle.screenOff = v; HyprlandConfig.setIdle(Config.options.hyprland.idle.lock, Config.options.hyprland.idle.screenOff, Config.options.hyprland.idle.suspend); } },
         "hyprland:Idle standby": { type: "duration", get: () => Config.options.hyprland.idle.suspend, set: v => { Config.options.hyprland.idle.suspend = v; HyprlandConfig.setIdle(Config.options.hyprland.idle.lock, Config.options.hyprland.idle.screenOff, Config.options.hyprland.idle.suspend); } },
+        "hyprland:opt:input:tablet:output": {
+            type: "select",
+            get enabled() { return DrawingTablet.connected; },
+            get: () => String(HyprlandOptions.get("input:tablet:output", "")),
+            set: v => { if (DrawingTablet.connected) HyprlandOptions.apply("input:tablet:output", v); },
+            get options() {
+                const current = String(HyprlandOptions.get("input:tablet:output", ""));
+                const opts = [
+                    { displayName: Translation.tr("All displays"), value: "" },
+                    { displayName: Translation.tr("Focused display"), value: "current" }
+                ];
+                const seen = new Set(["", "current"]);
+                for (const m of (HyprlandData.monitors ?? [])) {
+                    if (m?.name && !seen.has(m.name)) {
+                        seen.add(m.name);
+                        opts.push({ displayName: m.name, value: m.name });
+                    }
+                }
+                if (current !== "" && !seen.has(current)) {
+                    opts.push({ displayName: current, value: current });
+                }
+                return opts;
+            }
+        },
         "interface:Dock/Style": { type: "select", get: () => Config.options.dock.style, set: v => { Config.options.dock.style = v; }, options: [{ displayName: Translation.tr("Float"), icon: "call_to_action", value: "float" }, { displayName: Translation.tr("Hug"), icon: "dock_to_bottom", value: "hug" }] },
         "interface:Dock/Position": { type: "select", get: () => Config.options.dock.position, set: v => { Config.options.dock.position = v; }, options: [{ displayName: Translation.tr("Left"), icon: "dock_to_left", value: "left" }, { displayName: Translation.tr("Bottom"), icon: "dock_to_bottom", value: "bottom" }, { displayName: Translation.tr("Right"), icon: "dock_to_right", value: "right" }] },
         "interface:Dock/Previews": { type: "switch", get: () => Config.options.dock.showPreviews, set: v => { Config.options.dock.showPreviews = v; } },
@@ -716,6 +761,14 @@ QtObject {
                 { type: "toggle", key: "hyprland:opt:input:touchpad:tap-to-click", title: Translation.tr("Tap to click"), icon: "touch_app" },
                 { type: "toggle", key: "hyprland:opt:input:touchpad:tap-and-drag", title: Translation.tr("Tap and drag"), icon: "drag_pan" },
                 { type: "toggle", key: "hyprland:opt:input:touchpad:middle_button_emulation", title: Translation.tr("Middle button emulation"), icon: "mouse" }
+            ]
+        },
+        {
+            page: Translation.tr("Hyprland"), title: Translation.tr("Drawing Tablet"), icon: "draw", when: "hyprland", cards: [
+                { type: "select", w: 2, key: "hyprland:opt:input:tablet:transform", title: Translation.tr("Orientation"), icon: "mobile_rotate", kw: "drawing tablet pen stylus orientation rotation rotate transform" },
+                { type: "combo", key: "hyprland:opt:input:tablet:output", title: Translation.tr("Map to display"), icon: "monitor", kw: "drawing tablet pen stylus display monitor screen output map" },
+                { type: "toggle", key: "hyprland:opt:input:tablet:left_handed", title: Translation.tr("Left-handed mode"), icon: "front_hand", kw: "drawing tablet pen stylus left handed rotate 180" },
+                { type: "toggle", key: "hyprland:opt:input:tablet:relative_input", title: Translation.tr("Relative input"), icon: "mouse", kw: "drawing tablet pen stylus relative trackpad mode" }
             ]
         },
         {

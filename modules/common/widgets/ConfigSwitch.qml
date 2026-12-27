@@ -37,6 +37,7 @@ RippleButton {
             id: switchWidget
             down: root.down
             Layout.fillWidth: false
+            opacity: root.enabled ? 1 : 0.4
             checked: root.checked
             onClicked: root.clicked()
         }

@@ -15,7 +15,10 @@ ContentPage {
     // "ok" | "misplaced" | "missing"
     property string includeStatus: "ok"
 
-    Component.onCompleted: includeCheckProc.running = true
+    Component.onCompleted: {
+        includeCheckProc.running = true
+        DrawingTablet.refresh()
+    }
 
     Process {
         id: includeCheckProc
@@ -420,6 +423,75 @@ rm -f "$tmp"`]
                             const newVal = value / 10.0
                             if (newVal === NiriConfig.options.input.mouse.accelSpeed) return
                             NiriConfig.options.input.mouse.accelSpeed = newVal
+                        }
+                    }
+                }
+            }
+
+            ContentSubsection {
+                title: Translation.tr("Drawing Tablet")
+
+                NoticeBox {
+                    Layout.fillWidth: true
+                    visible: DrawingTablet.checked && !DrawingTablet.connected
+                    text: Translation.tr("No drawing tablet detected. Connect a drawing tablet to configure its orientation and mapping.")
+                }
+
+                GroupedList {
+                    ConfigSelectionArray {
+                        text: Translation.tr("Orientation")
+                        icon: "mobile_rotate"
+                        enabled: DrawingTablet.connected
+                        currentValue: NiriConfig.options.input.tablet.transform
+                        onSelected: newValue => {
+                            if (newValue === NiriConfig.options.input.tablet.transform) return
+                            NiriConfig.options.input.tablet.transform = newValue
+                        }
+                        options: [
+                            { displayName: Translation.tr("Normal"), icon: "screen_rotation_alt", value: 0 },
+                            { displayName: "90°",                    icon: "rotate_90_degrees_cw",  value: 1 },
+                            { displayName: "180°",                   icon: "screen_rotation",       value: 2 },
+                            { displayName: "270°",                   icon: "rotate_90_degrees_ccw", value: 3 },
+                        ]
+                    }
+
+                    ConfigComboBox {
+                        Layout.fillWidth: true
+                        buttonIcon: "monitor"
+                        text: Translation.tr("Map to display")
+                        enabled: DrawingTablet.connected
+                        currentValue: NiriConfig.options.input.tablet.mapToOutput
+                        model: {
+                            const current = String(NiriConfig.options.input.tablet.mapToOutput ?? "")
+                            const opts = [
+                                { displayName: Translation.tr("All displays"), icon: "desktop_windows", value: "" },
+                            ]
+                            const seen = new Set([""])
+                            for (const m of (monitorConfig.monitors ?? [])) {
+                                if (m?.name && !seen.has(m.name)) {
+                                    seen.add(m.name)
+                                    opts.push({ displayName: m.name, icon: "monitor", value: m.name })
+                                }
+                            }
+                            if (current !== "" && !seen.has(current)) {
+                                opts.push({ displayName: current, icon: "monitor", value: current })
+                            }
+                            return opts
+                        }
+                        onSelected: newValue => {
+                            if (newValue === NiriConfig.options.input.tablet.mapToOutput) return
+                            NiriConfig.options.input.tablet.mapToOutput = newValue
+                        }
+                    }
+
+                    ConfigSwitch {
+                        buttonIcon: "front_hand"
+                        text: Translation.tr("Left-handed mode")
+                        enabled: DrawingTablet.connected
+                        checked: NiriConfig.options.input.tablet.leftHanded
+                        onCheckedChanged: {
+                            if (checked === NiriConfig.options.input.tablet.leftHanded) return
+                            NiriConfig.options.input.tablet.leftHanded = checked
                         }
                     }
                 }

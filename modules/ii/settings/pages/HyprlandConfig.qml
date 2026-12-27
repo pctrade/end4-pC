@@ -14,6 +14,7 @@ ContentPage {
 
     Component.onCompleted: {
         HyprlandOptions.refresh()
+        DrawingTablet.refresh()
         const h = Config.options.hyprland
         // One setMany for everything: separate calls would be separate
         // processes racing to rewrite the same overrides file.
@@ -630,6 +631,76 @@ ContentPage {
                             Config.options.hyprland.input.touchpad.scrollFactor = newVal
                             HyprlandConfig.set("input:touchpad:scroll_factor", newVal)
                         }
+                    }
+                }
+            }
+
+            ContentSubsection {
+                title: Translation.tr("Drawing Tablet")
+
+                NoticeBox {
+                    Layout.fillWidth: true
+                    visible: DrawingTablet.checked && !DrawingTablet.connected
+                    text: Translation.tr("No drawing tablet detected. Connect a drawing tablet to configure its orientation and mapping.")
+                }
+
+                GroupedList {
+                    HyprOptionSelection {
+                        optionKey: "input:tablet:transform"
+                        icon: "mobile_rotate"
+                        text: Translation.tr("Orientation")
+                        enabled: DrawingTablet.connected
+                        fallback: 0
+                        options: [
+                            { displayName: Translation.tr("Normal"), icon: "screen_rotation_alt", value: 0 },
+                            { displayName: "90°",                    icon: "rotate_90_degrees_cw",  value: 1 },
+                            { displayName: "180°",                   icon: "screen_rotation",       value: 2 },
+                            { displayName: "270°",                   icon: "rotate_90_degrees_ccw", value: 3 },
+                        ]
+                    }
+
+                    ConfigComboBox {
+                        Layout.fillWidth: true
+                        buttonIcon: "monitor"
+                        text: Translation.tr("Map to display")
+                        enabled: DrawingTablet.connected
+                        currentValue: String(HyprlandOptions.get("input:tablet:output", ""))
+                        model: {
+                            const current = String(HyprlandOptions.get("input:tablet:output", ""))
+                            const opts = [
+                                { displayName: Translation.tr("All displays"),    icon: "desktop_windows", value: "" },
+                                { displayName: Translation.tr("Focused display"), icon: "my_location",     value: "current" },
+                            ]
+                            const seen = new Set(["", "current"])
+                            for (const m of (monitorConfig.monitors ?? [])) {
+                                if (m?.name && !seen.has(m.name)) {
+                                    seen.add(m.name)
+                                    opts.push({ displayName: m.name, icon: "monitor", value: m.name })
+                                }
+                            }
+                            if (current !== "" && !seen.has(current)) {
+                                opts.push({ displayName: current, icon: "monitor", value: current })
+                            }
+                            return opts
+                        }
+                        onSelected: newValue => {
+                            if (newValue === String(HyprlandOptions.get("input:tablet:output", ""))) return
+                            HyprlandOptions.apply("input:tablet:output", newValue)
+                        }
+                    }
+
+                    HyprOptionSwitch {
+                        optionKey: "input:tablet:left_handed"
+                        buttonIcon: "front_hand"
+                        text: Translation.tr("Left-handed mode (rotate 180°)")
+                        enabled: DrawingTablet.connected
+                    }
+
+                    HyprOptionSwitch {
+                        optionKey: "input:tablet:relative_input"
+                        buttonIcon: "mouse"
+                        text: Translation.tr("Relative input (trackpad mode)")
+                        enabled: DrawingTablet.connected
                     }
                 }
             }

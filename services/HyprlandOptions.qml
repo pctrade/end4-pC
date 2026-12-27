@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.services
 
 Singleton {
     id: root
@@ -14,6 +15,7 @@ Singleton {
         "input:sensitivity", "input:accel_profile", "input:force_no_accel", "input:left_handed",
         "input:kb_variant", "input:kb_options",
         "input:touchpad:tap-to-click", "input:touchpad:tap-and-drag", "input:touchpad:middle_button_emulation",
+        "input:tablet:transform", "input:tablet:output", "input:tablet:left_handed", "input:tablet:relative_input",
         "misc:vrr", "misc:disable_hyprland_logo", "misc:disable_splash_rendering",
         "misc:mouse_move_enables_dpms", "misc:key_press_enables_dpms", "misc:animate_manual_resizes",
         "misc:enable_swallow", "misc:middle_click_paste", "misc:close_special_on_empty",
@@ -42,8 +44,13 @@ Singleton {
     }
 
     function refresh() {
+        if (WM.compositor !== "hyprland") return
         readProc.running = false
         readProc.running = true
+    }
+
+    Component.onCompleted: {
+        if (WM.compositor === "hyprland") root.refresh()
     }
 
     Process {

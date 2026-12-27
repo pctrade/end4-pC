@@ -16,6 +16,7 @@ DashboardCard {
     readonly property var control: override ?? SettingsQuickControls.controls[controlKey] ?? null
     readonly property var options: control?.options ?? []
     readonly property var currentValue: control ? control.get() : null
+    readonly property bool isEnabled: control?.enabled ?? true
 
     tint: Appearance.colors.colPrimaryContainer
 
@@ -23,6 +24,7 @@ DashboardCard {
         anchors.fill: parent
         anchors.margins: 14
         spacing: 10
+        opacity: root.isEnabled ? 1 : 0.45
 
         RowLayout {
             Layout.fillWidth: true
@@ -52,6 +54,7 @@ DashboardCard {
 
         StyledComboBoxSearch {
             Layout.fillWidth: true
+            enabled: root.isEnabled
             model: root.options
             textRole: "displayName"
             splitIndicator: true
@@ -62,6 +65,7 @@ DashboardCard {
                 return index !== -1 ? index : 0;
             }
             onActivated: index => {
+                if (!root.isEnabled) return;
                 const value = root.options[index].value;
                 Qt.callLater(() => root.control.set(value));
             }

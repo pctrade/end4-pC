@@ -15,6 +15,7 @@ DashboardCard {
     property var override: null
     readonly property var control: override ?? SettingsQuickControls.controls[controlKey] ?? null
     readonly property var currentValue: control ? control.get() : null
+    readonly property bool isEnabled: control?.enabled ?? true
 
     tint: Appearance.colors.colTertiaryContainer
 
@@ -22,6 +23,7 @@ DashboardCard {
         anchors.fill: parent
         anchors.margins: 14
         spacing: 10
+        opacity: root.isEnabled ? 1 : 0.45
 
         RowLayout {
             Layout.fillWidth: true
@@ -88,10 +90,12 @@ DashboardCard {
                     implicitHeight: 44
                     horizontalPadding: 20
                     buttonRadius: 22
+                    enabled: root.isEnabled
                     colBackground: selected ? Appearance.colors.colTertiary : Qt.rgba(1, 1, 1, 0.12)
                     colBackgroundHover: selected ? Appearance.colors.colTertiary : Qt.rgba(1, 1, 1, 0.22)
                     colRipple: Qt.rgba(1, 1, 1, 0.3)
                     downAction: () => {
+                        if (!root.isEnabled) return;
                         const value = modelData.value;
                         Qt.callLater(() => root.control.set(value));
                     }

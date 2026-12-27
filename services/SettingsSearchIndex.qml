@@ -14,7 +14,8 @@ Singleton {
     readonly property var labelledTypes: [
         "ConfigSwitch", "ConfigSpinBox", "ConfigTextArea", "ConfigSelectionArray",
         "ConfigComboBox", "ConfigSlider", "ConfigSelectionShapeArray", "ConfigRow",
-        "ColorSelectionArray", "ContentSubsection"
+        "ColorSelectionArray", "ContentSubsection",
+        "HyprOptionSwitch", "HyprOptionSpinBox", "HyprOptionText", "HyprOptionSelection"
     ]
 
     function parsePage(source) {
@@ -70,7 +71,8 @@ Singleton {
             for (const entry of (root.entriesByPage[page.id] ?? [])) {
                 const label = Translation.tr(entry.label);
                 const section = Translation.tr(entry.section);
-                const haystack = (label + " " + entry.label + " " + section + " " + pageName).toLowerCase();
+                const subsection = Translation.tr(entry.subsection ?? "");
+                const haystack = (label + " " + entry.label + " " + section + " " + subsection + " " + (entry.subsection ?? "") + " " + pageName).toLowerCase();
                 if (!tokens.every(t => haystack.includes(t))) continue;
                 const labelScore = Math.max(
                     root.scoreText(label.toLowerCase(), tokens),

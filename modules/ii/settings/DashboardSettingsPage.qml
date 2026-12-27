@@ -401,6 +401,7 @@ Item {
 
     Component.onCompleted: {
         if (WM.compositor === "hyprland") HyprlandOptions.refresh();
+        DrawingTablet.refresh();
     }
 
     readonly property int activeSection: {

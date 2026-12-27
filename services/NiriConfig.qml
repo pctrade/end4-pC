@@ -94,6 +94,20 @@ Singleton {
         if (o.input.mouse.naturalScroll) kdl += "        natural-scroll\n"
         kdl += `        accel-speed ${o.input.mouse.accelSpeed}\n`
         kdl += "    }\n"
+        const tabletMatrices = {
+            1: "0.0 -1.0 1.0 1.0 0.0 0.0",
+            2: "-1.0 0.0 1.0 0.0 -1.0 1.0",
+            3: "0.0 1.0 0.0 -1.0 0.0 1.0"
+        }
+        const tabletMatrix = tabletMatrices[o.input.tablet.transform] ?? ""
+        const tabletOutput = String(o.input.tablet.mapToOutput ?? "").trim()
+        if (tabletMatrix !== "" || o.input.tablet.leftHanded || tabletOutput !== "") {
+            kdl += "    tablet {\n"
+            if (tabletOutput !== "") kdl += `        map-to-output "${root.kdlEscape(tabletOutput)}"\n`
+            if (o.input.tablet.leftHanded) kdl += "        left-handed\n"
+            if (tabletMatrix !== "") kdl += `        calibration-matrix ${tabletMatrix}\n`
+            kdl += "    }\n"
+        }
         if (o.input.focusFollowsMouse) kdl += "    focus-follows-mouse\n"
         kdl += "}\n\n"
 
@@ -269,6 +283,11 @@ Singleton {
                 property JsonObject mouse: JsonObject {
                     property bool naturalScroll: false
                     property real accelSpeed: 0.0
+                }
+                property JsonObject tablet: JsonObject {
+                    property int transform: 0
+                    property string mapToOutput: ""
+                    property bool leftHanded: false
                 }
             }
 
