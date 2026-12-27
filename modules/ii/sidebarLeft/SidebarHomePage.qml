@@ -31,6 +31,7 @@ Item {
         case "translator": return { shape: MaterialShape.Shape.Clover4Leaf, container: Appearance.colors.colSecondaryContainer, onContainer: Appearance.colors.colOnSecondaryContainer, accent: Appearance.colors.colSecondary, onAccent: Appearance.colors.colOnSecondary };
         case "media": return { shape: MaterialShape.Shape.Sunny, container: Appearance.colors.colPrimaryContainer, onContainer: Appearance.colors.colOnPrimaryContainer, accent: Appearance.colors.colPrimary, onAccent: Appearance.colors.colOnPrimary };
         case "sports": return { shape: MaterialShape.Shape.Flower, container: Appearance.colors.colTertiaryContainer, onContainer: Appearance.colors.colOnTertiaryContainer, accent: Appearance.colors.colTertiary, onAccent: Appearance.colors.colOnTertiary };
+        case "animeStream": return { shape: MaterialShape.Shape.Cookie7Sided, container: Appearance.colors.colPrimaryContainer, onContainer: Appearance.colors.colOnPrimaryContainer, accent: Appearance.colors.colPrimary, onAccent: Appearance.colors.colOnPrimary };
         default: return { shape: MaterialShape.Shape.Cookie6Sided, container: Appearance.colors.colSecondaryContainer, onContainer: Appearance.colors.colOnSecondaryContainer, accent: Appearance.colors.colSecondary, onAccent: Appearance.colors.colOnSecondary };
         }
     }
@@ -52,6 +53,8 @@ Item {
             return Translation.tr("No matches");
         case "anime":
             return Translation.tr("Browse images");
+        case "animeStream":
+            return AniCli.history.length > 0 ? Translation.tr("%1 in history").arg(AniCli.history.length) : Translation.tr("Stream anime via ani-cli");
         default:
             return "";
         }
@@ -60,6 +63,7 @@ Item {
     function isLive(key) {
         if (key === "media") return root.player?.isPlaying ?? false;
         if (key === "sports") return root.liveMatches.length > 0;
+        if (key === "animeStream") return AniCli.busyPlaying;
         return false;
     }
 
