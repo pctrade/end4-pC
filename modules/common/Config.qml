@@ -773,6 +773,8 @@ Singleton {
             property JsonObject media: JsonObject {
                 // Attempt to remove dupes (the aggregator playerctl one and browsers' native ones when there's plasma browser integration)
                 property bool filterDuplicatePlayers: true
+                // "" = media keys/controls target PC players; a KDE Connect device id = target that device
+                property string controlTarget: ""
             }
 
             property JsonObject networking: JsonObject {
@@ -781,6 +783,8 @@ Singleton {
 
             property JsonObject notifications: JsonObject {
                 property int timeout: 7000
+                property int historyLimit: 60 // Max total notifications kept in the sidebar history
+                property int perAppLimit: 15 // Max notifications kept per app name (0 = unlimited)
                 property string position: "top_right"
             }
 

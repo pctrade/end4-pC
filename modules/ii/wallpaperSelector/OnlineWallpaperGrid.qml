@@ -18,6 +18,10 @@ Item {
     property real previewCellAspectRatio: 4 / 3
     property var hoveredItem: null
 
+    property string sortMethod: "random"
+    property string sortOrder: "desc"
+    property string topRange: "1M"
+
     signal wallpaperSelected(string path)
     signal updateThumbnailsRequested()
 
@@ -33,6 +37,9 @@ Item {
 
     onProviderChanged:   { root.hoveredItem = null; _syncAndFetch() }
     onResolutionChanged: _syncAndFetch()
+    onSortMethodChanged: _syncAndFetch()
+    onSortOrderChanged: _syncAndFetch()
+    onTopRangeChanged: _syncAndFetch()
     onColorGroupChanged: { if (root.provider === "naive" || root.provider === "blapples") _syncAndFetch() }
 
     function _syncAndFetch() {
@@ -40,6 +47,9 @@ Item {
         OnlineWallpapers.provider   = root.provider
         OnlineWallpapers.resolution = root.resolution
         OnlineWallpapers.colorGroup = root.colorGroup
+	OnlineWallpapers.sortMethod = root.sortMethod
+	OnlineWallpapers.sortOrder  = root.sortOrder
+	OnlineWallpapers.topRange   = root.topRange
         OnlineWallpapers.fetch()
     }
 
@@ -47,6 +57,7 @@ Item {
         grid.currentIndex = Math.max(0, Math.min(wallpaperModel.count - 1, grid.currentIndex + delta))
         grid.positionViewAtIndex(grid.currentIndex, GridView.Contain)
     }
+    readonly property string customSaveDir: "/home/punpun/Downloads/Pics/Wallpapers" 
 
     function downloadItem(item, apply) {
         if (!item) return
@@ -57,13 +68,15 @@ Item {
             : urlLower.includes(".jpeg") ? "jpg"
             : "jpg"
         const fileName = `${item.provider}-${item.id}.${ext}`
-        const picturesPath = Directories.pictures.toString().replace("file://", "")
-        const fullPath = `${picturesPath}/Wallpapers/${fileName}`
+        //const picturesPath = Directories.pictures.toString().replace("file://", "")
+        const targetFolder = root.customSaveDir
+        const fullPath = `${targetFolder}/${fileName}`
+        //const fullPath = `${picturesPath}/Wallpapers/${fileName}`
         downloadProc.filePath = fullPath
         downloadProc.applyAfter = apply
         downloadProc.command = ["bash", "-c",
-            `mkdir -p '${picturesPath}/Wallpapers' && curl -L --silent '${item.full}' -o '${fullPath}'`
-        ]
+        `mkdir -p '${targetFolder}' && curl -fL --silent '${item.full}' -o '${fullPath}'`
+      ]
         downloadProc.running = true
     }
 
@@ -94,29 +107,34 @@ Item {
     }
 
     Process {
-        id: downloadProc
-        property string filePath: ""
-        property bool applyAfter: false
+id: downloadProc
+    property string filePath: ""
+    property bool applyAfter: false
 
-        stdout: SplitParser {
-            onRead: data => console.log("[download]", data)
-        }
+    stdout: SplitParser {
+        onRead: data => console.log("[download stdout]", data)
+    }
 
-        onExited: (exitCode) => {
-            if (exitCode === 0) {
-                if (applyAfter) root.wallpaperSelected(filePath)
-                Wallpapers.setDirectory(Wallpapers.effectiveDirectory)
-                Qt.callLater(() => root.updateThumbnailsRequested())
-                Quickshell.execDetached(["notify-send",
-                    applyAfter ? Translation.tr("Wallpaper applied") : Translation.tr("Download complete"),
-                    filePath, "-a", "Shell"
-                ])
-            } else {
-                Quickshell.execDetached(["notify-send",
-                    Translation.tr("Download failed"), filePath, "-a", "Shell"
-                ])
-            }
+    stderr: SplitParser {
+        onRead: data => console.log("[download stderr]", data)
+    }
+
+    onExited: (exitCode) => {
+        console.log("[downloadProc] Exited with code:", exitCode, "Path:", filePath)
+        if (exitCode === 0) {
+            if (applyAfter) root.wallpaperSelected(filePath)
+            Wallpapers.setDirectory(Wallpapers.effectiveDirectory)
+            Qt.callLater(() => root.updateThumbnailsRequested())
+            Quickshell.execDetached(["notify-send",
+                applyAfter ? Translation.tr("Wallpaper applied") : Translation.tr("Download complete"),
+                filePath, "-a", "Shell"
+            ])
+        } else {
+            Quickshell.execDetached(["notify-send",
+                Translation.tr("Download failed") + ` (Code: ${exitCode})`, filePath, "-a", "Shell"
+            ])
         }
+    }
     }
 
     // Missing key
@@ -186,7 +204,7 @@ Item {
         anchors.fill: parent
         visible: !root.missingKey
 
-        StyledGridView {
+        GridView {
             id: grid
             anchors {
                 top: parent.top

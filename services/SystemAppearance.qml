@@ -123,6 +123,10 @@ Singleton {
         currentProc.running = true
     }
 
+    function refreshFonts() {
+        fontsProc.running = true
+    }
+
     function run(args) {
         const proc = applyComponent.createObject(root, { command: ["bash", root.scriptPath].concat(args) })
         proc.running = true

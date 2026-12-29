@@ -15,6 +15,11 @@ Singleton {
     property string colorGroup: ""           // naive: "" = all | "red"|"orange"|"yellow"|"green"|"blue"|"purple"
     property string category:   "general"    // wallhaven: "general"|"anime"|"people" / unsplash: "nature"|"city"|...
     property string purity:     "sfw"        // wallhaven: "sfw"|"sketchy"|"nsfw"
+    property string sortMethod: "random"
+    property string sortOrder: "desc"
+    property string topRange: "1M"
+    property string wallhavenUser: "kanashi02"
+    property string collectionId: "2256077"
     property bool   loading:    false
     property bool   appending:  false 
     property int    page:       1
@@ -115,7 +120,7 @@ Singleton {
 
     function _doFetch() {
         root.loading = true;
-        if (root.provider === "wallhaven") {
+	if (root.provider === "wallhaven" || root.provider === "wallhaven_collection") {
             _fetchWallhaven();
         } else if (root.provider === "unsplash") {
             _fetchUnsplash();
@@ -142,17 +147,22 @@ Singleton {
     }
 
     function _fetchWallhaven() {
-        const res      = root.resolutionMap["wallhaven"][root.resolution] ?? "1920x1080";
-        const purity   = root.purityMap[root.purity] ?? "100";
-        const apikey   = root.wallhavenApiKey.length > 0 ? `&apikey=${root.wallhavenApiKey}` : "";
-        const q        = root.query.length > 0 ? `&q=${encodeURIComponent(root.query)}` : ""; 
-        const seedParam = root.seed.length > 0 ? `&seed=${root.seed}` : "";
-
-        const url = `https://wallhaven.cc/api/v1/search?sorting=random&purity=${purity}&categories=100&ratios=16x9&atleast=${res}&page=${root.page}${seedParam}${q}${apikey}`;
-
-        fetchProc.provider = "wallhaven";
-        fetchProc.command = ["curl", "-s", url];
-        fetchProc.running = true;
+	     const res = root.resolutionMap["wallhaven"][root.resolution] ?? "1920x1080";
+	     const purity = root.purityMap[root.purity] ?? "100";
+    	     const apikey = root.wallhavenApiKey.length > 0 ? `&apikey=${root.wallhavenApiKey}` : "";
+    	     const q = root.query.length > 0 ? `&q=${encodeURIComponent(root.query)}` : "";
+    let url;
+    	     if (root.provider === "wallhaven_collection") {
+        	url = `https://wallhaven.cc/api/v1/collections/${root.wallhavenUser}/${root.collectionId}?page=${root.page}${apikey}`;
+    	     } else {
+       	     const order = (root.sortMethod === "toplist" || root.sortMethod === "random") ? "" : `&order=${root.sortOrder}`;
+             const top = root.sortMethod === "toplist" ? `&topRange=${root.topRange}` : "";
+	     const seed = (root.sortMethod === "random" && root.seed.length > 0) ? `&seed=${root.seed}` : "";
+	     url = `https://wallhaven.cc/api/v1/search?sorting=${root.sortMethod}${order}${top}&purity=${purity}&categories=110&page=${root.page}${seed}${q}${apikey}`;
+    	     }
+    	fetchProc.provider = "wallhaven";
+    	fetchProc.command = ["curl", "-s", url];
+    	fetchProc.running = true;
     }
 
     function _fetchUnsplash() {

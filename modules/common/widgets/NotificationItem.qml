@@ -16,6 +16,7 @@ Item { // Notification item area
     property real fontSize: Appearance.font.pixelSize.small
     property real padding: onlyNotification ? 0 : 8
     property real summaryElideRatio: 0.85
+    property bool copyFeedback: false
 
     property real dragConfirmThreshold: 70 // Drag further to discard notification
     property real dismissOvershoot: notificationIcon.implicitWidth + 20 // Account for gaps and bouncy animations
@@ -41,6 +42,19 @@ Item { // Notification item area
         id: summaryTextMetrics
         font.pixelSize: root.fontSize
         text: root.notificationObject.summary || ""
+    }
+
+    Timer {
+        id: copyFeedbackTimer
+        interval: 1500
+        repeat: false
+        onTriggered: root.copyFeedback = false
+    }
+
+    function copyNotificationText() {
+        Quickshell.clipboardText = NotificationUtils.notificationPlainText(root.notificationObject);
+        root.copyFeedback = true;
+        copyFeedbackTimer.restart();
     }
 
     SequentialAnimation { // Drag finish animation
@@ -176,6 +190,29 @@ Item { // Notification item area
                         return NotificationUtils.processNotificationBody(notificationObject.body, notificationObject.appName || notificationObject.summary).replace(/\n/g, "<br/>")
                     }
                 }
+                RippleButton { // Quick copy while the notification group is collapsed
+                    visible: !root.expanded
+                    Layout.alignment: Qt.AlignVCenter
+                    implicitWidth: 26
+                    implicitHeight: 26
+                    leftPadding: 0
+                    rightPadding: 0
+                    topPadding: 0
+                    bottomPadding: 0
+                    buttonRadius: Appearance.rounding.full
+                    colBackground: "transparent"
+                    colBackgroundHover: Appearance.colors.colLayer2Hover
+                    colRipple: Appearance.colors.colLayer2Active
+                    onClicked: root.copyNotificationText()
+
+                    contentItem: MaterialSymbol {
+                        iconSize: Appearance.font.pixelSize.normal ?? 16
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        color: Appearance.colors.colSubtext
+                        text: root.copyFeedback ? "inventory" : "content_copy"
+                    }
+                }
             }
 
             ColumnLayout { // Expanded content
@@ -184,19 +221,29 @@ Item { // Notification item area
                 opacity: root.expanded ? 1 : 0
                 visible: opacity > 0
 
-                StyledText { // Notification body (expanded)
-                    id: notificationBodyText
-                    Behavior on opacity {
-                        animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-                    }
+                TextEdit { // Notification body (expanded) — selectable text
+                    id: notifBodyEdit
                     Layout.fillWidth: true
-                    font.pixelSize: root.fontSize
+                    readOnly: true
+                    selectByMouse: true
+                    // Keep the selection visible while clicking the copy button
+                    persistentSelection: true
+                    // Don't steal keyboard focus from the shell
+                    activeFocusOnPress: false
+                    textFormat: TextEdit.RichText
+                    wrapMode: TextEdit.Wrap
                     color: Appearance.colors.colSubtext
-                    wrapMode: Text.Wrap
-                    elide: Text.ElideRight
-                    textFormat: Text.RichText
+                    selectionColor: Appearance.colors.colPrimary
+                    selectedTextColor: Appearance.colors.colOnPrimary
+                    renderType: TextEdit.NativeRendering
+                    font {
+                        hintingPreference: Font.PreferDefaultHinting
+                        family: Appearance.font.family.main
+                        pixelSize: root.fontSize
+                        variableAxes: Appearance.font.variableAxes.main
+                    }
                     text: {
-                        return `<style>img{max-width:${expandedContentColumn.width}px;}</style>` + 
+                        return `<style>img{max-width:${expandedContentColumn.width}px;}</style>` +
                             `${NotificationUtils.processNotificationBody(notificationObject.body, notificationObject.appName || notificationObject.summary).replace(/\n/g, "<br/>")}`
                     }
 
@@ -204,8 +251,46 @@ Item { // Notification item area
                         Qt.openUrlExternally(link)
                         GlobalStates.sidebarRightOpen = false
                     }
-                    
+
                     PointingHandLinkHover {}
+
+                    RippleButton { // Copy the selected part of the body
+                        visible: notifBodyEdit.selectedText !== ""
+                        anchors.right: notifBodyEdit.right
+                        anchors.bottom: notifBodyEdit.bottom
+                        anchors.margins: 2
+                        implicitWidth: 26
+                        implicitHeight: 26
+                        leftPadding: 0
+                        rightPadding: 0
+                        topPadding: 0
+                        bottomPadding: 0
+                        buttonRadius: Appearance.rounding.full
+                        colBackground: Appearance.colors.colPrimaryContainer
+                        colBackgroundHover: Appearance.colors.colLayer2Hover
+                        colRipple: Appearance.colors.colLayer2Active
+                        onClicked: {
+                            Quickshell.clipboardText = notifBodyEdit.selectedText;
+                            selectionCopyIcon.text = "inventory";
+                            selectionCopyFeedback.restart();
+                        }
+
+                        contentItem: MaterialSymbol {
+                            id: selectionCopyIcon
+                            iconSize: Appearance.font.pixelSize.normal ?? 16
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            color: Appearance.colors.colOnPrimaryContainer
+                            text: "content_copy"
+                        }
+
+                        Timer {
+                            id: selectionCopyFeedback
+                            interval: 1500
+                            repeat: false
+                            onTriggered: selectionCopyIcon.text = "content_copy"
+                        }
+                    }
                 }
 
                 Item {
@@ -288,28 +373,14 @@ Item { // Notification item area
                                 implicitWidth: (notificationObject.actions.length == 0) ? ((actionsFlickable.width - actionRowLayout.spacing) / 2) : 
                                     (contentItem.implicitWidth + leftPadding + rightPadding)
 
-                                onClicked: {
-                                    Quickshell.clipboardText = notificationObject.body
-                                    copyIcon.text = "inventory"
-                                    copyIconTimer.restart()
-                                }
-
-                                Timer {
-                                    id: copyIconTimer
-                                    interval: 1500
-                                    repeat: false
-                                    onTriggered: {
-                                        copyIcon.text = "content_copy"
-                                    }
-                                }
+                                onClicked: root.copyNotificationText()
 
                                 contentItem: MaterialSymbol {
-                                    id: copyIcon
                                     iconSize: Appearance.font.pixelSize.larger
                                     horizontalAlignment: Text.AlignHCenter
                                     color: (notificationObject.urgency == NotificationUrgency.Critical) ? 
                                         Appearance.m3colors.m3onSurfaceVariant : Appearance.m3colors.m3onSurface
-                                    text: "content_copy"
+                                    text: root.copyFeedback ? "inventory" : "content_copy"
                                 }
                             }
                             

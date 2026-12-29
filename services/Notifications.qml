@@ -33,7 +33,7 @@ Singleton {
         property string summary: notification?.summary ?? ""
         property double time
         property string urgency: notification?.urgency.toString() ?? "normal"
-        property Timer timer
+        property Timer timer // popup auto-hide
 
         onNotificationChanged: {
             if (notification === null) {
@@ -80,6 +80,14 @@ Singleton {
 
     property bool silent: false
     property int unread: 0
+    // Sidebar history is NOT time-based: notifications stay until the user
+    // dismisses them, or until limits evict the oldest ones (FIFO).
+    readonly property int maxListLength: Math.max(1, Config?.options.notifications.historyLimit ?? 60)
+    readonly property int perAppLimit: Config?.options.notifications.perAppLimit ?? 15
+    readonly property int configuredTimeout: {
+        const t = Config?.options.notifications.timeout;
+        return Math.max(1000, t > 0 ? t : 7000);
+    }
     property var filePath: Directories.notificationsPath
     property list<Notif> list: []
     property var popupList: list.filter((notif) => notif.popup);
@@ -92,6 +100,40 @@ Singleton {
     Component {
         id: notifTimerComponent
         NotifTimer {}
+    }
+
+    /**
+     * Evicts the oldest notifications (FIFO) when the per-app limit or the
+     * global history limit is exceeded. Called when a new notification
+     * arrives; old notifications are never removed just because time passed.
+     */
+    function enforceHistoryLimits(appName) {
+        // Per-app limit (0 or less disables it)
+        if (root.perAppLimit > 0) {
+            const sameApp = root.list.filter((notif) => notif.appName === appName);
+            if (sameApp.length > root.perAppLimit) {
+                const evictIds = sameApp
+                    .slice(0, sameApp.length - root.perAppLimit)
+                    .map((notif) => notif.notificationId);
+                root.discardNotifications(evictIds);
+            }
+        }
+        // Global limit
+        if (root.list.length > root.maxListLength) {
+            const overflowIds = root.list
+                .slice(0, root.list.length - root.maxListLength)
+                .map((notif) => notif.notificationId);
+            root.discardNotifications(overflowIds);
+        }
+    }
+
+    function effectiveTimeout(notification) {
+        const requested = notification?.expireTimeout ?? -1;
+        // D-Bus Notify uses 0 for "never expire" and -1 for the server default.
+        // Always fall back to the configured timeout so popups/persisted
+        // notifications still disappear instead of piling up.
+        if (requested > 0) return requested;
+        return root.configuredTimeout;
     }
 
     function stringifyList(list) {
@@ -166,22 +208,38 @@ Singleton {
 
         onNotification: (notification) => {
             notification.tracked = true
+            const notificationId = notification.id + root.idOffset;
+            // D-Bus may reuse a notification ID (replace/re-post). Remove any
+            // existing entry and its timers first instead of stacking duplicates.
+            const existingIndex = root.list.findIndex((notif) => notif.notificationId === notificationId);
+            if (existingIndex !== -1) {
+                const existing = root.list[existingIndex];
+                if (existing.timer != null) {
+                    existing.timer.stop();
+                    existing.timer.destroy();
+                }
+                root.list = root.list.filter((notif) => notif.notificationId !== notificationId);
+                existing.destroy(1000);
+            }
             const newNotifObject = notifComponent.createObject(root, {
-                "notificationId": notification.id + root.idOffset,
+                "notificationId": notificationId,
                 "notification": notification,
                 "time": Date.now(),
             });
 			root.list = [...root.list, newNotifObject];
 
+            // Evict the oldest entries (FIFO) if this app's group or the total
+            // history grew past the configured limits. History never expires
+            // on a timer.
+            root.enforceHistoryLimits(newNotifObject.appName);
+
             // Popup
             if (!root.popupInhibited) {
                 newNotifObject.popup = true;
-                if (notification.expireTimeout != 0) {
-                    newNotifObject.timer = notifTimerComponent.createObject(root, {
-                        "notificationId": newNotifObject.notificationId,
-                        "interval": notification.expireTimeout < 0 ? (Config?.options.notifications.timeout ?? 7000) : notification.expireTimeout,
-                    });
-                }
+                newNotifObject.timer = notifTimerComponent.createObject(root, {
+                    "notificationId": newNotifObject.notificationId,
+                    "interval": root.effectiveTimeout(notification),
+                });
                 root.unread++;
             }
             root.notify(newNotifObject);
@@ -204,9 +262,12 @@ Singleton {
         // Assign a new array instead of splicing: on a list<> property, splice()
         // shifts the following elements one by one and emits listChanged for each,
         // re-running the grouping and every model bound to the list each time.
+        const removed = root.list.filter((notif) => idSet.has(notif.notificationId));
         const remaining = root.list.filter((notif) => !idSet.has(notif.notificationId));
         if (remaining.length !== root.list.length) {
             root.list = remaining;
+            // Free the JS/QML wrappers after delegates had time to animate out.
+            removed.forEach((notif) => notif.destroy(1000));
             notifFileView.setText(stringifyList(root.list));
         }
         notifServer.trackedNotifications.values
@@ -216,7 +277,9 @@ Singleton {
     }
 
     function discardAllNotifications() {
+        const removed = root.list.slice();
         root.list = []
+        removed.forEach((notif) => notif.destroy(1000));
         triggerListChange()
         notifFileView.setText(stringifyList(root.list));
         notifServer.trackedNotifications.values.forEach((notif) => {
@@ -285,7 +348,13 @@ Singleton {
         onLoaded: {
             try {
                 const fileContents = notifFileView.text()
-                root.list = JSON.parse(fileContents).map((notif) => {
+                const parsed = JSON.parse(fileContents)
+                // History is kept until limits are exceeded — no time-based
+                // pruning. Only cap the total count on load.
+                const fresh = (Array.isArray(parsed) ? parsed : [])
+                    .filter((notif) => notif && typeof notif.time === "number")
+                    .slice(-root.maxListLength)
+                root.list = fresh.map((notif) => {
                     return notifComponent.createObject(root, {
                         "notificationId": notif.notificationId,
                         "actions": [], // Notification actions are meaningless if they're not tracked by the server or the sender is dead
@@ -298,6 +367,7 @@ Singleton {
                         "urgency": notif.urgency,
                     });
                 });
+                notifFileView.setText(stringifyList(root.list))
                 // Find largest notificationId
                 let maxId = 0
                 root.list.forEach((notif) => {

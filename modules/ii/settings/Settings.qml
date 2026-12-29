@@ -24,6 +24,13 @@ Scope {
         GlobalStates.settingsOpen = false;
     }
 
+    Connections {
+        target: GlobalStates
+        function onSettingsOpenChanged() {
+            if (GlobalStates.settingsOpen) SystemAppearance.refreshFonts();
+        }
+    }
+
     Dashboard {}
 
     PanelWindow {
