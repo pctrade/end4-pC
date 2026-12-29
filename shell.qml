@@ -22,7 +22,13 @@ import "."
 ShellRoot {
     id: root
 
-    StickyWidget {}
+    Variants {
+        model: StickyNotes.noteIds
+        StickyWidget {
+            required property var modelData
+            noteId: modelData
+        }
+    }
 
     DashShell {}
 
