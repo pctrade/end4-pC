@@ -458,7 +458,7 @@ AbstractBackgroundWidget {
                             Repeater {
                                 model: ["Mo","Tu","We","Th","Fr","Sa","Su"]
                                 delegate: StyledText {
-                                    Layout.preferredWidth: 24
+                                    Layout.preferredWidth: 28
                                     horizontalAlignment: Text.AlignHCenter
                                     font.pixelSize: Appearance.font.pixelSize.smaller
                                     font.weight: Font.Bold
