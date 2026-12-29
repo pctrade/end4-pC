@@ -39,15 +39,35 @@ Card {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 6
-            Txt {
+            RowLayout {
                 Layout.fillWidth: true
-                text: Phone.available ? Phone.name : "No phone"
-                font.pixelSize: 14
-                font.weight: Font.Bold
+                spacing: 6
+                Txt {
+                    Layout.fillWidth: true
+                    text: Phone.available ? Phone.name : "No phone"
+                    font.pixelSize: 14
+                    font.weight: Font.Bold
+                }
+                IconBtn {
+                    visible: Phone.devices.length > 1
+                    icon: "swap_horizontal"
+                    size: 24
+                    iconSize: 13
+                    idleColor: Theme.alpha(Theme.accent(1), 0.15)
+                    iconColor: Theme.accent(1)
+                    tooltip: {
+                        const next = Phone.devices[(Phone.deviceIndex + 1) % Phone.devices.length];
+                        return next ? "Switch to " + next.name : "Switch device";
+                    }
+                    tipAbove: true
+                    onClicked: Phone.nextDevice()
+                }
             }
             Txt {
                 Layout.fillWidth: true
-                text: Phone.available ? "KDE Connect · reachable" : "Pair a device with KDE Connect"
+                text: Phone.available
+                    ? "KDE Connect · reachable" + (Phone.devices.length > 1 ? ` · ${Phone.deviceIndex + 1}/${Phone.devices.length}` : "")
+                    : "Pair a device with KDE Connect"
                 font.pixelSize: 10
                 color: Theme.fgDim
             }

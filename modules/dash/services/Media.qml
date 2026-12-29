@@ -4,11 +4,19 @@ import QtQuick
 import Quickshell
 import Quickshell.Services.Mpris
 import qs.modules.dash.common
+import qs.services
 
 Singleton {
     id: root
 
-    readonly property var players: Mpris.players.values
+    // KDE Connect mirrors the phone's media session over MPRIS; keep it out
+    // of the PC media widget/controls unless phone players are allowed.
+    readonly property var players: Mpris.players.values.filter(p => MprisController.allowPhonePlayers || !isPhonePlayer(p))
+    function isPhonePlayer(p) {
+        const bus = (p?.dbusName ?? "").toLowerCase();
+        const identity = (p?.identity ?? "").toLowerCase();
+        return bus.includes("kdeconnect") || identity.includes("kde connect");
+    }
     property var last: null
     property var pinned: null
 

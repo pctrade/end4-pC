@@ -17,7 +17,7 @@ Singleton {
     id: root
 
     property bool hypridleRunning: false
-    readonly property bool mediaPlaying: Mpris.players.values.some(p => p.isPlaying)
+    readonly property bool mediaPlaying: Media.players.some(p => p.isPlaying)
     // in use even without keyboard / mouse input
     readonly property bool busy: Toggles.caffeine || (Config.idle.mediaKeepsAwake && mediaPlaying)
     readonly property bool active: Config.idle.enabled && !hypridleRunning

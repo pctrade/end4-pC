@@ -15,8 +15,11 @@ import Quickshell.Services.Mpris
 
 Item {
     id: root
-    // Show all available MPRIS players.
-    property var availablePlayers: Mpris.players.values
+    // Show PC MPRIS players, plus KDE Connect phone sessions when allowed.
+    property var availablePlayers: Mpris.players.values.filter(p => {
+        if (MprisController.allowPhonePlayers) return true
+        return !MprisController.isPhonePlayer(p)
+    })
 
     // Optional: Hide Chromium's built-in MPRIS instances
     // if they appear as duplicate players.
@@ -661,10 +664,46 @@ Item {
                 }
             }
 
+            // ── Phone player toggle ──
+            RippleButton {
+                id: phonePlayersToggle
+                Layout.fillWidth: true
+                Layout.topMargin: 12
+                implicitHeight: 36
+                buttonRadius: Appearance.rounding.large
+                toggled: MprisController.allowPhonePlayers
+                colBackground: blendedColors.colSecondaryContainer
+                colBackgroundHover: blendedColors.colSecondaryContainerHover
+                colRipple: blendedColors.colSecondaryContainerActive
+                colBackgroundToggled: blendedColors.colPrimary
+                colBackgroundToggledHover: blendedColors.colPrimaryHover
+                colRippleToggled: blendedColors.colPrimaryActive
+                downAction: () => {
+                    MprisController.togglePhonePlayers()
+                    root.currentPlayerIndex = 0
+                }
+                contentItem: RowLayout {
+                    spacing: 8
+                    MaterialSymbol {
+                        iconSize: 18
+                        fill: 1
+                        color: phonePlayersToggle.toggled ? blendedColors.colOnPrimary : blendedColors.colOnSecondaryContainer
+                        text: phonePlayersToggle.toggled ? "devices" : "computer"
+                    }
+                    StyledText {
+                        Layout.fillWidth: true
+                        color: phonePlayersToggle.toggled ? blendedColors.colOnPrimary : blendedColors.colOnSecondaryContainer
+                        text: phonePlayersToggle.toggled
+                            ? Translation.tr("PC + KDE Connect")
+                            : Translation.tr("PC Only")
+                    }
+                }
+            }
+
             // ── Player selector ──
             StyledComboBox {
                 id: playerSelector
-                visible: Mpris.players.values.length > 1
+                visible: root.availablePlayers.length > 1
                 Layout.fillWidth: true
                 Layout.topMargin: 12
                 model: root.availablePlayers.map(p =>

@@ -31,14 +31,39 @@ PanelWindow {
     property bool reopenSettingsAfterPicker: false
     property bool reopenSettingsAfterEditor: false
     property var allFonts: []
+    property var qtFamilies: []
+    property var fontFiles: ({})
+    property string loadedFontSourceFamily: ""
     property real toastOpacity: 0
+
+    readonly property string activeFontFamily: (fontPickerPanel.opened && fontPickerPanel.previewFamily !== "")
+        ? fontPickerPanel.previewFamily
+        : rootRect.customFontFamily
+
+    readonly property string resolvedFontFamily: {
+        if (loadedFontSourceFamily !== "" && loadedFontSourceFamily === activeFontFamily) {
+            if (loadedFontLoader.status === FontLoader.Ready) return loadedFontLoader.name;
+            if (loadedFontLoader.status !== FontLoader.Error) return Theme.font;
+        }
+        return activeFontFamily;
+    }
+
+    onActiveFontFamilyChanged: {
+        window.ensureFontLoaded(activeFontFamily);
+        window.scheduleClamp();
+    }
 
     readonly property bool anyOverlayOpen: menuPanel.opened
         || settingsPanel.opened
         || slideshowEditorPanel.opened
         || fontPickerPanel.opened
 
-    readonly property bool needsKeyboard: rootRect.isEditing || anyOverlayOpen
+    readonly property bool needsKeyboard: rootRect.isEditing
+        || anyOverlayOpen
+        || resizeHover.hovered
+        || rotateHover.hovered
+        || resizeArea.pressed
+        || rotateArea.pressed
 
     readonly property bool fullScreenInteraction: rootRect.isEditing
         || anyOverlayOpen
@@ -80,14 +105,14 @@ PanelWindow {
     mask: Region {
         item: window.fullScreenInteraction ? fullScreenMask : emptyMaskItem
         Region {
-            item: (!window.fullScreenInteraction && !window.widgetHidden) ? rootRect : emptyMaskItem
+            item: (!window.fullScreenInteraction && !window.widgetHidden) ? noteMaskItem : emptyMaskItem
         }
         Region {
             item: (!window.fullScreenInteraction && !window.widgetHidden && window.toolbarShown) ? toolbar : emptyMaskItem
         }
     }
 
-    WlrLayershell.keyboardFocus: window.needsKeyboard ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: window.needsKeyboard ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     onWidthChanged: clampTimer.restart()
     onHeightChanged: clampTimer.restart()
@@ -111,10 +136,79 @@ PanelWindow {
     }
 
     function ensureFonts() {
-        if (!window.allFonts || window.allFonts.length === 0) {
+        if (!window.qtFamilies || window.qtFamilies.length === 0) {
             const families = Qt.fontFamilies();
-            window.allFonts = families ? Array.from(families) : [];
+            window.qtFamilies = families ? Array.from(families) : [];
         }
+        if (!window.allFonts || window.allFonts.length === 0) {
+            window.allFonts = window.qtFamilies.slice().sort((a, b) => String(a).localeCompare(String(b)));
+        }
+        if (!fontsProc.running) fontsProc.running = true;
+    }
+
+    function parseFontList(text) {
+        const files = {};
+        const families = [];
+        const lines = String(text || "").split("\n");
+        for (let i = 0; i < lines.length; i++) {
+            const line = lines[i];
+            if (!line) continue;
+            const sep = line.indexOf("\t");
+            if (sep <= 0) continue;
+            const file = line.slice(0, sep).trim();
+            const rawFamily = line.slice(sep + 1).trim();
+            if (!file || !rawFamily) continue;
+            const family = rawFamily.split(",")[0].trim();
+            if (!family) continue;
+            if (!(family in files)) {
+                files[family] = file;
+                families.push(family);
+            }
+        }
+        return { files: files, families: families };
+    }
+
+    function applyFontList(text) {
+        const parsed = window.parseFontList(text);
+        if (parsed.families.length === 0) return;
+        parsed.families.sort((a, b) => String(a).localeCompare(String(b)));
+        window.fontFiles = parsed.files;
+        window.allFonts = parsed.families;
+        window.ensureFontLoaded(window.activeFontFamily);
+        Qt.callLater(function() {
+            if (fontPickerPanel.opened && !fontPickerPanel.hasNavigated)
+                fontPickerPanel.syncToCurrent();
+        });
+    }
+
+    function ensureFontLoaded(family) {
+        if (!family) return;
+        if (window.qtFamilies && window.qtFamilies.indexOf(family) !== -1) return;
+        const file = window.fontFiles ? window.fontFiles[family] : "";
+        if (!file) return;
+        const url = "file://" + file;
+        if (loadedFontLoader.source == url) return;
+        window.loadedFontSourceFamily = family;
+        loadedFontLoader.source = url;
+    }
+
+    function applyFontPreview(family) {
+        if (!fontPickerPanel.opened) return;
+        fontPickerPanel.previewFamily = family || "";
+    }
+
+    function commitFontFamily(family) {
+        const chosen = family || fontPickerPanel.previewFamily || rootRect.customFontFamily;
+        if (!chosen || chosen === "") return;
+        rootRect.customFontFamily = chosen;
+        fontPickerPanel.originalFamily = chosen;
+        fontPickerPanel.previewFamily = chosen;
+    }
+
+    function confirmFontPicker() {
+        if (!fontPickerPanel.opened) return;
+        window.commitFontFamily(fontPickerPanel.previewFamily);
+        window.closeFontPicker();
     }
 
     function placePanel(preferRight, pw, ph) {
@@ -193,6 +287,9 @@ PanelWindow {
         settingsPanel.opened = false;
         slideshowEditorPanel.opened = false;
         fontPickerPanel.opened = false;
+        fontPickerPanel.previewFamily = "";
+        fontPickerPanel.originalFamily = "";
+        fontPickerPanel.hasNavigated = false;
         reopenSettingsAfterPicker = false;
         reopenSettingsAfterEditor = false;
         toolbarActive = false;
@@ -229,6 +326,7 @@ PanelWindow {
     function openSettings() {
         if (rootRect.isEditing) rootRect.commitEdit();
         closeAllOverlays();
+        settingsPanel.openPos = window.settingsPos;
         settingsPanel.opened = true;
         toolbarActive = false;
         Qt.callLater(function() {
@@ -275,13 +373,17 @@ PanelWindow {
         closeAllOverlays();
         ensureFonts();
         reopenSettingsAfterPicker = fromSettings;
-        fontPickerPanel.opened = true;
         fontSearch.text = "";
+        fontPickerPanel.originalFamily = rootRect.customFontFamily;
+        fontPickerPanel.previewFamily = rootRect.customFontFamily;
+        fontPickerPanel.hasNavigated = false;
+        fontPickerPanel.opened = true;
         fontPickerPanel.highlight = 0;
+        fontPickerPanel.syncToCurrent();
         toolbarActive = false;
         Qt.callLater(function() {
             if (fontPickerPanel.opened) {
-                fontList.positionViewAtBeginning();
+                if (!fontPickerPanel.hasNavigated) fontPickerPanel.syncToCurrent();
                 fontSearch.forceActiveFocus();
             }
         });
@@ -290,6 +392,9 @@ PanelWindow {
     function closeFontPicker() {
         if (!fontPickerPanel.opened) return;
         fontPickerPanel.opened = false;
+        fontPickerPanel.previewFamily = "";
+        fontPickerPanel.originalFamily = "";
+        fontPickerPanel.hasNavigated = false;
         if (reopenSettingsAfterPicker) {
             reopenSettingsAfterPicker = false;
             openSettings();
@@ -356,6 +461,15 @@ PanelWindow {
         width: 0
         height: 0
         visible: false
+    }
+    // حدود الملاحظة المدوّرة (Region.item لا يحسب الدوران صح)
+    Item {
+        id: noteMaskItem
+        readonly property rect bounds: window.noteBounds
+        x: Math.floor(bounds.x) - 4
+        y: Math.floor(bounds.y) - 4
+        width: Math.ceil(bounds.width) + 8
+        height: Math.ceil(bounds.height) + 8
     }
 
     // خلفية الكتابة: أي نقرة خارج الملاحظة تحفظ التعديل
@@ -668,6 +782,43 @@ PanelWindow {
             editFlick.contentY = cy;
         }
 
+        function setFontSizeCentered(nextSize) {
+            const size = Math.max(10, Math.min(150, nextSize));
+            if (Math.abs(size - customFontSize) < 0.0001) return;
+            const cx = x + width / 2;
+            const cy = y + height / 2;
+            customFontSize = size;
+            x = cx - width / 2;
+            y = cy - height / 2;
+        }
+
+        function snapRotation(raw, modifiers) {
+            let r = raw;
+            if (modifiers & Qt.ShiftModifier) {
+                // Shift: خطوات 15° سريعة
+                r = Math.round(r / 15) * 15;
+            } else if (modifiers & Qt.ControlModifier) {
+                // Ctrl: أرقام صحيحة (خطوة 1°) للتثبيت الدقيق
+                r = Math.round(r);
+            }
+            return r;
+        }
+
+        function normalizeRotation(deg) {
+            if (!isFinite(deg)) return 0;
+            let r = ((deg % 360) + 360) % 360;
+            if (r > 180) r -= 360;
+            if (Math.abs(r) < 0.0001) r = 0;
+            return r;
+        }
+
+        function displayAngle(deg) {
+            if (!isFinite(deg)) return 0;
+            let a = Math.round((((deg % 360) + 360) % 360) * 10) / 10;
+            if (a >= 360) a = 0;
+            return a;
+        }
+
         function resetDefaults() {
             customFontSize = 16;
             customColor = "#cdd6f4";
@@ -698,7 +849,11 @@ PanelWindow {
         onXChanged: scheduleSave()
         onYChanged: scheduleSave()
         onRotationChanged: scheduleSave()
-        onCustomFontSizeChanged: scheduleSave()
+        onCustomFontSizeChanged: {
+            scheduleSave();
+            if (!resizeArea.pressed)
+                window.scheduleClamp();
+        }
         onIsLockedChanged: scheduleSave()
         onCustomColorChanged: scheduleSave()
         onSecondaryColorChanged: scheduleSave()
@@ -739,7 +894,7 @@ PanelWindow {
             visible: false
             text: rootRect.measuredText
             color: "transparent"
-            font.family: rootRect.customFontFamily
+            font.family: window.resolvedFontFamily
             font.pixelSize: Math.round(rootRect.customFontSize)
             font.bold: rootRect.isBold
             font.italic: rootRect.isItalic
@@ -753,7 +908,7 @@ PanelWindow {
             width: rootRect.contentWidth
             text: rootRect.measuredText
             color: "transparent"
-            font.family: rootRect.customFontFamily
+            font.family: window.resolvedFontFamily
             font.pixelSize: Math.round(rootRect.customFontSize)
             font.bold: rootRect.isBold
             font.italic: rootRect.isItalic
@@ -855,7 +1010,7 @@ PanelWindow {
                     width: parent.width
                     text: rootRect.currentDisplayText
                     color: rootRect.activeColor
-                    font.family: rootRect.customFontFamily
+                    font.family: window.resolvedFontFamily
                     font.pixelSize: Math.round(rootRect.customFontSize)
                     font.bold: rootRect.isBold
                     font.italic: rootRect.isItalic
@@ -919,7 +1074,7 @@ PanelWindow {
                 color: rootRect.activeColor
                 selectionColor: Theme.alpha(Theme.primary, 0.38)
                 selectedTextColor: rootRect.activeColor
-                font.family: rootRect.customFontFamily
+                font.family: window.resolvedFontFamily
                 font.pixelSize: Math.round(rootRect.customFontSize)
                 font.bold: rootRect.isBold
                 font.italic: rootRect.isItalic
@@ -1004,11 +1159,24 @@ PanelWindow {
 
         WheelHandler {
             id: noteWheel
+            property real zoomAccum: 0
             onWheel: (event) => {
                 if (event.modifiers & Qt.ControlModifier) {
-                    const step = event.angleDelta.y > 0 ? 1 : -1;
-                    rootRect.customFontSize = Math.max(10, Math.min(150, rootRect.customFontSize + step));
-                    event.accepted = true;
+                    const delta = event.angleDelta.y !== 0
+                        ? event.angleDelta.y
+                        : event.pixelDelta.y * 6;
+                    if (delta !== 0) {
+                        zoomAccum += delta;
+                        const threshold = 120;
+                        if (Math.abs(zoomAccum) >= threshold) {
+                            const dir = zoomAccum > 0 ? 1 : -1;
+                            const steps = Math.floor(Math.abs(zoomAccum) / threshold);
+                            zoomAccum -= dir * steps * threshold;
+                            const next = rootRect.customFontSize + dir * steps;
+                            rootRect.setFontSizeCentered(next);
+                        }
+                        event.accepted = true;
+                    }
                     return;
                 }
                 if (rootRect.isEditing) {
@@ -1043,6 +1211,10 @@ PanelWindow {
                 && !rootRect.isLocked && !rootRect.isEditing && !window.anyOverlayOpen ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Motion.fast; easing.type: Easing.OutCubic } }
 
+            HoverHandler {
+                id: resizeHover
+            }
+
             Rectangle {
                 anchors.fill: parent
                 radius: width / 2
@@ -1062,25 +1234,58 @@ PanelWindow {
                 id: resizeArea
                 anchors.fill: parent
                 cursorShape: Qt.SizeFDiagCursor
-                property real pressX: 0
+                property real centerX: 0
+                property real centerY: 0
+                property real initialRotation: 0
                 property real initialFontSize: 16
+                property real initialVecX: 1
+                property real initialVecY: 0
                 onPressed: (mouse) => {
                     const mapped = mapToItem(null, mouse.x, mouse.y);
-                    pressX = mapped.x;
+                    const center = rootRect.mapToItem(null, rootRect.width / 2, rootRect.height / 2);
+                    centerX = center.x;
+                    centerY = center.y;
                     initialFontSize = rootRect.customFontSize;
+                    initialRotation = rootRect.rotation;
+                    const rad = -initialRotation * Math.PI / 180;
+                    const cos = Math.cos(rad);
+                    const sin = Math.sin(rad);
+                    const dx = mapped.x - centerX;
+                    const dy = mapped.y - centerY;
+                    initialVecX = dx * cos - dy * sin;
+                    initialVecY = dx * sin + dy * cos;
                 }
                 onPositionChanged: (mouse) => {
                     if (mouse.buttons & Qt.LeftButton) {
                         const mapped = mapToItem(null, mouse.x, mouse.y);
-                        const delta = mapped.x - pressX;
-                        const rawSize = Math.max(10, Math.min(150, initialFontSize + delta * 0.3));
+                        const rad = -initialRotation * Math.PI / 180;
+                        const cos = Math.cos(rad);
+                        const sin = Math.sin(rad);
+                        const dx = mapped.x - centerX;
+                        const dy = mapped.y - centerY;
+                        const localX = dx * cos - dy * sin;
+                        const localY = dx * sin + dy * cos;
+                        const denom = initialVecX * initialVecX + initialVecY * initialVecY;
+                        const projection = denom > 0.001
+                            ? (localX * initialVecX + localY * initialVecY) / denom
+                            : 1;
+                        let rawSize = initialFontSize * Math.max(0, projection);
+                        rawSize = Math.max(10, Math.min(150, rawSize));
                         if (mouse.modifiers & Qt.ShiftModifier)
-                            rootRect.customFontSize = Math.round(rawSize / 5) * 5;
-                        else
-                            rootRect.customFontSize = rawSize;
+                            rawSize = Math.max(10, Math.min(150, Math.round(rawSize / 5) * 5));
+                        else if (mouse.modifiers & Qt.ControlModifier)
+                            rawSize = Math.max(10, Math.min(150, Math.round(rawSize)));
+                        rootRect.setFontSizeCentered(rawSize);
                     }
                 }
-                onReleased: clampTimer.restart()
+                onReleased: {
+                    rootRect.setFontSizeCentered(Math.round(rootRect.customFontSize));
+                    clampTimer.restart();
+                }
+                onCanceled: {
+                    rootRect.setFontSizeCentered(Math.round(rootRect.customFontSize));
+                    clampTimer.restart();
+                }
             }
         }
 
@@ -1096,6 +1301,10 @@ PanelWindow {
             opacity: (rootHover.hovered || rotateArea.pressed)
                 && !rootRect.isLocked && !rootRect.isEditing && !window.anyOverlayOpen ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Motion.fast; easing.type: Easing.OutCubic } }
+
+            HoverHandler {
+                id: rotateHover
+            }
 
             Rectangle {
                 anchors.fill: parent
@@ -1116,30 +1325,34 @@ PanelWindow {
                 id: rotateArea
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
-                property real initialAngle: 0
-                property real initialRotation: 0
+                property real lastAngle: 0
+                property real accumulatedRotation: 0
                 onPressed: (mouse) => {
                     const center = rootRect.mapToItem(null, rootRect.width / 2, rootRect.height / 2);
                     const m = mapToItem(null, mouse.x, mouse.y);
-                    initialAngle = Math.atan2(m.y - center.y, m.x - center.x) * 180 / Math.PI;
-                    initialRotation = rootRect.rotation;
+                    lastAngle = Math.atan2(m.y - center.y, m.x - center.x) * 180 / Math.PI;
+                    accumulatedRotation = rootRect.rotation;
                 }
                 onPositionChanged: (mouse) => {
                     if (mouse.buttons & Qt.LeftButton) {
                         const center = rootRect.mapToItem(null, rootRect.width / 2, rootRect.height / 2);
                         const m = mapToItem(null, mouse.x, mouse.y);
                         const currentAngle = Math.atan2(m.y - center.y, m.x - center.x) * 180 / Math.PI;
-                        const rawRotation = initialRotation + (currentAngle - initialAngle);
-                        if (mouse.modifiers & Qt.ShiftModifier)
-                            rootRect.rotation = Math.round(rawRotation / 15) * 15;
-                        else
-                            rootRect.rotation = rawRotation;
+                        let delta = currentAngle - lastAngle;
+                        if (delta > 180) delta -= 360;
+                        else if (delta < -180) delta += 360;
+                        lastAngle = currentAngle;
+                        accumulatedRotation += delta;
+                        rootRect.rotation = rootRect.normalizeRotation(
+                            rootRect.snapRotation(accumulatedRotation, mouse.modifiers));
                     }
                 }
                 onReleased: {
-                    let wrapped = ((rootRect.rotation + 180) % 360 + 360) % 360 - 180;
-                    if (Math.abs(wrapped) < 0.0001) wrapped = 0;
-                    rootRect.rotation = wrapped;
+                    rootRect.rotation = rootRect.normalizeRotation(rootRect.rotation);
+                    clampTimer.restart();
+                }
+                onCanceled: {
+                    rootRect.rotation = rootRect.normalizeRotation(rootRect.rotation);
                     clampTimer.restart();
                 }
             }
@@ -1395,7 +1608,7 @@ PanelWindow {
             anchors.centerIn: parent
             text: resizeArea.pressed
                 ? Math.round(rootRect.customFontSize) + " px"
-                : Math.round(rootRect.rotation * 10) / 10 + "°"
+                : rootRect.displayAngle(rootRect.rotation) + "°"
             color: Theme.fg
             font.family: Theme.font
             font.pixelSize: 12
@@ -1585,13 +1798,14 @@ PanelWindow {
         id: settingsPanel
         z: 100
         property bool opened: false
+        property point openPos: Qt.point(8, 8)
         visible: opened || opacity > 0
         opacity: opened ? 1 : 0
         scale: opened ? 1 : 0.97
         width: Math.min(408, Math.max(280, window.width - 16))
         height: Math.min(660, Math.max(240, window.height - 24))
-        x: window.settingsPos.x
-        y: window.settingsPos.y
+        x: openPos.x
+        y: openPos.y
         focus: opened
         Keys.onEscapePressed: window.dismissOverlays()
         Behavior on opacity { NumberAnimation { duration: Motion.fast; easing.type: Easing.OutCubic } }
@@ -1853,7 +2067,7 @@ PanelWindow {
                         to: 150
                         step: 1
                         controlledValue: rootRect.customFontSize
-                        onValueEdited: (v) => rootRect.customFontSize = v
+                        onValueEdited: (v) => rootRect.setFontSizeCentered(v)
                     }
                 }
 
@@ -2427,12 +2641,34 @@ PanelWindow {
         z: 120
         property bool opened: false
         property int highlight: 0
+        property string previewFamily: ""
+        property string originalFamily: ""
+        property bool hasNavigated: false
         property var filteredFonts: {
             const all = window.allFonts || [];
             const q = fontSearch.text.trim().toLowerCase();
             if (q === "") return all;
             return all.filter(f => String(f).toLowerCase().indexOf(q) !== -1);
         }
+
+        function applyHighlight(i, preview) {
+            const list = filteredFonts || [];
+            if (list.length === 0) return;
+            i = Math.max(0, Math.min(list.length - 1, i));
+            highlight = i;
+            if (preview) window.applyFontPreview(list[i]);
+        }
+
+        function syncToCurrent() {
+            const list = filteredFonts || [];
+            const fam = originalFamily !== "" ? originalFamily : rootRect.customFontFamily;
+            const idx = list.indexOf(fam);
+            highlight = idx >= 0 ? idx : 0;
+            window.applyFontPreview(fam);
+            if (idx >= 0) fontList.positionViewAtIndex(idx, ListView.Center);
+            else fontList.positionViewAtBeginning();
+        }
+
         visible: opened || opacity > 0
         opacity: opened ? 1 : 0
         scale: opened ? 1 : 0.97
@@ -2534,13 +2770,24 @@ PanelWindow {
                     font.pixelSize: 14
                     clip: true
                     onTextChanged: {
-                        fontPickerPanel.highlight = 0;
-                        fontList.positionViewAtBeginning();
+                        if (!fontPickerPanel.opened) return;
+                        const list = fontPickerPanel.filteredFonts || [];
+                        if (fontSearch.text.trim() === "") {
+                            fontPickerPanel.hasNavigated = false;
+                            fontPickerPanel.syncToCurrent();
+                        } else {
+                            fontPickerPanel.hasNavigated = true;
+                            fontPickerPanel.highlight = 0;
+                            fontList.positionViewAtBeginning();
+                            if (list.length > 0) window.applyFontPreview(list[0]);
+                            else window.applyFontPreview(fontPickerPanel.originalFamily || rootRect.customFontFamily);
+                        }
                     }
                     Keys.onDownPressed: (event) => {
                         const list = fontPickerPanel.filteredFonts || [];
                         if (list.length > 0) {
-                            fontPickerPanel.highlight = Math.min(list.length - 1, fontPickerPanel.highlight + 1);
+                            fontPickerPanel.hasNavigated = true;
+                            fontPickerPanel.applyHighlight(fontPickerPanel.highlight + 1, true);
                             fontList.positionViewAtIndex(fontPickerPanel.highlight, ListView.Contain);
                         }
                         event.accepted = true;
@@ -2548,7 +2795,8 @@ PanelWindow {
                     Keys.onUpPressed: (event) => {
                         const list = fontPickerPanel.filteredFonts || [];
                         if (list.length > 0) {
-                            fontPickerPanel.highlight = Math.max(0, fontPickerPanel.highlight - 1);
+                            fontPickerPanel.hasNavigated = true;
+                            fontPickerPanel.applyHighlight(fontPickerPanel.highlight - 1, true);
                             fontList.positionViewAtIndex(fontPickerPanel.highlight, ListView.Contain);
                         }
                         event.accepted = true;
@@ -2561,7 +2809,7 @@ PanelWindow {
                             const list = fontPickerPanel.filteredFonts || [];
                             if (list.length > 0) {
                                 const i = Math.max(0, Math.min(fontPickerPanel.highlight, list.length - 1));
-                                rootRect.customFontFamily = list[i];
+                                window.commitFontFamily(list[i]);
                                 window.closeFontPicker();
                             }
                             event.accepted = true;
@@ -2616,7 +2864,7 @@ PanelWindow {
                 width: ListView.view.width
                 height: 46
                 radius: 10
-                color: rootRect.customFontFamily === modelData
+                color: window.activeFontFamily === modelData
                     ? Theme.alpha(Theme.primary, 0.22)
                     : (fontMouse.containsMouse ? Theme.alpha(Theme.fg, 0.08) : "transparent")
                 border.width: fontPickerPanel.highlight === index ? 1 : 0
@@ -2640,7 +2888,9 @@ PanelWindow {
                     Text {
                         text: "أبجد Aa"
                         color: Theme.fgDim
-                        font.family: modelData
+                        font.family: (loadedFontLoader.status === FontLoader.Ready
+                            && window.loadedFontSourceFamily === modelData)
+                            ? loadedFontLoader.name : modelData
                         font.pixelSize: 16
                         Layout.alignment: Qt.AlignVCenter
                         Layout.maximumWidth: 120
@@ -2664,14 +2914,21 @@ PanelWindow {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: {
+                    onEntered: {
+                        fontPickerPanel.hasNavigated = true;
                         fontPickerPanel.highlight = index;
-                        rootRect.customFontFamily = modelData;
+                        window.applyFontPreview(modelData);
+                    }
+                    onClicked: {
+                        fontPickerPanel.hasNavigated = true;
+                        fontPickerPanel.highlight = index;
+                        window.commitFontFamily(modelData);
                         fontSearch.forceActiveFocus();
                     }
                     onDoubleClicked: {
+                        fontPickerPanel.hasNavigated = true;
                         fontPickerPanel.highlight = index;
-                        rootRect.customFontFamily = modelData;
+                        window.commitFontFamily(modelData);
                         window.closeFontPicker();
                     }
                 }
@@ -2706,7 +2963,7 @@ PanelWindow {
                     text: "تم"
                     icon: "check"
                     active: true
-                    onClicked: window.closeFontPicker()
+                    onClicked: window.confirmFontPicker()
                 }
                 Item { Layout.fillWidth: true }
                 Text {
@@ -2783,9 +3040,28 @@ PanelWindow {
         onExited: noteFile.reload()
     }
 
+    Process {
+        id: fontsProc
+        command: ["fc-list", "--format", "%{file}\\t%{family}\\n"]
+        stdout: StdioCollector {
+            onStreamFinished: window.applyFontList(text)
+        }
+    }
+
+    FontLoader {
+        id: loadedFontLoader
+        source: ""
+        onStatusChanged: {
+            if (status === FontLoader.Error)
+                console.log("sticky-note: failed to load font file:", source);
+        }
+    }
+
     Component.onCompleted: {
         rootRect.rebuildTextList();
         ensureDirProc.running = true;
+        window.ensureFonts();
+        Qt.callLater(function() { window.ensureFontLoaded(rootRect.customFontFamily); });
     }
 
     // =====================================================

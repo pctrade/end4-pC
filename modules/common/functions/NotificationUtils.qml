@@ -108,4 +108,55 @@ Singleton {
         
         return processedBody
     }
+
+    /**
+     * Converts a notification body (which may contain HTML markup) to clean
+     * plain text suitable for the clipboard. Links keep their URL.
+     * @param { string } text
+     * @param { string } appName
+     * @returns { string }
+     */
+    function plainText(text, appName = "") {
+        let value = processNotificationBody(String(text ?? ""), appName);
+        value = value.replace(/<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, (match, href, label) => {
+            const cleanLabel = label.replace(/<[^>]*>/g, "").trim();
+            if (!cleanLabel || cleanLabel === href) return href;
+            if (cleanLabel.includes(href)) return cleanLabel;
+            return `${cleanLabel} (${href})`;
+        });
+        value = value
+            .replace(/<br\s*\/?>/gi, "\n")
+            .replace(/<\/(p|div|li|tr|h[1-6]|blockquote)>/gi, "\n")
+            .replace(/<li\b[^>]*>/gi, "• ")
+            .replace(/<img\b[^>]*alt\s*=\s*["']([^"']*)["'][^>]*>/gi, "$1")
+            .replace(/<[^>]*>/g, "")
+            .replace(/&nbsp;/gi, " ")
+            .replace(/&lt;/gi, "<")
+            .replace(/&gt;/gi, ">")
+            .replace(/&quot;/gi, "\"")
+            .replace(/&#0*39;|&apos;/gi, "'")
+            .replace(/&amp;/gi, "&")
+            .replace(/&#(\d+);/g, (match, code) => String.fromCharCode(parseInt(code, 10)))
+            .replace(/&#x([0-9a-f]+);/gi, (match, code) => String.fromCharCode(parseInt(code, 16)))
+            .replace(/\r\n?/g, "\n")
+            .replace(/[ \t]+\n/g, "\n")
+            .replace(/\n{3,}/g, "\n\n")
+            .trim();
+        return value;
+    }
+
+    /**
+     * Full notification text (summary + body) for the clipboard.
+     * @param { var } notification
+     * @returns { string }
+     */
+    function notificationPlainText(notification) {
+        if (!notification) return "";
+        const summary = plainText(notification.summary ?? "", "");
+        const body = plainText(notification.body ?? "", notification.appName || notification.summary || "");
+        if (!body) return summary;
+        if (!summary) return body;
+        if (body.startsWith(summary)) return body;
+        return `${summary}\n${body}`;
+    }
 }
