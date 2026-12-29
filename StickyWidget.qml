@@ -135,6 +135,23 @@ PanelWindow {
         return n + " نصاً";
     }
 
+    function isRtlText(value) {
+        const s = String(value || "");
+        for (let i = 0; i < s.length; i++) {
+            const cp = s.codePointAt(i);
+            if (cp > 0xFFFF) i++;
+            // أول حرف قوي الاتجاه يحدد اتجاه النص (مثل خوارزمية Bidi)
+            if ((cp >= 0x41 && cp <= 0x5A) || (cp >= 0x61 && cp <= 0x7A)) return false;
+            if (cp >= 0x00C0 && cp <= 0x058F) return false; // لاتيني ممتد/يوناني/سيريلي/أرمني
+            if (cp >= 0x0590 && cp <= 0x08FF) return true;  // عبري/عربي/سرياني/تآنّا/...
+            if (cp >= 0x0900 && cp <= 0xDFFF) return false; // هندي/صيني/ياباني/كوري
+            if (cp >= 0xFB1D && cp <= 0xFEFE) return true;  // أشكال عرض عبرية/عربية
+            if (cp >= 0x10800 && cp <= 0x10FFF) return true;
+            if (cp >= 0x1E800 && cp <= 0x1EFFF) return true;
+        }
+        return false;
+    }
+
     function ensureFonts() {
         if (!window.qtFamilies || window.qtFamilies.length === 0) {
             const families = Qt.fontFamilies();
@@ -507,6 +524,7 @@ PanelWindow {
         property string customFontFamily: "sans-serif"
         property bool isBold: true
         property bool isItalic: false
+        property bool autoAlignment: true
         property int customAlignment: Text.AlignRight
         property real customLineHeight: 1.0
         property real bgOpacity: 0.0
@@ -538,6 +556,10 @@ PanelWindow {
         readonly property real padH: 20
         readonly property real padV: 16
         readonly property string measuredText: isEditing ? customInput.text : currentDisplayText
+        readonly property bool rtlText: window.isRtlText(measuredText)
+        readonly property int resolvedAlignment: autoAlignment
+            ? (rtlText ? Text.AlignRight : Text.AlignLeft)
+            : customAlignment
 
         readonly property real effectiveMaxTextWidth: Math.max(80,
             Math.min(maxTextWidth, (window.width > 0 ? window.width - edgeMargin * 2 : 10000) - padH * 2))
@@ -574,6 +596,7 @@ PanelWindow {
                 customFontFamily: customFontFamily,
                 isBold: isBold,
                 isItalic: isItalic,
+                autoAlignment: autoAlignment,
                 customAlignment: customAlignment,
                 customLineHeight: customLineHeight,
                 bgOpacity: bgOpacity,
@@ -646,6 +669,12 @@ PanelWindow {
                 if (typeof d.isItalic === "boolean") isItalic = d.isItalic;
                 const al = num(d.customAlignment, customAlignment);
                 customAlignment = (al === Text.AlignLeft || al === Text.AlignHCenter || al === Text.AlignRight) ? al : Text.AlignRight;
+                // الملفات القديمة كانت تحفظ AlignRight كافتراضي دائماً؛ نعتبره تلقائياً،
+                // أما المحاذاة اليسرى/الوسطى المحفوظة قديماً فتبقى يدوية.
+                if (typeof d.autoAlignment === "boolean")
+                    autoAlignment = d.autoAlignment;
+                else
+                    autoAlignment = (typeof d.customAlignment !== "number" || customAlignment === Text.AlignRight);
                 customLineHeight = clamp(num(d.customLineHeight, customLineHeight), 0.6, 3.0);
                 bgOpacity = clamp(num(d.bgOpacity, bgOpacity), 0, 1);
                 bgColor = color(d.bgColor, bgColor);
@@ -826,6 +855,7 @@ PanelWindow {
             customFontFamily = "sans-serif";
             isBold = true;
             isItalic = false;
+            autoAlignment = true;
             customAlignment = Text.AlignRight;
             customLineHeight = 1.0;
             rotation = 0;
@@ -862,6 +892,7 @@ PanelWindow {
         onCustomFontFamilyChanged: scheduleSave()
         onIsBoldChanged: scheduleSave()
         onIsItalicChanged: scheduleSave()
+        onAutoAlignmentChanged: scheduleSave()
         onCustomAlignmentChanged: scheduleSave()
         onCustomLineHeightChanged: scheduleSave()
         onBgOpacityChanged: scheduleSave()
@@ -1018,7 +1049,7 @@ PanelWindow {
                     wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                     lineHeight: rootRect.customLineHeight
                     lineHeightMode: Text.ProportionalHeight
-                    horizontalAlignment: rootRect.customAlignment
+                    horizontalAlignment: rootRect.resolvedAlignment
                     verticalAlignment: Text.AlignVCenter
                 }
 
@@ -1080,7 +1111,7 @@ PanelWindow {
                 font.italic: rootRect.isItalic
                 textFormat: TextEdit.PlainText
                 wrapMode: TextEdit.WrapAtWordBoundaryOrAnywhere
-                horizontalAlignment: rootRect.customAlignment
+                horizontalAlignment: rootRect.resolvedAlignment
                 verticalAlignment: TextEdit.AlignTop
                 selectByMouse: true
                 persistentSelection: false
@@ -2089,23 +2120,52 @@ PanelWindow {
                         onClicked: rootRect.isItalic = !rootRect.isItalic
                     }
                     Item { Layout.fillWidth: true }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    Text {
+                        text: "المحاذاة"
+                        color: Theme.fg
+                        font.family: Theme.font
+                        font.pixelSize: 13
+                        font.weight: Font.Medium
+                    }
+                    Item { Layout.fillWidth: true }
+                    PillBtn {
+                        text: "تلقائي"
+                        icon: "auto_awesome"
+                        compact: true
+                        active: rootRect.autoAlignment
+                        onClicked: rootRect.autoAlignment = true
+                    }
                     PillBtn {
                         icon: "format_align_right"
                         compact: true
-                        active: rootRect.customAlignment === Text.AlignRight
-                        onClicked: rootRect.customAlignment = Text.AlignRight
+                        active: !rootRect.autoAlignment && rootRect.customAlignment === Text.AlignRight
+                        onClicked: {
+                            rootRect.autoAlignment = false;
+                            rootRect.customAlignment = Text.AlignRight;
+                        }
                     }
                     PillBtn {
                         icon: "format_align_center"
                         compact: true
-                        active: rootRect.customAlignment === Text.AlignHCenter
-                        onClicked: rootRect.customAlignment = Text.AlignHCenter
+                        active: !rootRect.autoAlignment && rootRect.customAlignment === Text.AlignHCenter
+                        onClicked: {
+                            rootRect.autoAlignment = false;
+                            rootRect.customAlignment = Text.AlignHCenter;
+                        }
                     }
                     PillBtn {
                         icon: "format_align_left"
                         compact: true
-                        active: rootRect.customAlignment === Text.AlignLeft
-                        onClicked: rootRect.customAlignment = Text.AlignLeft
+                        active: !rootRect.autoAlignment && rootRect.customAlignment === Text.AlignLeft
+                        onClicked: {
+                            rootRect.autoAlignment = false;
+                            rootRect.customAlignment = Text.AlignLeft;
+                        }
                     }
                 }
 
