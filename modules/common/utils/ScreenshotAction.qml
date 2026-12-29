@@ -24,8 +24,7 @@ Singleton {
     }
 
     property string imageSearchEngineBaseUrl: Config.options.search.imageSearch.imageSearchEngineBaseUrl
-    property string fileUploadApiEndpoint: "https://uguu.se/upload"
-
+    property string fileUploadApiEndpoint: "https://tempfile.org/api/upload/local"
     function getCommand(x, y, width, height, screenshotPath, action, saveDir = "", systemAudio = false, microphone = false) {
         // Set command for action
         const rx = Math.round(x);
@@ -38,8 +37,8 @@ Singleton {
         const cropInPlace = `${cropBase} '${StringUtils.shellSingleQuoteEscape(screenshotPath)}'`
         const cleanup = `rm '${StringUtils.shellSingleQuoteEscape(screenshotPath)}'`
         const slurpRegion = `${rx},${ry} ${rw}x${rh}`
-        const uploadAndGetUrl = (filePath) => {
-            return `curl -sF files[]=@'${StringUtils.shellSingleQuoteEscape(filePath)}' ${root.fileUploadApiEndpoint} | jq -r '.files[0].url'`
+        const uploadImage = (filePath) => {
+            return `curl -sS --max-time 30 -w '\\n%{http_code}' -F 'files[]=@${StringUtils.shellSingleQuoteEscape(filePath)};filename=selection.png;type=image/png' -F expiryHours=1 '${root.fileUploadApiEndpoint}'`
         }
         const audioFlags = (systemAudio ? " --sound" : "") + (microphone ? " --mic" : "")
         const annotationCommand = `${Config.options.regionSelector.annotation.useSatty ? "satty" : "swappy"} -f -`;
@@ -63,9 +62,34 @@ Singleton {
             case ScreenshotAction.Action.Edit:
                 return ["bash", "-c", `${cropToStdout} | ${annotationCommand} && ${cleanup}`]
                 break;
-            case ScreenshotAction.Action.Search:
-                return ["bash", "-c", `${cropInPlace} && xdg-open "${root.imageSearchEngineBaseUrl}$(${uploadAndGetUrl(screenshotPath)})" && ${cleanup}`]
-                break;
+            case ScreenshotAction.Action.Search: {
+                const file = `'${StringUtils.shellSingleQuoteEscape(screenshotPath)}'`
+                const base = `'${StringUtils.shellSingleQuoteEscape(root.imageSearchEngineBaseUrl)}'`
+                const search = `
+                    result=$(${uploadImage(screenshotPath)} 2>&1)
+                    curlCode=$?
+                    httpCode=\${result##*$'\\n'}
+                    body=\${result%$'\\n'*}
+                    img=$(printf '%s' "$body" | jq -r '.files[0].url // empty' 2>/dev/null)
+                    reason=$(printf '%s' "$body" | jq -r '.message // .error // empty' 2>/dev/null)
+                    case "$img" in
+                        http*)
+                            url=${base}"\${img%/}/preview"
+                            xdg-open "$url"
+                            ;;
+                        *)
+                            case "$httpCode" in
+                                [0-9][0-9][0-9]) ;;
+                                *) httpCode=none ;;
+                            esac
+                            detail=\${reason:-"No image URL in upload response (curl $curlCode, HTTP $httpCode)"}
+                            notify-send -a "Screen Snip" "Search failed" "$detail"
+                            ;;
+                    esac
+                `
+                const script = `${cropInPlace} && { ${search} rm -f ${file}; }`
+                return ["bash", "-c", script]
+            }
             case ScreenshotAction.Action.CharRecognition:
                 return ["bash", "-c", `${cropInPlace} && tesseract '${StringUtils.shellSingleQuoteEscape(screenshotPath)}' stdout -l $(tesseract --list-langs | awk 'NR>1{print $1}' | tr '\\n' '+' | sed 's/\\+$/\\n/') | wl-copy && ${cleanup}`]
                 break;
