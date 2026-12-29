@@ -9,9 +9,12 @@ import QtQuick.Effects
 import Qt5Compat.GraphicalEffects
 import qs.modules.dash.common
 import qs.colors
+import qs.services
 
 PanelWindow {
     id: window
+
+    property string noteId: ""
 
     WlrLayershell.layer: WlrLayer.Bottom
     WlrLayershell.namespace: "quote"
@@ -30,15 +33,54 @@ PanelWindow {
     property bool toolbarActive: false
     property bool reopenSettingsAfterPicker: false
     property bool reopenSettingsAfterEditor: false
+    property bool reopenSettingsAfterLangFonts: false
+    property bool reopenLangFontsAfterPicker: false
     property var allFonts: []
     property var qtFamilies: []
     property var fontFiles: ({})
     property string loadedFontSourceFamily: ""
     property real toastOpacity: 0
 
-    readonly property string activeFontFamily: (fontPickerPanel.opened && fontPickerPanel.previewFamily !== "")
-        ? fontPickerPanel.previewFamily
-        : rootRect.customFontFamily
+    // "sans-serif" هو الخط الافتراضي القديم؛ نعتبره الآن وضع "تلقائي حسب اللغة"
+    // للحفاظ على توافق الملفات القديمة. الاختيار اليدوي لأي خط آخر يبقى ثابتاً.
+    readonly property string autoFontSentinel: "sans-serif"
+    readonly property var fontCandidates: ({
+        arabic: ["Noto Sans Arabic", "Noto Sans Arabic UI", "IBM Plex Sans Arabic", "Noto Naskh Arabic", "Noto Kufi Arabic", "Droid Arabic Kufi", "Adwaita Sans"],
+        chinese: ["Noto Sans CJK SC", "Noto Serif CJK SC", "Source Han Sans SC", "Source Han Serif SC", "Noto Sans CJK TC", "Noto Sans SC", "Adwaita Sans"],
+        japanese: ["Noto Sans CJK JP", "Noto Serif CJK JP", "Source Han Sans JP", "IBM Plex Sans JP", "Noto Sans CJK SC", "Adwaita Sans"],
+        korean: ["Noto Sans CJK KR", "Noto Serif CJK KR", "Source Han Sans KR", "IBM Plex Sans KR", "Noto Sans CJK SC", "Adwaita Sans"],
+        hebrew: ["Noto Sans Hebrew", "Noto Serif Hebrew", "IBM Plex Sans Hebrew", "DejaVu Sans", "Adwaita Sans"],
+        devanagari: ["Noto Sans Devanagari", "Noto Serif Devanagari", "IBM Plex Sans Devanagari", "DejaVu Sans", "Adwaita Sans"],
+        thai: ["Noto Sans Thai", "Noto Serif Thai", "IBM Plex Sans Thai", "DejaVu Sans", "Adwaita Sans"],
+        greek: ["Noto Sans", "DejaVu Sans", "Adwaita Sans"],
+        cyrillic: ["Noto Sans", "DejaVu Sans", "Adwaita Sans"],
+        latin: ["Adwaita Sans", "Noto Sans", "DejaVu Sans"]
+    })
+    readonly property var languageOptions: [
+        { key: "arabic", label: "العربية" },
+        { key: "chinese", label: "الصينية" },
+        { key: "japanese", label: "اليابانية" },
+        { key: "korean", label: "الكورية" },
+        { key: "hebrew", label: "العبرية" },
+        { key: "devanagari", label: "الديفاناغارية" },
+        { key: "thai", label: "التايلاندية" },
+        { key: "greek", label: "اليونانية" },
+        { key: "cyrillic", label: "السيريلية" },
+        { key: "latin", label: "اللاتينية" }
+    ]
+
+    readonly property string detectedScript: window.detectScript(rootRect.measuredText)
+    readonly property string autoFontFamily: window.fontForScript(window.detectedScript)
+
+    readonly property string activeFontFamily: {
+        const mappingMode = fontPickerPanel.opened && fontPickerPanel.targetLanguage !== "";
+        if (!mappingMode && fontPickerPanel.opened && fontPickerPanel.previewFamily !== "") {
+            if (window.isAutoFont(fontPickerPanel.previewFamily)) return window.autoFontFamily;
+            return fontPickerPanel.previewFamily;
+        }
+        if (rootRect.isAutoFont) return window.autoFontFamily;
+        return rootRect.customFontFamily;
+    }
 
     readonly property string resolvedFontFamily: {
         if (loadedFontSourceFamily !== "" && loadedFontSourceFamily === activeFontFamily) {
@@ -57,6 +99,7 @@ PanelWindow {
         || settingsPanel.opened
         || slideshowEditorPanel.opened
         || fontPickerPanel.opened
+        || langFontsPanel.opened
 
     readonly property bool needsKeyboard: rootRect.isEditing
         || anyOverlayOpen
@@ -152,6 +195,87 @@ PanelWindow {
         return false;
     }
 
+
+    function isAutoFont(family) {
+        return !family || family === "" || family === window.autoFontSentinel
+            || family === "auto" || family === "default";
+    }
+
+    function fontAvailable(family) {
+        if (!family) return false;
+        if (window.qtFamilies && window.qtFamilies.indexOf(family) !== -1) return true;
+        if (window.fontFiles && window.fontFiles[family]) return true;
+        return false;
+    }
+
+    function detectScript(text) {
+        const s = String(text || "");
+        if (s.trim() === "") return "latin";
+        const count = (re) => {
+            const m = s.match(re);
+            return m ? m.length : 0;
+        };
+        const han = count(/[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]/g);
+        const kana = count(/[\u3040-\u30FF\u31F0-\u31FF]/g);
+        const hangul = count(/[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF]/g);
+        const arabic = count(/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/g);
+        const hebrew = count(/[\u0590-\u05FF]/g);
+        const devanagari = count(/[\u0900-\u097F]/g);
+        const thai = count(/[\u0E00-\u0E7F]/g);
+        const greek = count(/[\u0370-\u03FF\u1F00-\u1FFF]/g);
+        const cyrillic = count(/[\u0400-\u04FF]/g);
+        const latin = count(/[A-Za-z\u00C0-\u024F]/g);
+        const scores = [
+            ["japanese", kana > 0 ? kana + han : 0],
+            ["chinese", kana > 0 ? 0 : han],
+            ["korean", hangul],
+            ["arabic", arabic],
+            ["hebrew", hebrew],
+            ["devanagari", devanagari],
+            ["thai", thai],
+            ["greek", greek],
+            ["cyrillic", cyrillic],
+            ["latin", latin]
+        ];
+        let best = "latin";
+        let bestCount = 0;
+        for (let i = 0; i < scores.length; i++) {
+            if (scores[i][1] > bestCount) {
+                bestCount = scores[i][1];
+                best = scores[i][0];
+            }
+        }
+        return bestCount > 0 ? best : "latin";
+    }
+
+    function candidateFont(script) {
+        const list = window.fontCandidates[script] || window.fontCandidates.latin;
+        for (let i = 0; i < list.length; i++) {
+            if (window.fontAvailable(list[i])) return list[i];
+        }
+        return Theme.font;
+    }
+
+    function fontForScript(script) {
+        const key = script || "latin";
+        const mapped = (StickyNotes.defaultFonts && typeof StickyNotes.defaultFonts[key] === "string")
+            ? StickyNotes.defaultFonts[key].trim() : "";
+        if (mapped !== "" && window.fontAvailable(mapped)) return mapped;
+        if (mapped !== "") return mapped;
+        return window.candidateFont(key);
+    }
+
+    function fontForText(text) {
+        return window.fontForScript(window.detectScript(text));
+    }
+
+    function languageLabel(key) {
+        for (let i = 0; i < window.languageOptions.length; i++) {
+            if (window.languageOptions[i].key === key) return window.languageOptions[i].label;
+        }
+        return key;
+    }
+
     function ensureFonts() {
         if (!window.qtFamilies || window.qtFamilies.length === 0) {
             const families = Qt.fontFamilies();
@@ -215,7 +339,16 @@ PanelWindow {
     }
 
     function commitFontFamily(family) {
-        const chosen = family || fontPickerPanel.previewFamily || rootRect.customFontFamily;
+        const value = (family === undefined) ? fontPickerPanel.previewFamily : family;
+        if (fontPickerPanel.targetLanguage !== "") {
+            const key = fontPickerPanel.targetLanguage;
+            const mapped = (value === "" || window.isAutoFont(value)) ? "" : value;
+            StickyNotes.setDefaultFont(key, mapped);
+            fontPickerPanel.originalFamily = mapped;
+            fontPickerPanel.previewFamily = mapped;
+            return;
+        }
+        const chosen = window.isAutoFont(value) ? window.autoFontSentinel : value;
         if (!chosen || chosen === "") return;
         rootRect.customFontFamily = chosen;
         fontPickerPanel.originalFamily = chosen;
@@ -224,7 +357,7 @@ PanelWindow {
 
     function confirmFontPicker() {
         if (!fontPickerPanel.opened) return;
-        window.commitFontFamily(fontPickerPanel.previewFamily);
+        window.commitFontFamily(fontPickerPanel.previewSelection());
         window.closeFontPicker();
     }
 
@@ -285,16 +418,17 @@ PanelWindow {
         if (widgetHidden) widgetHidden = false;
     }
 
-    function setHidden(h) {
+    function setHidden(h, silent) {
         if (h) {
             rootRect.cancelEdit();
             closeAllOverlays();
             toolbarActive = false;
             widgetHidden = true;
-            showToast("تم إخفاء الملاحظة • للاستعادة: qs -c end4-pC ipc call sticky show", 4500);
+            if (!silent)
+                showToast("تم إخفاء الملاحظة • للاستعادة: qs -c end4-pC ipc call sticky show", 4500);
         } else {
             widgetHidden = false;
-            showToast("ظهرت الملاحظة", 1500);
+            if (!silent) showToast("ظهرت الملاحظة", 1500);
             clampTimer.restart();
         }
     }
@@ -307,8 +441,12 @@ PanelWindow {
         fontPickerPanel.previewFamily = "";
         fontPickerPanel.originalFamily = "";
         fontPickerPanel.hasNavigated = false;
+        fontPickerPanel.targetLanguage = "";
+        langFontsPanel.opened = false;
         reopenSettingsAfterPicker = false;
         reopenSettingsAfterEditor = false;
+        reopenSettingsAfterLangFonts = false;
+        reopenLangFontsAfterPicker = false;
         toolbarActive = false;
     }
 
@@ -322,6 +460,10 @@ PanelWindow {
             closeFontPicker();
             return;
         }
+        if (langFontsPanel.opened) {
+            closeLanguageFonts();
+            return;
+        }
         if (slideshowEditorPanel.opened) {
             closeSlideshowEditor();
             return;
@@ -331,6 +473,7 @@ PanelWindow {
 
     function openMenuAt(px, py) {
         closeAllOverlays();
+        StickyNotes.setActive(window.noteId);
         menuPanel.anchorX = px;
         menuPanel.anchorY = py;
         menuPanel.opened = true;
@@ -343,6 +486,7 @@ PanelWindow {
     function openSettings() {
         if (rootRect.isEditing) rootRect.commitEdit();
         closeAllOverlays();
+        StickyNotes.setActive(window.noteId);
         settingsPanel.openPos = window.settingsPos;
         settingsPanel.opened = true;
         toolbarActive = false;
@@ -391,6 +535,7 @@ PanelWindow {
         ensureFonts();
         reopenSettingsAfterPicker = fromSettings;
         fontSearch.text = "";
+        fontPickerPanel.targetLanguage = "";
         fontPickerPanel.originalFamily = rootRect.customFontFamily;
         fontPickerPanel.previewFamily = rootRect.customFontFamily;
         fontPickerPanel.hasNavigated = false;
@@ -408,11 +553,16 @@ PanelWindow {
 
     function closeFontPicker() {
         if (!fontPickerPanel.opened) return;
+        const wasMapping = fontPickerPanel.targetLanguage !== "";
         fontPickerPanel.opened = false;
         fontPickerPanel.previewFamily = "";
         fontPickerPanel.originalFamily = "";
         fontPickerPanel.hasNavigated = false;
-        if (reopenSettingsAfterPicker) {
+        fontPickerPanel.targetLanguage = "";
+        if (wasMapping && reopenLangFontsAfterPicker) {
+            reopenLangFontsAfterPicker = false;
+            openLanguageFonts(false);
+        } else if (reopenSettingsAfterPicker) {
             reopenSettingsAfterPicker = false;
             openSettings();
         } else {
@@ -420,8 +570,115 @@ PanelWindow {
         }
     }
 
+    function openLanguageFonts(fromSettings) {
+        if (rootRect.isEditing) rootRect.commitEdit();
+        closeAllOverlays();
+        ensureFonts();
+        reopenSettingsAfterLangFonts = fromSettings;
+        langFontsPanel.opened = true;
+        toolbarActive = false;
+        Qt.callLater(function() {
+            if (langFontsPanel.opened) langFontsPanel.forceActiveFocus();
+        });
+    }
+
+    function closeLanguageFonts() {
+        if (!langFontsPanel.opened) return;
+        langFontsPanel.opened = false;
+        if (reopenSettingsAfterLangFonts) {
+            reopenSettingsAfterLangFonts = false;
+            openSettings();
+        } else {
+            toolbarActive = rootHover.hovered;
+        }
+    }
+
+    function openLanguageFontPicker(key) {
+        if (!key) return;
+        if (rootRect.isEditing) rootRect.commitEdit();
+        closeAllOverlays();
+        ensureFonts();
+        reopenLangFontsAfterPicker = true;
+        fontSearch.text = "";
+        fontPickerPanel.targetLanguage = key;
+        const current = (StickyNotes.defaultFonts && typeof StickyNotes.defaultFonts[key] === "string")
+            ? StickyNotes.defaultFonts[key] : "";
+        fontPickerPanel.originalFamily = current;
+        fontPickerPanel.previewFamily = current;
+        fontPickerPanel.hasNavigated = false;
+        fontPickerPanel.opened = true;
+        fontPickerPanel.highlight = 0;
+        fontPickerPanel.syncToCurrent();
+        toolbarActive = false;
+        Qt.callLater(function() {
+            if (fontPickerPanel.opened) {
+                if (!fontPickerPanel.hasNavigated) fontPickerPanel.syncToCurrent();
+                fontSearch.forceActiveFocus();
+            }
+        });
+    }
+
+    function duplicateNote(blank) {
+        if (rootRect.isEditing) rootRect.commitEdit();
+        if (!StickyNotes.loaded) return;
+        let state;
+        try {
+            state = JSON.parse(rootRect.serializeState());
+        } catch (e) {
+            return;
+        }
+        state.x = (Number(state.x) || 0) + 36;
+        state.y = (Number(state.y) || 0) + 36;
+        if (blank) {
+            state.currentDisplayText = "";
+            state.rawSlideshowText = "";
+            state.slideshowEnabled = false;
+        }
+        const id = StickyNotes.addNote(state, !!blank);
+        if (id !== "") {
+            closeAllOverlays();
+            showToast(blank ? "تمت إضافة ملاحظة جديدة" : "تم تكرار الملاحظة", 1600);
+        }
+    }
+
+    function deleteNote() {
+        if (StickyNotes.notes.length <= 1) {
+            showToast("لا يمكن حذف الملاحظة الوحيدة", 1800);
+            return;
+        }
+        const id = window.noteId;
+        closeAllOverlays();
+        StickyNotes.removeNote(id);
+    }
+
+    function syncFromStore() {
+        if (!window.noteId || !StickyNotes.loaded) return;
+        const state = StickyNotes.stateFor(window.noteId);
+        if (!state) return;
+        let text = "{}";
+        try {
+            text = JSON.stringify(state);
+        } catch (e) {
+            return;
+        }
+        if (rootRect.stateReady && rootRect.sameState(text)) {
+            rootRect.lastSavedJson = rootRect.serializeState();
+            return;
+        }
+        const wasReady = rootRect.stateReady;
+        if (!wasReady) rootRect.stateReady = true;
+        if (rootRect.applyState(text)) {
+            rootRect.lastSavedJson = rootRect.serializeState();
+            if (!wasReady) rootRect.scheduleSave();
+        } else if (!wasReady) {
+            rootRect.lastSavedJson = "";
+            rootRect.scheduleSave();
+        }
+    }
+
     function handleNoteHover(hovered) {
         if (hovered) {
+            StickyNotes.setActive(window.noteId);
             toolbarActive = true;
             toolbarHideTimer.stop();
         } else if (!toolbarHover.hovered && !rootRect.isEditing) {
@@ -431,6 +688,7 @@ PanelWindow {
 
     function handleToolbarHover(hovered) {
         if (hovered) {
+            StickyNotes.setActive(window.noteId);
             toolbarActive = true;
             toolbarHideTimer.stop();
         } else if (!rootHover.hovered && !rootRect.isEditing) {
@@ -522,6 +780,7 @@ PanelWindow {
         property bool useGradient: false
         property bool useMatugen: false
         property string customFontFamily: "sans-serif"
+        readonly property bool isAutoFont: window.isAutoFont(customFontFamily)
         property bool isBold: true
         property bool isItalic: false
         property bool autoAlignment: true
@@ -664,7 +923,9 @@ PanelWindow {
                 secondaryColor = color(d.secondaryColor, secondaryColor);
                 useGradient = bool(d.useGradient, useGradient);
                 useMatugen = bool(d.useMatugen, useMatugen);
-                customFontFamily = str(d.customFontFamily, customFontFamily);
+                const rawFam = (typeof d.customFontFamily === "string" && d.customFontFamily.trim() !== "")
+                    ? d.customFontFamily.trim() : customFontFamily;
+                customFontFamily = (rawFam === "auto" || rawFam === "default") ? window.autoFontSentinel : rawFam;
                 isBold = bool(d.isBold, isBold);
                 if (typeof d.isItalic === "boolean") isItalic = d.isItalic;
                 const al = num(d.customAlignment, customAlignment);
@@ -764,6 +1025,7 @@ PanelWindow {
         // =====================================================
         function beginEdit(selectAll) {
             if (window.widgetHidden) return;
+            StickyNotes.setActive(window.noteId);
             if (isEditing) {
                 customInput.forceActiveFocus();
                 return;
@@ -852,7 +1114,7 @@ PanelWindow {
             customFontSize = 16;
             customColor = "#cdd6f4";
             secondaryColor = "#f5c2e7";
-            customFontFamily = "sans-serif";
+            customFontFamily = window.autoFontSentinel;
             isBold = true;
             isItalic = false;
             autoAlignment = true;
@@ -1422,61 +1684,8 @@ PanelWindow {
         }
 
         // =====================================================
-        //  ملف الحفظ JSON (مع مراقبة التغييرات الخارجية)
+        //  الحفظ عبر مخزن الملاحظات المشترك (StickyNotes)
         // =====================================================
-        FileView {
-            id: noteFile
-            path: Quickshell.env("HOME") + "/.config/illogical-impulse/sticky-note.json"
-            watchChanges: true
-            atomicWrites: true
-            printErrors: false
-            onFileChanged: externalReloadTimer.restart()
-            onLoaded: {
-                const t = text() || "";
-                const trimmed = t.trim();
-                if (!rootRect.stateReady) {
-                    rootRect.stateReady = true;
-                    if (trimmed !== "") {
-                        if (rootRect.applyState(t)) {
-                            if (!rootRect.sameState(t))
-                                rootRect.scheduleSave();
-                        } else {
-                            rootRect.lastSavedJson = t;
-                        }
-                    } else {
-                        rootRect.lastSavedJson = "";
-                        rootRect.scheduleSave();
-                    }
-                    return;
-                }
-                if (trimmed === "") return;
-                if (trimmed === rootRect.lastSavedJson.trim()) return;
-                if (rootRect.sameState(t)) {
-                    rootRect.lastSavedJson = t;
-                    return;
-                }
-                if (rootRect.applyState(t)) {
-                    saveTimer.stop();
-                    if (!rootRect.sameState(t))
-                        rootRect.scheduleSave();
-                } else {
-                    console.log("sticky-note: external file ignored (invalid JSON)");
-                }
-            }
-            onLoadFailed: {
-                if (!rootRect.stateReady) {
-                    rootRect.stateReady = true;
-                    rootRect.lastSavedJson = "";
-                    rootRect.scheduleSave();
-                }
-            }
-            onSaveFailed: (error) => {
-                console.log("sticky-note: save failed", error);
-                rootRect.lastSavedJson = "";
-                saveTimer.restart();
-            }
-        }
-
         Timer {
             id: saveTimer
             interval: 600
@@ -1486,15 +1695,12 @@ PanelWindow {
                 const json = rootRect.serializeState();
                 if (json === rootRect.lastSavedJson) return;
                 rootRect.lastSavedJson = json;
-                noteFile.setText(json);
+                try {
+                    StickyNotes.updateNote(window.noteId, JSON.parse(json));
+                } catch (e) {
+                    console.log("sticky-note: failed to update store:", e);
+                }
             }
-        }
-
-        Timer {
-            id: externalReloadTimer
-            interval: 160
-            repeat: false
-            onTriggered: noteFile.reload()
         }
     }
 
@@ -1580,6 +1786,12 @@ PanelWindow {
                 text: "نسخ"
                 icon: "content_copy"
                 onClicked: window.copyCurrentText()
+            }
+            PillBtn {
+                visible: !rootRect.isEditing
+                text: "تكرار"
+                icon: "copy_all"
+                onClicked: window.duplicateNote(false)
             }
             PillBtn {
                 visible: !rootRect.isEditing
@@ -1738,6 +1950,22 @@ PanelWindow {
                     window.copyCurrentText();
                 }
             }
+            MenuRow {
+                icon: "copy_all"
+                text: "تكرار الملاحظة"
+                onClicked: {
+                    window.closeAllOverlays();
+                    window.duplicateNote(false);
+                }
+            }
+            MenuRow {
+                icon: "add"
+                text: "ملاحظة جديدة"
+                onClicked: {
+                    window.closeAllOverlays();
+                    window.duplicateNote(true);
+                }
+            }
 
             Item {
                 width: parent.width
@@ -1807,6 +2035,16 @@ PanelWindow {
                 onClicked: {
                     window.closeAllOverlays();
                     window.setHidden(true);
+                }
+            }
+            MenuRow {
+                icon: "delete"
+                text: "حذف الملاحظة"
+                danger: true
+                enabled: StickyNotes.notes.length > 1
+                onClicked: {
+                    window.closeAllOverlays();
+                    window.deleteNote();
                 }
             }
             MenuRow {
@@ -2060,11 +2298,47 @@ PanelWindow {
                         compact: true
                         onClicked: window.openFontPicker(true)
                     }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
+                        Text {
+                            text: rootRect.isAutoFont ? "تلقائي حسب اللغة" : "خط مخصص"
+                            color: Theme.fg
+                            font.family: Theme.font
+                            font.pixelSize: 13
+                            font.weight: Font.Medium
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignRight
+                            elide: Text.ElideRight
+                        }
+                        Text {
+                            text: rootRect.isAutoFont
+                                ? (window.languageLabel(window.detectedScript) + " • " + window.resolvedFontFamily)
+                                : rootRect.customFontFamily
+                            color: Theme.fgDim
+                            font.family: Theme.font
+                            font.pixelSize: 11
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignRight
+                            elide: Text.ElideRight
+                        }
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    PillBtn {
+                        text: "خطوط اللغات الافتراضية..."
+                        icon: "language"
+                        compact: true
+                        onClicked: window.openLanguageFonts(true)
+                    }
                     Text {
-                        text: rootRect.customFontFamily
-                        color: Theme.fg
-                        font.family: rootRect.customFontFamily
-                        font.pixelSize: 14
+                        text: "تُستخدم مع الخط التلقائي"
+                        color: Theme.fgDim
+                        font.family: Theme.font
+                        font.pixelSize: 11
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignRight
                         elide: Text.ElideRight
@@ -2694,6 +2968,208 @@ PanelWindow {
     }
 
     // =====================================================
+    //  لوحة خطوط اللغات الافتراضية
+    // =====================================================
+    Item {
+        id: langFontsPanel
+        z: 118
+        property bool opened: false
+        visible: opened || opacity > 0
+        opacity: opened ? 1 : 0
+        scale: opened ? 1 : 0.97
+        width: Math.min(380, Math.max(260, window.width - 16))
+        height: Math.min(560, Math.max(260, window.height - 24))
+        x: Math.max(8, (window.width - width) / 2)
+        y: Math.max(8, (window.height - height) / 2)
+        focus: opened
+        Keys.onEscapePressed: window.closeLanguageFonts()
+        Behavior on opacity { NumberAnimation { duration: Motion.fast; easing.type: Easing.OutCubic } }
+        Behavior on scale { NumberAnimation { duration: Motion.normal; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.spatialFast } }
+
+        RectangularShadow {
+            anchors.fill: langFontsBg
+            z: -1
+            radius: langFontsBg.radius
+            blur: 32
+            offset: Qt.vector2d(0, 12)
+            color: Qt.rgba(0, 0, 0, 0.52)
+            cached: true
+        }
+
+        Rectangle {
+            id: langFontsBg
+            anchors.fill: parent
+            radius: 22
+            color: Theme.alpha(Theme.surfaceContainer, 0.98)
+            border.width: 1
+            border.color: Theme.alpha(Theme.fg, 0.10)
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.AllButtons
+        }
+
+        Item {
+            id: langFontsHeader
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            height: 50
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 14
+                anchors.rightMargin: 14
+                spacing: 8
+
+                IconBtn {
+                    icon: "close"
+                    size: 30
+                    onClicked: window.closeLanguageFonts()
+                }
+                Text {
+                    text: "خطوط اللغات الافتراضية"
+                    color: Theme.fg
+                    font.family: Theme.font
+                    font.pixelSize: 16
+                    font.weight: Font.DemiBold
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignRight
+                    elide: Text.ElideRight
+                }
+                Text {
+                    text: "language"
+                    font.family: "Material Symbols Rounded"
+                    font.pixelSize: 21
+                    color: Theme.primary
+                }
+            }
+        }
+
+        Text {
+            id: langFontsInfo
+            anchors.top: langFontsHeader.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: 14
+            anchors.rightMargin: 14
+            text: "تُستخدم عندما يكون خط الملاحظة تلقائياً. اترك اللغة تلقائية أو اختر خطاً مخصصاً لها."
+            color: Theme.fgDim
+            font.family: Theme.font
+            font.pixelSize: 11
+            wrapMode: Text.WordWrap
+            horizontalAlignment: Text.AlignRight
+        }
+
+        Flickable {
+            id: langFontsFlick
+            anchors.top: langFontsInfo.bottom
+            anchors.topMargin: 8
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 40
+            anchors.leftMargin: 12
+            anchors.rightMargin: 12
+            contentWidth: width
+            contentHeight: langFontsCol.implicitHeight
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            ScrollBar.vertical: SlimScrollBar {}
+
+            ColumnLayout {
+                id: langFontsCol
+                width: langFontsFlick.width
+                spacing: 4
+
+                Repeater {
+                    model: window.languageOptions
+
+                    delegate: Rectangle {
+                        id: langRow
+                        property var option: modelData
+                        readonly property string mapped: {
+                            const m = StickyNotes.defaultFonts ? StickyNotes.defaultFonts[langRow.option.key] : "";
+                            return typeof m === "string" ? m : "";
+                        }
+                        readonly property string effective: window.fontForScript(langRow.option.key)
+
+                        Layout.fillWidth: true
+                        implicitHeight: 52
+                        radius: 12
+                        color: langMouse.containsMouse ? Theme.alpha(Theme.fg, 0.08) : Theme.alpha(Theme.fg, 0.03)
+                        border.width: 1
+                        border.color: langRow.mapped !== ""
+                            ? Theme.alpha(Theme.primary, 0.35)
+                            : Theme.alpha(Theme.fg, 0.07)
+                        Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Easing.OutCubic } }
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 12
+                            anchors.rightMargin: 12
+                            spacing: 8
+
+                            Text {
+                                text: "chevron_left"
+                                font.family: "Material Symbols Rounded"
+                                font.pixelSize: 18
+                                color: Theme.fgDim
+                                Layout.alignment: Qt.AlignVCenter
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 0
+                                Text {
+                                    text: langRow.option.label
+                                    color: Theme.fg
+                                    font.family: Theme.font
+                                    font.pixelSize: 13
+                                    font.weight: Font.Medium
+                                    Layout.fillWidth: true
+                                    horizontalAlignment: Text.AlignRight
+                                }
+                                Text {
+                                    text: langRow.mapped !== ""
+                                        ? ("مخصص • " + langRow.effective)
+                                        : ("تلقائي • " + langRow.effective)
+                                    color: langRow.mapped !== "" ? Theme.primary : Theme.fgDim
+                                    font.family: Theme.font
+                                    font.pixelSize: 11
+                                    Layout.fillWidth: true
+                                    horizontalAlignment: Text.AlignRight
+                                    elide: Text.ElideRight
+                                }
+                            }
+                        }
+
+                        MouseArea {
+                            id: langMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: window.openLanguageFontPicker(langRow.option.key)
+                        }
+                    }
+                }
+            }
+        }
+
+        Text {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 12
+            text: "اضغط على لغة لاختيار خطها الافتراضي"
+            color: Theme.fgDim
+            font.family: Theme.font
+            font.pixelSize: 11
+            horizontalAlignment: Text.AlignCenter
+        }
+    }
+
+    // =====================================================
     //  نافذة منتقي الخطوط
     // =====================================================
     Item {
@@ -2703,6 +3179,7 @@ PanelWindow {
         property int highlight: 0
         property string previewFamily: ""
         property string originalFamily: ""
+        property string targetLanguage: ""
         property bool hasNavigated: false
         property var filteredFonts: {
             const all = window.allFonts || [];
@@ -2711,8 +3188,39 @@ PanelWindow {
             return all.filter(f => String(f).toLowerCase().indexOf(q) !== -1);
         }
 
+        function autoIsPreviewed() {
+            if (targetLanguage !== "") return previewFamily === "";
+            return window.isAutoFont(previewFamily);
+        }
+
+        function autoIsSelected() {
+            if (targetLanguage !== "") {
+                return ((StickyNotes.defaultFonts && StickyNotes.defaultFonts[targetLanguage]) || "") === "";
+            }
+            return rootRect.isAutoFont;
+        }
+
+        function isSelected(family) {
+            if (targetLanguage !== "") {
+                const mapped = (StickyNotes.defaultFonts && StickyNotes.defaultFonts[targetLanguage]) || "";
+                return mapped !== "" && mapped === family;
+            }
+            if (window.isAutoFont(rootRect.customFontFamily)) return false;
+            return rootRect.customFontFamily === family;
+        }
+
+        function previewSelection() {
+            if (targetLanguage !== "") return previewFamily;
+            return window.isAutoFont(previewFamily) ? window.autoFontSentinel : previewFamily;
+        }
+
         function applyHighlight(i, preview) {
             const list = filteredFonts || [];
+            if (i < 0) {
+                highlight = -1;
+                if (preview) window.applyFontPreview(targetLanguage !== "" ? "" : window.autoFontSentinel);
+                return;
+            }
             if (list.length === 0) return;
             i = Math.max(0, Math.min(list.length - 1, i));
             highlight = i;
@@ -2721,9 +3229,18 @@ PanelWindow {
 
         function syncToCurrent() {
             const list = filteredFonts || [];
-            const fam = originalFamily !== "" ? originalFamily : rootRect.customFontFamily;
+            const fam = targetLanguage !== ""
+                ? ((StickyNotes.defaultFonts && StickyNotes.defaultFonts[targetLanguage]) || "")
+                : (window.isAutoFont(rootRect.customFontFamily) ? window.autoFontSentinel : rootRect.customFontFamily);
+            const isAuto = targetLanguage !== "" ? fam === "" : window.isAutoFont(fam);
+            if (isAuto) {
+                highlight = -1;
+                window.applyFontPreview(fam);
+                fontList.positionViewAtBeginning();
+                return;
+            }
             const idx = list.indexOf(fam);
-            highlight = idx >= 0 ? idx : 0;
+            highlight = idx;
             window.applyFontPreview(fam);
             if (idx >= 0) fontList.positionViewAtIndex(idx, ListView.Center);
             else fontList.positionViewAtBeginning();
@@ -2784,16 +3301,19 @@ PanelWindow {
                     onClicked: window.closeFontPicker()
                 }
                 Text {
-                    text: "مكتبة الخطوط"
+                    text: fontPickerPanel.targetLanguage !== ""
+                        ? ("خط " + window.languageLabel(fontPickerPanel.targetLanguage))
+                        : "مكتبة الخطوط"
                     color: Theme.fg
                     font.family: Theme.font
                     font.pixelSize: 16
                     font.weight: Font.DemiBold
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignRight
+                    elide: Text.ElideRight
                 }
                 Text {
-                    text: "font_download"
+                    text: fontPickerPanel.targetLanguage !== "" ? "language" : "font_download"
                     font.family: "Material Symbols Rounded"
                     font.pixelSize: 21
                     color: Theme.primary
@@ -2840,15 +3360,20 @@ PanelWindow {
                             fontPickerPanel.highlight = 0;
                             fontList.positionViewAtBeginning();
                             if (list.length > 0) window.applyFontPreview(list[0]);
-                            else window.applyFontPreview(fontPickerPanel.originalFamily || rootRect.customFontFamily);
+                            else if (fontPickerPanel.targetLanguage !== "")
+                                window.applyFontPreview(fontPickerPanel.originalFamily);
+                            else
+                                window.applyFontPreview(fontPickerPanel.originalFamily || rootRect.customFontFamily);
                         }
                     }
                     Keys.onDownPressed: (event) => {
                         const list = fontPickerPanel.filteredFonts || [];
                         if (list.length > 0) {
                             fontPickerPanel.hasNavigated = true;
-                            fontPickerPanel.applyHighlight(fontPickerPanel.highlight + 1, true);
-                            fontList.positionViewAtIndex(fontPickerPanel.highlight, ListView.Contain);
+                            const next = fontPickerPanel.highlight < 0 ? 0 : fontPickerPanel.highlight + 1;
+                            fontPickerPanel.applyHighlight(next, true);
+                            if (fontPickerPanel.highlight >= 0)
+                                fontList.positionViewAtIndex(fontPickerPanel.highlight, ListView.Contain);
                         }
                         event.accepted = true;
                     }
@@ -2856,8 +3381,10 @@ PanelWindow {
                         const list = fontPickerPanel.filteredFonts || [];
                         if (list.length > 0) {
                             fontPickerPanel.hasNavigated = true;
-                            fontPickerPanel.applyHighlight(fontPickerPanel.highlight - 1, true);
-                            fontList.positionViewAtIndex(fontPickerPanel.highlight, ListView.Contain);
+                            const next = fontPickerPanel.highlight <= 0 ? -1 : fontPickerPanel.highlight - 1;
+                            fontPickerPanel.applyHighlight(next, true);
+                            if (fontPickerPanel.highlight >= 0)
+                                fontList.positionViewAtIndex(fontPickerPanel.highlight, ListView.Contain);
                         }
                         event.accepted = true;
                     }
@@ -2867,7 +3394,11 @@ PanelWindow {
                             event.accepted = true;
                         } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                             const list = fontPickerPanel.filteredFonts || [];
-                            if (list.length > 0) {
+                            if (fontPickerPanel.highlight === -1) {
+                                window.commitFontFamily(fontPickerPanel.targetLanguage !== ""
+                                    ? "" : window.autoFontSentinel);
+                                window.closeFontPicker();
+                            } else if (list.length > 0) {
                                 const i = Math.max(0, Math.min(fontPickerPanel.highlight, list.length - 1));
                                 window.commitFontFamily(list[i]);
                                 window.closeFontPicker();
@@ -2903,10 +3434,114 @@ PanelWindow {
             }
         }
 
-        ListView {
-            id: fontList
+        Rectangle {
+            id: autoFontRow
             anchors.top: searchBox.bottom
             anchors.topMargin: 8
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: 12
+            anchors.rightMargin: 12
+            height: 44
+            radius: 10
+            color: fontPickerPanel.autoIsPreviewed()
+                ? Theme.alpha(Theme.primary, 0.22)
+                : (autoFontMouse.containsMouse ? Theme.alpha(Theme.fg, 0.08) : Theme.alpha(Theme.fg, 0.03))
+            border.width: fontPickerPanel.highlight === -1 ? 1 : 0
+            border.color: Theme.alpha(Theme.primary, 0.55)
+            Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Easing.OutCubic } }
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 10
+                anchors.rightMargin: 10
+                spacing: 8
+
+                Text {
+                    visible: fontPickerPanel.autoIsSelected()
+                    text: "check"
+                    font.family: "Material Symbols Rounded"
+                    font.pixelSize: 16
+                    color: Theme.primary
+                    Layout.alignment: Qt.AlignVCenter
+                }
+                Text {
+                    text: "auto_awesome"
+                    font.family: "Material Symbols Rounded"
+                    font.pixelSize: 17
+                    color: Theme.primary
+                    Layout.alignment: Qt.AlignVCenter
+                }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 0
+                    Text {
+                        text: "تلقائي حسب اللغة"
+                        color: Theme.fg
+                        font.family: Theme.font
+                        font.pixelSize: 13
+                        font.weight: Font.Medium
+                        Layout.fillWidth: true
+                        horizontalAlignment: Text.AlignRight
+                    }
+                    Text {
+                        text: fontPickerPanel.targetLanguage !== ""
+                            ? ("اترك خط " + window.languageLabel(fontPickerPanel.targetLanguage) + " تلقائياً")
+                            : "يتغير الخط تلقائياً حسب لغة النص"
+                        color: Theme.fgDim
+                        font.family: Theme.font
+                        font.pixelSize: 10
+                        Layout.fillWidth: true
+                        horizontalAlignment: Text.AlignRight
+                        elide: Text.ElideRight
+                    }
+                }
+                Text {
+                    text: window.fontForScript(fontPickerPanel.targetLanguage !== ""
+                        ? fontPickerPanel.targetLanguage : window.detectedScript)
+                    color: Theme.fgDim
+                    font.family: Theme.font
+                    font.pixelSize: 11
+                    Layout.alignment: Qt.AlignVCenter
+                    Layout.maximumWidth: 90
+                    elide: Text.ElideRight
+                }
+            }
+
+            MouseArea {
+                id: autoFontMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onEntered: {
+                    fontPickerPanel.hasNavigated = true;
+                    fontPickerPanel.highlight = -1;
+                    window.applyFontPreview(fontPickerPanel.targetLanguage !== ""
+                        ? "" : window.autoFontSentinel);
+                }
+                onClicked: {
+                    fontPickerPanel.hasNavigated = true;
+                    fontPickerPanel.highlight = -1;
+                    const value = fontPickerPanel.targetLanguage !== "" ? "" : window.autoFontSentinel;
+                    window.applyFontPreview(value);
+                    window.commitFontFamily(value);
+                    fontSearch.forceActiveFocus();
+                }
+                onDoubleClicked: {
+                    fontPickerPanel.hasNavigated = true;
+                    fontPickerPanel.highlight = -1;
+                    const value = fontPickerPanel.targetLanguage !== "" ? "" : window.autoFontSentinel;
+                    window.applyFontPreview(value);
+                    window.commitFontFamily(value);
+                    window.closeFontPicker();
+                }
+            }
+        }
+
+        ListView {
+            id: fontList
+            anchors.top: autoFontRow.bottom
+            anchors.topMargin: 4
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: pickerFooter.top
@@ -2924,7 +3559,7 @@ PanelWindow {
                 width: ListView.view.width
                 height: 46
                 radius: 10
-                color: window.activeFontFamily === modelData
+                color: fontPickerPanel.previewSelection() === modelData
                     ? Theme.alpha(Theme.primary, 0.22)
                     : (fontMouse.containsMouse ? Theme.alpha(Theme.fg, 0.08) : "transparent")
                 border.width: fontPickerPanel.highlight === index ? 1 : 0
@@ -2938,7 +3573,7 @@ PanelWindow {
                     spacing: 8
 
                     Text {
-                        visible: rootRect.customFontFamily === modelData
+                        visible: fontPickerPanel.isSelected(modelData)
                         text: "check"
                         font.family: "Material Symbols Rounded"
                         font.pixelSize: 16
@@ -3095,12 +3730,6 @@ PanelWindow {
     }
 
     Process {
-        id: ensureDirProc
-        command: ["mkdir", "-p", Quickshell.env("HOME") + "/.config/illogical-impulse"]
-        onExited: noteFile.reload()
-    }
-
-    Process {
         id: fontsProc
         command: ["fc-list", "--format", "%{file}\\t%{family}\\n"]
         stdout: StdioCollector {
@@ -3119,47 +3748,56 @@ PanelWindow {
 
     Component.onCompleted: {
         rootRect.rebuildTextList();
-        ensureDirProc.running = true;
         window.ensureFonts();
-        Qt.callLater(function() { window.ensureFontLoaded(rootRect.customFontFamily); });
+        window.syncFromStore();
+        Qt.callLater(function() { window.ensureFontLoaded(window.activeFontFamily); });
     }
 
     // =====================================================
+    //  الاتصال بالمخزن المشترك و IPC (في StickyNotes)
     //  IPC: qs -c end4-pC ipc call sticky <show|hide|toggle|edit|settings|reset|copy|center>
     // =====================================================
-    IpcHandler {
-        target: "sticky"
-
-        function show(): void {
-            window.setHidden(false);
+    Connections {
+        target: StickyNotes
+        function onReloaded(external) {
+            if (external) saveTimer.stop();
+            window.syncFromStore();
         }
-        function hide(): void {
-            window.setHidden(true);
+        function onActiveNoteIdChanged() {
+            if (window.noteId === StickyNotes.activeNoteId) return;
+            if (rootRect.isEditing) rootRect.commitEdit();
+            if (window.anyOverlayOpen) window.closeAllOverlays();
         }
-        function toggle(): void {
-            if (window.widgetHidden) window.setHidden(false);
-            else window.setHidden(true);
+        function onRequestShow() {
+            window.setHidden(false, window.noteId !== StickyNotes.noteIds[0]);
         }
-        function edit(): void {
-            window.ensureVisible();
-            window.closeAllOverlays();
-            rootRect.beginEdit(false);
+        function onRequestHide() {
+            window.setHidden(true, window.noteId !== StickyNotes.noteIds[0]);
         }
-        function settings(): void {
-            window.ensureVisible();
-            window.openSettings();
+        function onRequestToggle() {
+            const silent = window.noteId !== StickyNotes.noteIds[0];
+            if (window.widgetHidden) window.setHidden(false, silent);
+            else window.setHidden(true, silent);
         }
-        function reset(): void {
-            window.ensureVisible();
-            rootRect.resetDefaults();
-            window.showToast("تمت استعادة الإعدادات الافتراضية", 1800);
-        }
-        function copy(): void {
-            window.copyCurrentText();
-        }
-        function center(): void {
-            window.ensureVisible();
-            window.centerOnScreen();
+        function onRequestAction(action) {
+            if (window.noteId !== StickyNotes.activeTargetId()) return;
+            if (action === "edit") {
+                window.ensureVisible();
+                window.closeAllOverlays();
+                rootRect.beginEdit(false);
+            } else if (action === "settings") {
+                window.ensureVisible();
+                window.openSettings();
+            } else if (action === "reset") {
+                window.ensureVisible();
+                rootRect.resetDefaults();
+                window.showToast("تمت استعادة الإعدادات الافتراضية", 1800);
+            } else if (action === "copy") {
+                window.copyCurrentText();
+            } else if (action === "center") {
+                window.ensureVisible();
+                window.centerOnScreen();
+            }
         }
     }
 
@@ -3301,7 +3939,8 @@ PanelWindow {
         implicitHeight: 36
         height: 36
         radius: 10
-        color: mra.containsMouse ? Theme.alpha(Theme.fg, 0.10) : "transparent"
+        opacity: mr.enabled ? 1 : 0.38
+        color: (mr.enabled && mra.containsMouse) ? Theme.alpha(Theme.fg, 0.10) : "transparent"
         Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Easing.OutCubic } }
 
         RowLayout {
@@ -3332,6 +3971,7 @@ PanelWindow {
         MouseArea {
             id: mra
             anchors.fill: parent
+            enabled: mr.enabled
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: mr.clicked()
