@@ -102,6 +102,92 @@ Rectangle {
                     enabled: !Cricket.detailLoading
                     onClicked: Cricket.loadScorecard(root.match.id)
                 }
+                StyledText {
+                    Layout.fillWidth: true
+                    visible: !!root.scorecard?.tossWinner
+                    text: root.scorecard ? Translation.tr("Toss: %1, %2").arg(root.scorecard.tossWinner).arg(root.scorecard.tossDecision) : ""
+                    color: Appearance.colors.colOnLayer1
+                    wrapMode: Text.Wrap
+                }
+                StyledText {
+                    Layout.fillWidth: true
+                    visible: (root.scorecard?.playersOfTheMatch.length ?? 0) > 0
+                    text: Translation.tr("Player of the match: %1").arg(root.scorecard?.playersOfTheMatch.join(", ") ?? "")
+                    color: Appearance.colors.colOnLayer1
+                    wrapMode: Text.Wrap
+                }
+                StyledText {
+                    Layout.fillWidth: true
+                    visible: root.scorecard !== null && root.scorecard.innings.length === 0
+                    text: Translation.tr("Batting and bowling figures will appear when the scorecard is available.")
+                    color: Appearance.colors.colSubtext
+                    wrapMode: Text.Wrap
+                }
+                Flickable {
+                    Layout.fillWidth: true
+                    visible: (root.scorecard?.innings.length ?? 0) > 1
+                    implicitHeight: 36
+                    contentWidth: inningTabs.implicitWidth
+                    contentHeight: 36
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+                    Row {
+                        id: inningTabs
+                        spacing: 8
+                        Repeater {
+                            model: root.scorecard?.innings ?? []
+                            delegate: SportsFilterChip {
+                                required property var modelData
+                                required property int index
+                                label: modelData.abbr + " · " + Translation.tr("Innings %1").arg(index + 1)
+                                toggled: root.selectedInnings === index
+                                onClicked: root.selectedInnings = index
+                            }
+                        }
+                    }
+                }
+                Rectangle {
+                    Layout.fillWidth: true
+                    visible: root.innings !== null
+                    implicitHeight: totals.implicitHeight + 28
+                    radius: Appearance.rounding.large
+                    color: Appearance.colors.colPrimaryContainer
+                    ColumnLayout {
+                        id: totals
+                        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 14 }
+                        spacing: 6
+                        StyledText {
+                            Layout.fillWidth: true
+                            text: root.innings?.team ?? ""
+                            color: Appearance.colors.colOnPrimaryContainer
+                            wrapMode: Text.Wrap
+                        }
+                        StyledText {
+                            text: root.innings ? `${root.innings.runs ?? "-"}/${root.innings.wickets ?? "-"}${root.innings.declared ? "d" : ""}` : ""
+                            font.pixelSize: Appearance.font.pixelSize.title
+                            font.weight: Font.DemiBold
+                            color: Appearance.colors.colOnPrimaryContainer
+                        }
+                        StyledText {
+                            Layout.fillWidth: true
+                            text: root.innings ? Translation.tr("%1 overs · Run rate %2 · Extras %3").arg(root.innings.overs).arg(root.innings.runRate ?? "-").arg(root.innings.extras ?? "-") : ""
+                            font.pixelSize: Appearance.font.pixelSize.smaller
+                            color: Appearance.colors.colOnPrimaryContainer
+                            wrapMode: Text.Wrap
+                        }
+                    }
+                }
+                CricketScoreTable {
+                    Layout.fillWidth: true
+                    visible: root.innings !== null
+                    players: root.innings?.batters ?? []
+                }
+                CricketScoreTable {
+                    Layout.fillWidth: true
+                    visible: root.innings !== null
+                    bowling: true
+                    players: root.innings?.bowlers ?? []
+                }
             }
         }
     }

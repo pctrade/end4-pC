@@ -10,6 +10,7 @@ Item {
     property string categoryFilter: ""
     property string formatFilter: ""
     property string seriesFilter: ""
+    property var detailMatch: null
     readonly property var filteredMatches: Cricket.matches.filter(match =>
         (!root.stateFilter || match.state === root.stateFilter)
         && (!root.categoryFilter || match.category === root.categoryFilter)
@@ -177,7 +178,7 @@ Item {
                 required property int index
                 width: list.width
                 match: modelData
-                onOpenRequested: Qt.openUrlExternally(modelData.url)
+                onOpenRequested: root.detailMatch = modelData
             }
             ColumnLayout {
                 anchors.centerIn: parent
@@ -224,5 +225,14 @@ Item {
             font.pixelSize: Appearance.font.pixelSize.smaller
             color: Appearance.colors.colSubtext
         }
+    }
+    Loader {
+        anchors.fill: parent
+        active: root.detailMatch !== null
+        sourceComponent: CricketDetailPage {
+            match: root.detailMatch
+            onClosed: root.detailMatch = null
+        }
+        onLoaded: item.forceActiveFocus()
     }
 }
