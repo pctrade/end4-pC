@@ -24,6 +24,50 @@ Item {
     readonly property string updatedText: Cricket.loading ? Translation.tr("Updating…")
         : Cricket.generatedAt <= 0 ? Translation.tr("Worldwide cricket")
         : root.minutesAgo < 1 ? Translation.tr("Updated just now") : Translation.tr("Updated %1 min ago").arg(root.minutesAgo)
+    readonly property var seriesOptions: {
+        const series = {};
+        root.filteredMatches.forEach(match => { series[match.series.id] = match.series.name; });
+        return [{ id: "", label: Translation.tr("All series") }, ...Object.keys(series).map(id => ({ id: id, label: series[id] }))];
+    }
+
+    function optionsFor(key, label) {
+        return [{ id: "", label: label }, ...Array.from(new Set(Cricket.matches.map(match => match[key]).filter(Boolean)))
+            .sort().map(value => ({ id: value, label: Translation.tr(value) }))];
+    }
+
+    onStateFilterChanged: { root.seriesFilter = ""; list.positionViewAtBeginning(); }
+    onCategoryFilterChanged: { root.seriesFilter = ""; list.positionViewAtBeginning(); }
+    onFormatFilterChanged: { root.seriesFilter = ""; list.positionViewAtBeginning(); }
+    onSeriesFilterChanged: list.positionViewAtBeginning()
+    onSeriesOptionsChanged: if (!root.seriesOptions.some(option => option.id === root.seriesFilter)) root.seriesFilter = ""
+
+    component FilterRow: Flickable {
+        id: row
+        required property var options
+        required property string selected
+        signal chosen(string key)
+        Layout.fillWidth: true
+        implicitHeight: 36
+        contentWidth: chips.implicitWidth
+        contentHeight: 36
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        Row {
+            id: chips
+            spacing: 8
+            Repeater {
+                model: row.options
+                delegate: SportsFilterChip {
+                    required property var modelData
+                    label: modelData.label
+                    badge: modelData.badge ?? ""
+                    toggled: row.selected === modelData.id
+                    onClicked: row.chosen(modelData.id)
+                    onActiveFocusChanged: if (activeFocus) row.contentX = Math.max(0, Math.min(x, row.contentWidth - row.width))
+                }
+            }
+        }
+    }
 
     Component.onCompleted: Cricket.ensureFresh()
     onVisibleChanged: if (visible) Cricket.ensureFresh()
@@ -78,6 +122,32 @@ Item {
                 }
                 StyledToolTip { text: Translation.tr("Refresh cricket scores") }
             }
+        }
+        FilterRow {
+            selected: root.stateFilter
+            options: [
+                { id: "", label: Translation.tr("All"), badge: String(Cricket.matches.length) },
+                { id: "in", label: Translation.tr("Live"), badge: String(Cricket.liveMatches.length) },
+                { id: "pre", label: Translation.tr("Upcoming") },
+                { id: "post", label: Translation.tr("Results") }
+            ]
+            onChosen: key => root.stateFilter = key
+        }
+        FilterRow {
+            selected: root.categoryFilter
+            options: root.optionsFor("category", Translation.tr("All cricket"))
+            onChosen: key => root.categoryFilter = key
+        }
+        FilterRow {
+            selected: root.formatFilter
+            options: root.optionsFor("format", Translation.tr("All formats"))
+            onChosen: key => root.formatFilter = key
+        }
+        FilterRow {
+            visible: root.seriesOptions.length > 2
+            selected: root.seriesFilter
+            options: root.seriesOptions
+            onChosen: key => root.seriesFilter = key
         }
         ListView {
             id: list
