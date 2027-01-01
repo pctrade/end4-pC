@@ -20,6 +20,24 @@ Singleton {
     property bool loading: false
     property bool failed: false
     property bool partial: false
+    property var scorecards: ({})
+    property string detailMatchId: ""
+    property string detailQueued: ""
+    property string detailFailedId: ""
+    readonly property bool detailLoading: detailProc.running
+
+    function loadScorecard(matchId) {
+        const cached = root.scorecards[matchId];
+        if (cached && Date.now() / 1000 - cached.fetched < 60 && !cached.stale) return;
+        if (detailProc.running) {
+            root.detailQueued = matchId;
+            return;
+        }
+        root.detailMatchId = matchId;
+        root.detailFailedId = "";
+        detailProc.command = ["python3", "-B", root.scriptPath.replace(/cricket\.py$/, "scorecard.py"), matchId];
+        detailProc.running = true;
+    }
 
     function apply(raw) {
         try {
@@ -74,6 +92,24 @@ Singleton {
         onExited: code => {
             root.loading = false;
             root.failed = code !== 0 || !root.apply(fetchOut.text);
+        }
+    }
+    Process {
+        id: detailProc
+        stdout: StdioCollector { id: detailOut }
+        onExited: code => {
+            try {
+                const data = JSON.parse(detailOut.text);
+                if (code !== 0 || data.id !== root.detailMatchId || !Array.isArray(data.innings)) throw new Error("scorecard unavailable");
+                root.scorecards = Object.assign({}, root.scorecards, { [data.id]: data });
+            } catch (error) {
+                root.detailFailedId = root.detailMatchId;
+            }
+            if (root.detailQueued !== "") {
+                const next = root.detailQueued;
+                root.detailQueued = "";
+                root.loadScorecard(next);
+            }
         }
     }
 }
