@@ -22,7 +22,7 @@ def html(*records):
 def group(category="International", state="In Progress"):
     return {"matchType": category, "seriesMatches": [{"ad": True}, {"seriesAdWrapper": {"matches": [{
         "matchInfo": {"matchId": 1, "startDate": "1798839000000", "state": state,
-                      "team1": {"teamId": 7, "teamName": "New Zealand", "teamSName": "NZ"},
+                      "team1": {"teamId": 7, "teamName": "New Zealand", "teamSName": "NZ", "imageId": 776333},
                       "team2": {"teamId": 8, "teamName": "South Africa", "teamSName": "SA"},
                       "currBatTeamId": 7, "matchFormat": "TEST", "seriesId": 10,
                       "seriesName": "Test series", "status": "Day 3: stumps"},
@@ -50,6 +50,8 @@ class ScoreboardTests(unittest.TestCase):
         self.assertEqual(match["home"]["innings"][0]["overs"], "90")
         self.assertEqual(match["home"]["overs"], "34.2")
         self.assertTrue(match["home"]["batting"])
+        self.assertIn("/c776333/", match["home"]["logo"])
+        self.assertEqual(match["away"]["logo"], "")
         self.assertEqual(match["away"]["score"], "")
         self.assertTrue(match["date"].endswith("+00:00"))
 
@@ -68,7 +70,7 @@ class CacheTests(unittest.TestCase):
     def test_offline_cache_preserves_timestamp_and_expires(self):
         with tempfile.TemporaryDirectory() as directory, patch.object(cricket, "CACHE", Path(directory)), \
                 patch.object(cricket, "urlopen", side_effect=OSError("offline")):
-            saved = {"fetched": time.time() - 600, "matches": normalize([group()])}
+            saved = {"version": 1, "fetched": time.time() - 600, "matches": normalize([group()])}
             cricket.save(Path(directory) / "live.json", saved)
             cached, failed = cricket.load_page("live")
             self.assertTrue(failed)

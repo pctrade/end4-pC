@@ -34,7 +34,7 @@ def load_page(name, force=False):
     cached = None
     try:
         cached = json.loads(path.read_text())
-        if not isinstance(cached.get("matches"), list) or not isinstance(cached.get("fetched"), (int, float)):
+        if cached.get("version") != 1 or not isinstance(cached.get("matches"), list) or not isinstance(cached.get("fetched"), (int, float)):
             cached = None
     except (OSError, ValueError, AttributeError):
         pass
@@ -44,7 +44,7 @@ def load_page(name, force=False):
         request = Request(BASE + suffix, headers={"User-Agent": "Mozilla/5.0", "Accept": "text/html"})
         with urlopen(request, timeout=15) as response:
             groups = groups_from_html(response.read(4_000_000).decode("utf-8"))
-        data = {"fetched": time.time(), "matches": normalize(groups)}
+        data = {"version": 1, "fetched": time.time(), "matches": normalize(groups)}
         save(path, data)
         return data, False
     except Exception as error:

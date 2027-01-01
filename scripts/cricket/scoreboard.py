@@ -14,16 +14,20 @@ def walk(value):
             yield from walk(child)
 
 
-def groups_from_html(html):
+def records_from_html(html):
     chunks = re.findall(r'self\.__next_f\.push\((\[1,.*?\])\)</script>', html, re.S)
     stream = "".join(json.loads(chunk)[1] for chunk in chunks)
-    groups = None
     for line in stream.splitlines():
         try:
             record = json.loads(line.split(":", 1)[1])
         except (ValueError, IndexError):
             continue
-        for node in walk(record):
+        yield from walk(record)
+
+
+def groups_from_html(html):
+    groups = None
+    for node in records_from_html(html):
             # Dedicated recent/upcoming pages take precedence over the header ticker.
             if "pageType" in node and isinstance(node.get("matches"), list):
                 return node["matches"]
@@ -61,6 +65,7 @@ def team_data(team, scores, batting_id):
         "id": str(team.get("teamId", "")),
         "name": team.get("teamName") or team.get("teamSName") or "TBC",
         "abbr": team.get("teamSName") or "TBC",
+        "logo": f"https://static.cricbuzz.com/a/img/v1/i1/c{team['imageId']}/i.jpg?d=low&p=det" if str(team.get("imageId", "")).isdigit() else "",
         "batting": team.get("teamId") == batting_id,
         "innings": innings,
         "score": " & ".join(item["score"] for item in innings),
