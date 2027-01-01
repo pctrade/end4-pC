@@ -177,7 +177,7 @@ Item {
                 required property int index
                 width: list.width
                 match: modelData
-                featured: index === 0
+                onOpenRequested: Qt.openUrlExternally(modelData.url)
             }
             ColumnLayout {
                 anchors.centerIn: parent
