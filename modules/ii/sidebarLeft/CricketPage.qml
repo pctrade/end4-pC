@@ -1,0 +1,105 @@
+import QtQuick
+import QtQuick.Layouts
+import qs.services
+import qs.modules.common
+import qs.modules.common.widgets
+
+Item {
+    id: root
+    property string stateFilter: ""
+    property string categoryFilter: ""
+    property string formatFilter: ""
+    property string seriesFilter: ""
+    readonly property var filteredMatches: Cricket.matches.filter(match =>
+        (!root.stateFilter || match.state === root.stateFilter)
+        && (!root.categoryFilter || match.category === root.categoryFilter)
+        && (!root.formatFilter || match.format === root.formatFilter))
+    readonly property var visibleMatches: root.filteredMatches
+        .filter(match => !root.seriesFilter || match.series.id === root.seriesFilter)
+        .sort((a, b) => {
+            const rank = { "in": 0, "pre": 1, "unknown": 2, "post": 3 };
+            return rank[a.state] - rank[b.state] || (a.state === "post" ? -1 : 1) * (new Date(a.date) - new Date(b.date));
+        })
+    readonly property int minutesAgo: Math.max(0, Math.floor((DateTime.clock.date.getTime() - Cricket.generatedAt) / 60000))
+    readonly property string updatedText: Cricket.loading ? Translation.tr("Updating…")
+        : Cricket.generatedAt <= 0 ? Translation.tr("Worldwide cricket")
+        : root.minutesAgo < 1 ? Translation.tr("Updated just now") : Translation.tr("Updated %1 min ago").arg(root.minutesAgo)
+
+    Component.onCompleted: Cricket.ensureFresh()
+    onVisibleChanged: if (visible) Cricket.ensureFresh()
+
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.margins: 12
+        spacing: 12
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 12
+            MaterialShapeWrappedMaterialSymbol {
+                shape: MaterialShape.Shape.Cookie9Sided
+                text: "sports_cricket"
+                iconSize: 24
+                fill: 1
+                padding: 10
+                color: Appearance.colors.colPrimaryContainer
+                colSymbol: Appearance.colors.colOnPrimaryContainer
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 0
+                StyledText {
+                    text: Translation.tr("Cricket")
+                    font.pixelSize: Appearance.font.pixelSize.title
+                    font.family: Appearance.font.family.title
+                    color: Appearance.colors.colOnLayer1
+                }
+                StyledText {
+                    Layout.fillWidth: true
+                    text: root.updatedText
+                    color: Appearance.colors.colSubtext
+                    font.pixelSize: Appearance.font.pixelSize.smaller
+                    elide: Text.ElideRight
+                }
+            }
+            RippleButton {
+                implicitWidth: 44
+                implicitHeight: 44
+                buttonRadius: 22
+                enabled: !Cricket.loading
+                colBackground: Appearance.colors.colSecondaryContainer
+                colBackgroundHover: Appearance.colors.colSecondaryContainerHover
+                Accessible.name: Translation.tr("Refresh cricket scores")
+                onClicked: Cricket.refresh(true)
+                contentItem: MaterialSymbol {
+                    text: "refresh"
+                    iconSize: 22
+                    horizontalAlignment: Text.AlignHCenter
+                    color: Appearance.colors.colOnSecondaryContainer
+                }
+                StyledToolTip { text: Translation.tr("Refresh cricket scores") }
+            }
+        }
+        ListView {
+            id: list
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+            spacing: 10
+            boundsBehavior: Flickable.StopAtBounds
+            model: root.visibleMatches
+            delegate: CricketMatchCard {
+                required property var modelData
+                required property int index
+                width: list.width
+                match: modelData
+                featured: index === 0
+            }
+        }
+        StyledText {
+            Layout.fillWidth: true
+            text: Translation.tr("Worldwide coverage via Cricbuzz")
+            font.pixelSize: Appearance.font.pixelSize.smaller
+            color: Appearance.colors.colSubtext
+        }
+    }
+}
