@@ -384,6 +384,12 @@ ContentPage {
                             onCheckedChanged: { Config.options.sidebar.football.enable = checked }
                         }
                     }
+                    ConfigSwitch {
+                        buttonIcon: "sports_cricket"
+                        text: Translation.tr("Cricket")
+                        checked: Config.options.sidebar.cricket.enable
+                        onCheckedChanged: { Config.options.sidebar.cricket.enable = checked }
+                    }
                 }
             }
         }

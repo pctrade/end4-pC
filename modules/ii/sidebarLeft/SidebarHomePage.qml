@@ -15,10 +15,17 @@ Item {
     property bool active: true
     signal pageRequested(string key)
 
-    readonly property var liveMatches: Football.matches.filter(match => Football.isLiveish(match))
+    readonly property var sportsMatches: [
+        ...(Config.options.sidebar.cricket.enable ? Cricket.matches : []),
+        ...(Config.options.sidebar.football.enable ? Football.matches : [])
+    ]
+    readonly property var liveMatches: [
+        ...(Config.options.sidebar.cricket.enable ? Cricket.liveMatches : []),
+        ...(Config.options.sidebar.football.enable ? Football.matches.filter(match => match.state === "in") : [])
+    ]
     readonly property var nextMatch: {
-        const now = Date.now();
-        const upcoming = Football.matches
+        const now = DateTime.clock.date.getTime();
+        const upcoming = root.sportsMatches
             .filter(match => match.state === "pre" && new Date(match.date).getTime() > now)
             .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
         return upcoming.length > 0 ? upcoming[0] : null;
@@ -49,7 +56,8 @@ Item {
         case "sports":
             if (root.liveMatches.length > 0) return Translation.tr("%1 live now").arg(root.liveMatches.length);
             if (root.nextMatch) return `${root.nextMatch.home.name} – ${root.nextMatch.away.name} · ${Qt.formatDateTime(new Date(root.nextMatch.date), "ddd HH:mm")}`;
-            return Translation.tr("No matches");
+            if (Cricket.loading) return Translation.tr("Updating scores…");
+            return [Config.options.sidebar.cricket.enable ? Translation.tr("Cricket") : "", Config.options.sidebar.football.enable ? Translation.tr("Football") : ""].filter(Boolean).join(" · ");
         case "anime":
             return Translation.tr("Browse images");
         default:
