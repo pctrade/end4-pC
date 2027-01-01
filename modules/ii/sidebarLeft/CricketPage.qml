@@ -149,6 +149,21 @@ Item {
             options: root.seriesOptions
             onChosen: key => root.seriesFilter = key
         }
+        Rectangle {
+            Layout.fillWidth: true
+            visible: Cricket.matches.length > 0 && (Cricket.failed || Cricket.partial || Cricket.stale)
+            implicitHeight: notice.implicitHeight + 20
+            radius: Appearance.rounding.small
+            color: Appearance.colors.colSecondaryContainer
+            StyledText {
+                id: notice
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 10 }
+                text: Translation.tr("Some scores may be out of date. Refresh to try again.")
+                wrapMode: Text.Wrap
+                font.pixelSize: Appearance.font.pixelSize.smaller
+                color: Appearance.colors.colOnSecondaryContainer
+            }
+        }
         ListView {
             id: list
             Layout.fillWidth: true
@@ -163,6 +178,44 @@ Item {
                 width: list.width
                 match: modelData
                 featured: index === 0
+            }
+            ColumnLayout {
+                anchors.centerIn: parent
+                width: Math.max(0, parent.width - 24)
+                visible: list.count === 0
+                spacing: 12
+                MaterialLoadingIndicator {
+                    Layout.alignment: Qt.AlignHCenter
+                    visible: Cricket.loading
+                    loading: Cricket.loading
+                }
+                MaterialSymbol {
+                    Layout.alignment: Qt.AlignHCenter
+                    visible: !Cricket.loading
+                    text: Cricket.failed ? "cloud_off" : "sports_cricket"
+                    iconSize: 40
+                    color: Appearance.colors.colSubtext
+                }
+                StyledText {
+                    Layout.fillWidth: true
+                    text: Cricket.loading ? Translation.tr("Loading cricket matches…")
+                        : Cricket.failed && Cricket.matches.length === 0 ? Translation.tr("Could not load cricket. Check your connection and try again.")
+                        : Cricket.matches.length === 0 ? Translation.tr("No matches in the current feed. Try refreshing later.")
+                        : root.stateFilter === "in" && !root.categoryFilter && !root.formatFilter ? Translation.tr("No live matches right now. Check upcoming matches or results.")
+                        : Translation.tr("No matches with these filters. Clear filters to see all cricket.")
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
+                    color: Appearance.colors.colSubtext
+                }
+                SportsFilterChip {
+                    Layout.alignment: Qt.AlignHCenter
+                    visible: !Cricket.loading
+                    label: Cricket.matches.length === 0 ? Translation.tr("Try again") : Translation.tr("Clear filters")
+                    onClicked: {
+                        if (Cricket.matches.length === 0) Cricket.refresh(true);
+                        else { root.stateFilter = ""; root.categoryFilter = ""; root.formatFilter = ""; root.seriesFilter = ""; }
+                    }
+                }
             }
         }
         StyledText {
