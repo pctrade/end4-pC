@@ -897,6 +897,10 @@ Singleton {
                 property bool keepRightSidebarLoaded: true
                 property string leftLastPage: "home"
                 property bool leftRememberPage: true
+                property string sportsLastSport: "cricket"
+                property JsonObject cricket: JsonObject {
+                    property bool enable: true
+                }
                 property JsonObject translator: JsonObject {
                     property bool enable: false
                     property int delay: 300 // Delay before sending request. Reduces (potential) rate limits and lag.
