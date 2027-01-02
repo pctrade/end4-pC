@@ -89,5 +89,95 @@ Rectangle {
             text: Translation.tr("Loading team statistics…")
             color: root.foreground
         }
+        Repeater {
+            model: !root.predictionOnly && root.insights ? ["home", "away"] : []
+            delegate: ColumnLayout {
+                id: teamForm
+                required property string modelData
+                readonly property var team: root.match[modelData]
+                readonly property var summary: root.insights[modelData]
+                Layout.fillWidth: true
+                spacing: 8
+                RowLayout {
+                    Layout.fillWidth: true
+                    SportsTeamBadge { team: teamForm.team }
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: teamForm.team.name
+                        wrapMode: Text.Wrap
+                        font.weight: Font.Medium
+                        color: root.foreground
+                    }
+                    StyledText {
+                        text: teamForm.summary.wins + "W " + teamForm.summary.losses + "L " + teamForm.summary.draws + "D"
+                        font.pixelSize: Appearance.font.pixelSize.smaller
+                        color: root.foreground
+                    }
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    implicitHeight: childrenRect.height
+                    spacing: 4
+                    Repeater {
+                        model: teamForm.summary.games
+                        delegate: Rectangle {
+                            required property var modelData
+                            width: 24
+                            height: 24
+                            radius: 8
+                            color: modelData.result === "W" ? Appearance.colors.colPrimary : Appearance.colors.colSecondaryContainer
+                            StyledText {
+                                anchors.centerIn: parent
+                                text: modelData.result
+                                font.pixelSize: Appearance.font.pixelSize.smaller
+                                color: modelData.result === "W" ? Appearance.colors.colOnPrimary : Appearance.colors.colOnSecondaryContainer
+                            }
+                        }
+                    }
+                }
+                StyledText {
+                    Layout.fillWidth: true
+                    visible: teamForm.summary.games.length === 0
+                    text: Translation.tr("No recent results available for this format")
+                    color: Appearance.colors.colSubtext
+                    wrapMode: Text.Wrap
+                }
+                Repeater {
+                    model: teamForm.summary.games.slice(0, 5)
+                    delegate: StyledText {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        text: modelData.result + " · " + modelData.opponent + " · " + modelData.score + "\n" + modelData.status
+                        textFormat: Text.PlainText
+                        font.pixelSize: Appearance.font.pixelSize.smaller
+                        color: Appearance.colors.colSubtext
+                        wrapMode: Text.Wrap
+                    }
+                }
+            }
+        }
+        RowLayout {
+            visible: !root.predictionOnly && root.insights !== null
+            Layout.fillWidth: true
+            StyledText { text: root.match.home.abbr; color: root.foreground }
+            Item { Layout.fillWidth: true }
+            StyledText { text: root.match.away.abbr; color: root.foreground }
+        }
+        Repeater {
+            model: !root.predictionOnly && root.insights ? [
+                { key: "avgRuns", label: Translation.tr("Average innings runs") },
+                { key: "avgWickets", label: Translation.tr("Average wickets lost") },
+                { key: "avgTaken", label: Translation.tr("Average wickets taken") },
+                { key: "runRate", label: Translation.tr("Run rate") }
+            ] : []
+            delegate: RowLayout {
+                required property var modelData
+                Layout.fillWidth: true
+                spacing: 8
+                StyledText { Layout.preferredWidth: 44; text: String(root.insights.home[modelData.key] ?? "-"); color: root.foreground; horizontalAlignment: Text.AlignHCenter }
+                StyledText { Layout.fillWidth: true; text: modelData.label; color: Appearance.colors.colSubtext; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter }
+                StyledText { Layout.preferredWidth: 44; text: String(root.insights.away[modelData.key] ?? "-"); color: root.foreground; horizontalAlignment: Text.AlignHCenter }
+            }
+        }
     }
 }
