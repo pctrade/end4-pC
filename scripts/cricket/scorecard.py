@@ -48,7 +48,7 @@ def parse_scorecard(html, match_id):
     raise ValueError("match scorecard is not available")
 
 
-def fetch_scorecard(match_id):
+def fetch_scorecard(match_id, force=False):
     if not match_id.isdigit():
         raise ValueError("invalid match id")
     path = CACHE / f"scorecard_{match_id}.json"
@@ -57,7 +57,7 @@ def fetch_scorecard(match_id):
         cached = json.loads(path.read_text())
         if cached.get("id") != match_id or "home" not in cached or not isinstance(cached.get("fetched"), (int, float)):
             cached = None
-        if cached and 0 <= time.time() - cached["fetched"] < 60:
+        if cached and not force and 0 <= time.time() - cached["fetched"] < 60:
             return {**cached, "stale": False}
     except (OSError, ValueError, AttributeError):
         cached = None
@@ -77,7 +77,7 @@ def fetch_scorecard(match_id):
 if __name__ == "__main__":
     try:
         from insights import load_histories, match_insights
-        result = fetch_scorecard(sys.argv[1])
+        result = fetch_scorecard(sys.argv[1], "--force" in sys.argv)
         histories = load_histories([result[side]["id"] for side in ("home", "away")])
         result["insights"] = match_insights(result, histories)
         json.dump(result, sys.stdout, ensure_ascii=False)

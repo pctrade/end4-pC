@@ -7,22 +7,25 @@ import qs.modules.common.widgets
 Rectangle {
     id: root
     required property var match
+    property var insights: match.insights ?? null
+    property bool interactive: true
+    readonly property var prediction: root.insights?.prediction ?? null
     signal openRequested()
     readonly property bool live: match.state === "in" && !Cricket.stale && !Cricket.failed
     implicitHeight: contents.implicitHeight + 28
     radius: Appearance.rounding.normal
     color: cardHover.hovered ? Appearance.colors.colLayer2Hover : Appearance.colors.colLayer2
-    activeFocusOnTab: true
+    activeFocusOnTab: root.interactive
     border.width: activeFocus ? 1 : 0
     border.color: Appearance.colors.colPrimary
     Accessible.name: match.home.name + ", " + match.home.score + ", " + match.away.name + ", " + match.away.score + ". " + match.status
-    Accessible.role: Accessible.Button
+    Accessible.role: root.interactive ? Accessible.Button : Accessible.StaticText
     Accessible.description: Translation.tr("Open scorecard")
     Accessible.onPressAction: root.openRequested()
     Keys.onReturnPressed: root.openRequested()
     Keys.onSpacePressed: root.openRequested()
-    HoverHandler { id: cardHover; cursorShape: Qt.PointingHandCursor }
-    TapHandler { onTapped: root.openRequested() }
+    HoverHandler { id: cardHover; enabled: root.interactive; cursorShape: Qt.PointingHandCursor }
+    TapHandler { enabled: root.interactive; onTapped: root.openRequested() }
 
     ColumnLayout {
         id: contents
@@ -132,6 +135,43 @@ Rectangle {
                     }
                 }
             }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            visible: root.prediction !== null && root.match.state !== "post"
+            spacing: 3
+            Repeater {
+                model: root.prediction ? [
+                    { name: root.match.home.abbr, value: root.prediction.home, bg: Appearance.colors.colPrimary, fg: Appearance.colors.colOnPrimary },
+                    ...(root.prediction.draw > 0 ? [{ name: Translation.tr("Draw"), value: root.prediction.draw, bg: Appearance.colors.colSurfaceContainerHighest, fg: Appearance.colors.colOnLayer2 }] : []),
+                    { name: root.match.away.abbr, value: root.prediction.away, bg: Appearance.colors.colTertiary, fg: Appearance.colors.colOnTertiary }
+                ] : []
+                delegate: Rectangle {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: Math.max(0.18, modelData.value) * 100
+                    implicitHeight: 28
+                    radius: 10
+                    color: modelData.bg
+                    StyledText {
+                        anchors.centerIn: parent
+                        text: modelData.name + " · " + Math.round(modelData.value * 100) + "%"
+                        font.pixelSize: Appearance.font.pixelSize.smaller
+                        font.weight: Font.Medium
+                        color: modelData.fg
+                    }
+                }
+            }
+        }
+        StyledText {
+            Layout.fillWidth: true
+            visible: root.match.state !== "post" && root.insights !== null
+            text: !root.prediction ? Translation.tr("Not enough recent form for a prediction")
+                : root.prediction.limited ? Translation.tr("Pre-match form estimate · Limited data") : Translation.tr("Pre-match form estimate")
+            font.pixelSize: Appearance.font.pixelSize.smallest
+            color: Appearance.colors.colSubtext
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.Wrap
         }
         StyledText {
             Layout.fillWidth: true

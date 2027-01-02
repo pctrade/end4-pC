@@ -26,16 +26,16 @@ Singleton {
     property string detailFailedId: ""
     readonly property bool detailLoading: detailProc.running
 
-    function loadScorecard(matchId) {
+    function loadScorecard(matchId, force) {
         const cached = root.scorecards[matchId];
-        if (cached && Date.now() / 1000 - cached.fetched < 60 && !cached.stale) return;
+        if (!force && cached && Date.now() / 1000 - cached.fetched < 60 && !cached.stale) return;
         if (detailProc.running) {
             root.detailQueued = matchId;
             return;
         }
         root.detailMatchId = matchId;
         root.detailFailedId = "";
-        detailProc.command = ["python3", "-B", root.scriptPath.replace(/cricket\.py$/, "scorecard.py"), matchId];
+        detailProc.command = ["python3", "-B", root.scriptPath.replace(/cricket\.py$/, "scorecard.py"), matchId, ...(force ? ["--force"] : [])];
         detailProc.running = true;
     }
 

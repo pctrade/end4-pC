@@ -47,10 +47,11 @@ Rectangle {
                 implicitWidth: 40
                 implicitHeight: 40
                 buttonRadius: 20
-                Accessible.name: Translation.tr("Open scorecard on Cricbuzz")
-                onClicked: Qt.openUrlExternally(root.match.url)
-                contentItem: MaterialSymbol { text: "open_in_new"; iconSize: 20; horizontalAlignment: Text.AlignHCenter; color: Appearance.colors.colSubtext }
-                StyledToolTip { text: Translation.tr("Open scorecard on Cricbuzz") }
+                enabled: !Cricket.detailLoading
+                Accessible.name: Translation.tr("Refresh scorecard")
+                onClicked: Cricket.loadScorecard(root.match.id, true)
+                contentItem: MaterialSymbol { text: "refresh"; iconSize: 20; horizontalAlignment: Text.AlignHCenter; color: Appearance.colors.colSubtext }
+                StyledToolTip { text: Translation.tr("Refresh scorecard") }
             }
         }
         Flickable {
@@ -76,7 +77,8 @@ Rectangle {
                 CricketMatchCard {
                     Layout.fillWidth: true
                     match: root.match
-                    onOpenRequested: Qt.openUrlExternally(root.match.url)
+                    insights: root.scorecard?.insights ?? root.match.insights ?? null
+                    interactive: false
                 }
                 StyledText {
                     Layout.fillWidth: true
