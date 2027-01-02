@@ -143,7 +143,7 @@ Rectangle {
                     wrapMode: Text.Wrap
                 }
                 Repeater {
-                    model: teamForm.summary.games.slice(0, 5)
+                    model: teamForm.summary.games
                     delegate: StyledText {
                         required property var modelData
                         Layout.fillWidth: true

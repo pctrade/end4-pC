@@ -10,12 +10,14 @@ Rectangle {
     required property var match
     signal closed()
     property int selectedInnings: 0
+    property string section: root.match.state === "pre" ? "prediction" : "scorecard"
     readonly property var scorecard: Cricket.scorecards[root.match.id] ?? null
     readonly property var innings: root.scorecard?.innings[root.selectedInnings] ?? null
     color: Appearance.colors.colLayer1Base
     focus: true
     Keys.onEscapePressed: root.closed()
     Component.onCompleted: Cricket.loadScorecard(root.match.id)
+    onSectionChanged: flick.contentY = 0
     Timer {
         interval: 60000
         repeat: true
@@ -39,7 +41,7 @@ Rectangle {
             }
             StyledText {
                 Layout.fillWidth: true
-                text: Translation.tr("Scorecard")
+                text: Translation.tr("Match details")
                 font.pixelSize: Appearance.font.pixelSize.larger
                 color: Appearance.colors.colOnLayer1
             }
@@ -52,6 +54,25 @@ Rectangle {
                 onClicked: Cricket.loadScorecard(root.match.id, true)
                 contentItem: MaterialSymbol { text: "refresh"; iconSize: 20; horizontalAlignment: Text.AlignHCenter; color: Appearance.colors.colSubtext }
                 StyledToolTip { text: Translation.tr("Refresh scorecard") }
+            }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+            Repeater {
+                model: [
+                    { id: "scorecard", label: Translation.tr("Scorecard") },
+                    { id: "stats", label: Translation.tr("Stats") },
+                    { id: "prediction", label: Translation.tr("Prediction") }
+                ]
+                delegate: SportsFilterChip {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    label: modelData.label
+                    toggled: root.section === modelData.id
+                    onClicked: root.section = modelData.id
+                }
             }
         }
         Flickable {
@@ -86,6 +107,13 @@ Rectangle {
                     wrapMode: Text.Wrap
                     color: Appearance.colors.colSubtext
                 }
+                CricketInsights {
+                    Layout.fillWidth: true
+                    visible: root.section !== "scorecard"
+                    match: root.match
+                    insights: root.scorecard?.insights ?? root.match.insights ?? null
+                    predictionOnly: root.section === "prediction"
+                }
                 MaterialLoadingIndicator {
                     Layout.alignment: Qt.AlignHCenter
                     visible: Cricket.detailLoading && !root.scorecard
@@ -106,28 +134,28 @@ Rectangle {
                 }
                 StyledText {
                     Layout.fillWidth: true
-                    visible: !!root.scorecard?.tossWinner
+                    visible: root.section === "scorecard" && !!root.scorecard?.tossWinner
                     text: root.scorecard ? Translation.tr("Toss: %1, %2").arg(root.scorecard.tossWinner).arg(root.scorecard.tossDecision) : ""
                     color: Appearance.colors.colOnLayer1
                     wrapMode: Text.Wrap
                 }
                 StyledText {
                     Layout.fillWidth: true
-                    visible: (root.scorecard?.playersOfTheMatch.length ?? 0) > 0
+                    visible: root.section === "scorecard" && (root.scorecard?.playersOfTheMatch.length ?? 0) > 0
                     text: Translation.tr("Player of the match: %1").arg(root.scorecard?.playersOfTheMatch.join(", ") ?? "")
                     color: Appearance.colors.colOnLayer1
                     wrapMode: Text.Wrap
                 }
                 StyledText {
                     Layout.fillWidth: true
-                    visible: root.scorecard !== null && root.scorecard.innings.length === 0
+                    visible: root.section === "scorecard" && root.scorecard !== null && root.scorecard.innings.length === 0
                     text: Translation.tr("Batting and bowling figures will appear when the scorecard is available.")
                     color: Appearance.colors.colSubtext
                     wrapMode: Text.Wrap
                 }
                 Flickable {
                     Layout.fillWidth: true
-                    visible: (root.scorecard?.innings.length ?? 0) > 1
+                    visible: root.section === "scorecard" && (root.scorecard?.innings.length ?? 0) > 1
                     implicitHeight: 36
                     contentWidth: inningTabs.implicitWidth
                     contentHeight: 36
@@ -150,7 +178,7 @@ Rectangle {
                 }
                 Rectangle {
                     Layout.fillWidth: true
-                    visible: root.innings !== null
+                    visible: root.section === "scorecard" && root.innings !== null
                     implicitHeight: totals.implicitHeight + 28
                     radius: Appearance.rounding.large
                     color: Appearance.colors.colPrimaryContainer
@@ -181,12 +209,12 @@ Rectangle {
                 }
                 CricketScoreTable {
                     Layout.fillWidth: true
-                    visible: root.innings !== null
+                    visible: root.section === "scorecard" && root.innings !== null
                     players: root.innings?.batters ?? []
                 }
                 CricketScoreTable {
                     Layout.fillWidth: true
-                    visible: root.innings !== null
+                    visible: root.section === "scorecard" && root.innings !== null
                     bowling: true
                     players: root.innings?.bowlers ?? []
                 }
