@@ -10,17 +10,42 @@ Item {
     property string categoryFilter: ""
     property string formatFilter: ""
     property string seriesFilter: ""
+    property string dayFilter: ""
+    property bool moreFilters: false
     property var detailMatch: null
+    readonly property string todayKey: Qt.formatDateTime(DateTime.clock.date, "yyyy-MM-dd")
     readonly property var filteredMatches: Cricket.matches.filter(match =>
         (!root.stateFilter || match.state === root.stateFilter)
         && (!root.categoryFilter || match.category === root.categoryFilter)
-        && (!root.formatFilter || match.format === root.formatFilter))
+        && (!root.formatFilter || match.format === root.formatFilter)
+        && (!root.dayFilter || root.matchOnDay(match, root.dayFilter)))
     readonly property var visibleMatches: root.filteredMatches
         .filter(match => !root.seriesFilter || match.series.id === root.seriesFilter)
         .sort((a, b) => {
             const rank = { "in": 0, "pre": 1, "unknown": 2, "post": 3 };
             return rank[a.state] - rank[b.state] || (a.state === "post" ? -1 : 1) * (new Date(a.date) - new Date(b.date));
         })
+    readonly property var groupedMatches: {
+        const groups = new Map();
+        root.visibleMatches.forEach(match => {
+            if (!groups.has(match.series.id)) groups.set(match.series.id, []);
+            groups.get(match.series.id).push(match);
+        });
+        return Array.from(groups.values()).flat();
+    }
+    readonly property var featuredMatch: root.visibleMatches.find(match => match.state === "pre" && match.insights?.prediction) ?? null
+    readonly property var dayOptions: {
+        const keys = Array.from(new Set(Cricket.matches.map(match => Qt.formatDateTime(new Date(match.date), "yyyy-MM-dd"))));
+        if (Cricket.matches.some(match => match.state === "in") && !keys.includes(root.todayKey)) keys.push(root.todayKey);
+        keys.sort((a, b) => (a < root.todayKey) !== (b < root.todayKey) ? (a < root.todayKey ? 1 : -1) : (a < root.todayKey ? b.localeCompare(a) : a.localeCompare(b)));
+        const tomorrow = new Date(DateTime.clock.date);
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        return [{ id: "", label: Translation.tr("All days") }, ...keys.map(key => ({
+            id: key,
+            label: key === root.todayKey ? Translation.tr("Today") : key === Qt.formatDateTime(tomorrow, "yyyy-MM-dd") ? Translation.tr("Tomorrow") : Qt.formatDateTime(new Date(key + "T12:00:00"), "ddd d MMM"),
+            badge: String(Cricket.matches.filter(match => root.matchOnDay(match, key)).length)
+        }))];
+    }
     readonly property int minutesAgo: Math.max(0, Math.floor((DateTime.clock.date.getTime() - Cricket.generatedAt) / 60000))
     readonly property string updatedText: Cricket.loading ? Translation.tr("Updating…")
         : Cricket.generatedAt <= 0 ? Translation.tr("Worldwide cricket")
@@ -35,11 +60,15 @@ Item {
         return [{ id: "", label: label }, ...Array.from(new Set(Cricket.matches.map(match => match[key]).filter(Boolean)))
             .sort().map(value => ({ id: value, label: Translation.tr(value) }))];
     }
+    function matchOnDay(match, key) {
+        return Qt.formatDateTime(new Date(match.date), "yyyy-MM-dd") === key || (match.state === "in" && key === root.todayKey);
+    }
 
     onStateFilterChanged: { root.seriesFilter = ""; list.positionViewAtBeginning(); }
     onCategoryFilterChanged: { root.seriesFilter = ""; list.positionViewAtBeginning(); }
     onFormatFilterChanged: { root.seriesFilter = ""; list.positionViewAtBeginning(); }
     onSeriesFilterChanged: list.positionViewAtBeginning()
+    onDayFilterChanged: { root.seriesFilter = ""; list.positionViewAtBeginning(); }
     onSeriesOptionsChanged: if (!root.seriesOptions.some(option => option.id === root.seriesFilter)) root.seriesFilter = ""
 
     component FilterRow: Flickable {
@@ -107,6 +136,16 @@ Item {
                 }
             }
             RippleButton {
+                implicitWidth: 36
+                implicitHeight: 36
+                buttonRadius: 18
+                toggled: root.moreFilters
+                Accessible.name: Translation.tr("Filter cricket competitions and formats")
+                onClicked: root.moreFilters = !root.moreFilters
+                contentItem: MaterialSymbol { text: "filter_alt"; iconSize: 20; horizontalAlignment: Text.AlignHCenter; color: root.moreFilters ? Appearance.colors.colOnPrimary : Appearance.colors.colSubtext }
+                StyledToolTip { text: Translation.tr("Filter cricket competitions and formats") }
+            }
+            RippleButton {
                 implicitWidth: 44
                 implicitHeight: 44
                 buttonRadius: 22
@@ -135,11 +174,18 @@ Item {
             onChosen: key => root.stateFilter = key
         }
         FilterRow {
+            selected: root.dayFilter
+            options: root.dayOptions
+            onChosen: key => root.dayFilter = key
+        }
+        FilterRow {
+            visible: root.moreFilters || root.categoryFilter !== ""
             selected: root.categoryFilter
             options: root.optionsFor("category", Translation.tr("All cricket"))
             onChosen: key => root.categoryFilter = key
         }
         FilterRow {
+            visible: root.moreFilters || root.formatFilter !== ""
             selected: root.formatFilter
             options: root.optionsFor("format", Translation.tr("All formats"))
             onChosen: key => root.formatFilter = key
@@ -172,13 +218,37 @@ Item {
             clip: true
             spacing: 10
             boundsBehavior: Flickable.StopAtBounds
-            model: root.visibleMatches
-            delegate: CricketMatchCard {
+            model: root.groupedMatches
+            header: Loader {
+                width: list.width
+                active: root.featuredMatch !== null
+                height: active ? (item?.implicitHeight ?? 0) + 14 : 0
+                sourceComponent: CricketInsights {
+                    match: root.featuredMatch
+                    insights: root.featuredMatch?.insights ?? null
+                    predictionOnly: true
+                }
+            }
+            delegate: ColumnLayout {
+                id: matchGroup
                 required property var modelData
                 required property int index
                 width: list.width
-                match: modelData
-                onOpenRequested: root.detailMatch = modelData
+                spacing: 8
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.topMargin: 4
+                    visible: matchGroup.index === 0 || root.groupedMatches[matchGroup.index - 1]?.series.id !== matchGroup.modelData.series.id
+                    spacing: 8
+                    Rectangle { implicitWidth: 8; implicitHeight: 8; radius: 4; color: Appearance.colors.colPrimary }
+                    StyledText { Layout.fillWidth: true; text: matchGroup.modelData.series.name; font.pixelSize: Appearance.font.pixelSize.normal; font.weight: Font.DemiBold; color: Appearance.colors.colOnLayer1; wrapMode: Text.Wrap }
+                    StyledText { text: String(root.groupedMatches.filter(match => match.series.id === matchGroup.modelData.series.id).length); font.pixelSize: Appearance.font.pixelSize.smaller; color: Appearance.colors.colSubtext }
+                }
+                CricketMatchCard {
+                    Layout.fillWidth: true
+                    match: matchGroup.modelData
+                    onOpenRequested: root.detailMatch = matchGroup.modelData
+                }
             }
             ColumnLayout {
                 anchors.centerIn: parent
@@ -214,7 +284,7 @@ Item {
                     label: Cricket.matches.length === 0 ? Translation.tr("Try again") : Translation.tr("Clear filters")
                     onClicked: {
                         if (Cricket.matches.length === 0) Cricket.refresh(true);
-                        else { root.stateFilter = ""; root.categoryFilter = ""; root.formatFilter = ""; root.seriesFilter = ""; }
+                        else { root.stateFilter = ""; root.categoryFilter = ""; root.formatFilter = ""; root.seriesFilter = ""; root.dayFilter = ""; }
                     }
                 }
             }
@@ -230,7 +300,7 @@ Item {
         anchors.fill: parent
         active: root.detailMatch !== null
         sourceComponent: CricketDetailPage {
-            match: root.detailMatch
+            match: Cricket.matches.find(match => match.id === root.detailMatch?.id) ?? root.detailMatch
             onClosed: root.detailMatch = null
         }
         onLoaded: item.forceActiveFocus()
