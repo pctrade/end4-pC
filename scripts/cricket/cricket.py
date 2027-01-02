@@ -64,6 +64,13 @@ def collect(force=False):
     for data, _ in pages.values():
         for match in (data or {}).get("matches", []):
             matches[match["id"]] = match
+    from insights import load_histories, match_insights
+    horizon = dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=2)
+    active = [match for match in matches.values() if match["state"] in ("pre", "in")
+              and dt.datetime.fromisoformat(match["date"]) <= horizon]
+    histories = load_histories([match[side]["id"] for match in active for side in ("home", "away")])
+    for match in active:
+        match["insights"] = match_insights(match, histories)
     live = pages["live"][0]
     fetched = live["fetched"] if live else min(data["fetched"] for data, _ in pages.values() if data)
     result = {

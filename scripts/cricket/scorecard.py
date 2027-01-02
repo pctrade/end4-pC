@@ -1,5 +1,6 @@
 """fetch the public match scorecard, including every available innings."""
 import json
+import datetime as dt
 import sys
 import time
 from urllib.request import Request, urlopen
@@ -36,6 +37,10 @@ def parse_scorecard(html, match_id):
         venue = header.get("venue") or {}
         return {
             "id": match_id, "innings": innings, "status": header.get("status", ""),
+            "date": dt.datetime.fromtimestamp(header["matchStartTimestamp"] / 1000, dt.timezone.utc).isoformat(),
+            "format": header.get("matchFormat", ""),
+            "home": {"id": str(header.get("team1", {}).get("id", "")), "name": header.get("team1", {}).get("name", "")},
+            "away": {"id": str(header.get("team2", {}).get("id", "")), "name": header.get("team2", {}).get("name", "")},
             "tossWinner": toss.get("tossWinnerName", ""), "tossDecision": toss.get("decision", ""),
             "venue": ", ".join(filter(None, [venue.get("name"), venue.get("city"), venue.get("country")])),
             "playersOfTheMatch": [player.get("name", "") for player in header.get("playersOfTheMatch", [])],
@@ -50,7 +55,7 @@ def fetch_scorecard(match_id):
     cached = None
     try:
         cached = json.loads(path.read_text())
-        if cached.get("id") != match_id or not isinstance(cached.get("fetched"), (int, float)):
+        if cached.get("id") != match_id or "home" not in cached or not isinstance(cached.get("fetched"), (int, float)):
             cached = None
         if cached and 0 <= time.time() - cached["fetched"] < 60:
             return {**cached, "stale": False}
@@ -71,7 +76,11 @@ def fetch_scorecard(match_id):
 
 if __name__ == "__main__":
     try:
-        json.dump(fetch_scorecard(sys.argv[1]), sys.stdout, ensure_ascii=False)
+        from insights import load_histories, match_insights
+        result = fetch_scorecard(sys.argv[1])
+        histories = load_histories([result[side]["id"] for side in ("home", "away")])
+        result["insights"] = match_insights(result, histories)
+        json.dump(result, sys.stdout, ensure_ascii=False)
     except Exception as error:
         print(str(error), file=sys.stderr)
         sys.exit(1)

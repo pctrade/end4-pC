@@ -8,6 +8,8 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts/cricket"))
 import cricket
+from form import outcome, summarize
+from insights import prediction
 from scoreboard import groups_from_html, normalize, overs_text
 
 
@@ -84,6 +86,7 @@ class CacheTests(unittest.TestCase):
         new = {"fetched": 200, "matches": normalize([group()])}
         pages = {"recent": (None, True), "upcoming": (old, False), "live": (new, False)}
         with patch.object(cricket, "load_page", side_effect=lambda name, force: pages[name]), \
+                patch("insights.load_histories", return_value={}), \
                 patch.object(cricket, "save"):
             result = cricket.collect()
         self.assertTrue(result["partial"])
@@ -96,6 +99,40 @@ class CacheTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 cricket.collect()
             save.assert_not_called()
+
+
+class InsightTests(unittest.TestCase):
+    def test_estimates_are_symmetric_and_sum_to_one(self):
+        strong = {"wins": 7, "losses": 3, "draws": 0, "games": []}
+        weak = {"wins": 3, "losses": 7, "draws": 0, "games": []}
+        first, reverse = prediction(strong, weak, "T20"), prediction(weak, strong, "T20")
+        self.assertGreater(first["home"], first["away"])
+        self.assertAlmostEqual(first["home"], reverse["away"])
+        self.assertAlmostEqual(first["home"] + first["away"] + first["draw"], 1)
+
+    def test_small_samples_are_labelled_and_missing_data_has_no_prediction(self):
+        small = {"wins": 1, "losses": 1, "draws": 0, "games": []}
+        self.assertTrue(prediction(small, small, "T20")["limited"])
+        self.assertIsNone(prediction({**small, "losses": 0}, small, "T20"))
+
+    def test_test_predictions_include_draws(self):
+        data = {"wins": 1, "losses": 1, "draws": 1,
+                "games": [{"id": "1", "result": "D"}, {"id": "2", "result": "W"}, {"id": "3", "result": "L"}]}
+        estimate = prediction(data, data, "TEST")
+        self.assertGreater(estimate["draw"], 0)
+        self.assertAlmostEqual(sum(estimate[k] for k in ("home", "away", "draw")), 1)
+
+    def test_form_excludes_the_match_itself_and_other_formats(self):
+        match = normalize([group(state="Complete")])[0]
+        match["status"] = "New Zealand won by 10 runs"
+        self.assertEqual(outcome(match, "7"), "W")
+        self.assertEqual(outcome(match, "8"), "L")
+        self.assertEqual(summarize([match], "7", "TEST", match["date"])["games"], [])
+        self.assertEqual(summarize([match], "7", "T20", "2028-01-01")["games"], [])
+        summary = summarize([match], "7", "TEST", "2028-01-01")
+        self.assertEqual(summary["wins"], 1)
+        self.assertEqual(summary["avgRuns"], 211.5)
+        self.assertEqual(summary["runRate"], round(423 * 6 / (90 * 6 + 34 * 6 + 2), 2))
 
 
 if __name__ == "__main__":

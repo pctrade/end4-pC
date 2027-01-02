@@ -1,5 +1,4 @@
 """fetch recent team results and calculate format-specific form summaries."""
-import datetime as dt
 import json
 import time
 from urllib.request import Request, urlopen
