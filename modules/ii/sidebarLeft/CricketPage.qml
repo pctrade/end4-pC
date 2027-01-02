@@ -31,7 +31,7 @@ Item {
             if (!groups.has(match.series.id)) groups.set(match.series.id, []);
             groups.get(match.series.id).push(match);
         });
-        return Array.from(groups.values()).flat();
+        return Array.from(groups.values()).reduce((matches, group) => matches.concat(group), []);
     }
     readonly property var featuredMatch: root.visibleMatches.find(match => match.state === "pre" && match.insights?.prediction) ?? null
     readonly property var dayOptions: {
@@ -223,6 +223,7 @@ Item {
                 width: list.width
                 active: root.featuredMatch !== null
                 height: active ? (item?.implicitHeight ?? 0) + 14 : 0
+                onLoaded: Qt.callLater(() => list.positionViewAtBeginning())
                 sourceComponent: CricketInsights {
                     match: root.featuredMatch
                     insights: root.featuredMatch?.insights ?? null

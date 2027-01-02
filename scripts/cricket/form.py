@@ -58,7 +58,7 @@ def outcome(match, team_id):
 
 def summarize(matches, team_id, match_format, before):
     games = []
-    runs, wickets, bowling_wickets, balls = [], [], [], 0
+    runs, wickets, bowling_wickets, balls, rate_runs = [], [], [], 0, 0
     for match in sorted(matches, key=lambda item: item["date"], reverse=True):
         if match["format"] != match_format or match["state"] != "post" or match["date"] >= before:
             continue
@@ -68,7 +68,7 @@ def summarize(matches, team_id, match_format, before):
         mine = sides[team_id]
         other = match["away"] if match["home"]["id"] == team_id else match["home"]
         result = outcome(match, team_id)
-        games.append({"id": match["id"], "date": match["date"], "opponent": other["name"],
+        games.append({"id": match["id"], "date": match["date"], "opponent": other["name"], "opponentId": other["id"],
                       "result": result, "score": mine["score"], "status": match["status"]})
         if result != "N":
             for inning in mine["innings"]:
@@ -79,6 +79,7 @@ def summarize(matches, team_id, match_format, before):
                 if inning["overs"]:
                     whole, _, remainder = inning["overs"].partition(".")
                     balls += int(whole) * 6 + int(remainder or 0)
+                    rate_runs += int(score[0])
             for inning in other["innings"]:
                 score = inning["score"].rstrip("d").split("/")
                 if len(score) > 1:
@@ -90,4 +91,4 @@ def summarize(matches, team_id, match_format, before):
             "losses": sum(game["result"] == "L" for game in games),
             "draws": sum(game["result"] == "D" for game in games),
             "avgRuns": mean(runs), "avgWickets": mean(wickets), "avgTaken": mean(bowling_wickets),
-            "runRate": round(sum(runs) * 6 / balls, 2) if balls else None}
+            "runRate": round(rate_runs * 6 / balls, 2) if balls else None}

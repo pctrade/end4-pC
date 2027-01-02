@@ -37,6 +37,8 @@ Rectangle {
             text: !root.insights ? Translation.tr("Loading team statistics…")
                 : root.insights.stale ? Translation.tr("Team statistics are out of date. Refresh to update the prediction.")
                 : !root.prediction ? Translation.tr("At least 2 completed matches in this format are needed for each team.")
+                : root.prediction.draw > Math.max(root.prediction.home, root.prediction.away) ? Translation.tr("A draw has the highest form estimate")
+                : Math.abs(root.prediction.home - root.prediction.away) < 0.005 ? Translation.tr("Evenly matched on recent form")
                 : Translation.tr("%1 is the form favourite").arg(root.prediction.home >= root.prediction.away ? root.match.home.name : root.match.away.name)
             color: root.foreground
             wrapMode: Text.Wrap
@@ -116,7 +118,6 @@ Rectangle {
                 }
                 Flow {
                     Layout.fillWidth: true
-                    implicitHeight: childrenRect.height
                     spacing: 4
                     Repeater {
                         model: teamForm.summary.games
@@ -178,6 +179,22 @@ Rectangle {
                 StyledText { Layout.fillWidth: true; text: modelData.label; color: Appearance.colors.colSubtext; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter }
                 StyledText { Layout.preferredWidth: 44; text: String(root.insights.away[modelData.key] ?? "-"); color: root.foreground; horizontalAlignment: Text.AlignHCenter }
             }
+        }
+        StyledText {
+            Layout.fillWidth: true
+            visible: !root.predictionOnly && (root.insights?.headToHead.length ?? 0) > 0
+            text: Translation.tr("Recent head-to-head") + "\n" + (root.insights?.headToHead ?? []).map(game => game.status).join("\n")
+            textFormat: Text.PlainText
+            color: root.foreground
+            wrapMode: Text.Wrap
+        }
+        StyledText {
+            Layout.fillWidth: true
+            visible: !root.predictionOnly && root.insights !== null
+            text: Translation.tr("Newest first. W: win, L: loss, D: draw, T: tie, N: no result.")
+            font.pixelSize: Appearance.font.pixelSize.smaller
+            color: Appearance.colors.colSubtext
+            wrapMode: Text.Wrap
         }
     }
 }

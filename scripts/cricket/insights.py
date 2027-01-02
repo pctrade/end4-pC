@@ -43,6 +43,6 @@ def match_insights(match, histories):
         summaries.append(summary)
     home, away = summaries
     stale = any(history and history.get("stale") for history in (histories.get(match["home"]["id"]), histories.get(match["away"]["id"])))
-    h2h = [game for game in home["games"] if game["opponent"] == match["away"]["name"]]
+    h2h = [game for game in home["games"] if game["opponentId"] == match["away"]["id"]]
     return {"home": home, "away": away, "headToHead": h2h, "stale": bool(stale),
             "prediction": prediction(home, away, match["format"]) if not stale else None}

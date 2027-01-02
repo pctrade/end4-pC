@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts/cricket"))
 import cricket
 from form import outcome, summarize
 from insights import prediction
+from scorecard import parse_scorecard
 from scoreboard import groups_from_html, normalize, overs_text
 
 
@@ -133,6 +134,32 @@ class InsightTests(unittest.TestCase):
         self.assertEqual(summary["wins"], 1)
         self.assertEqual(summary["avgRuns"], 211.5)
         self.assertEqual(summary["runRate"], round(423 * 6 / (90 * 6 + 34 * 6 + 2), 2))
+
+
+class ScorecardTests(unittest.TestCase):
+    def test_empty_upcoming_scorecard_retains_match_metadata(self):
+        data = {"scoreCard": [], "matchHeader": {"matchId": 1, "matchStartTimestamp": 1798839000000,
+                "matchFormat": "T20", "team1": {"id": 7, "name": "New Zealand"},
+                "team2": {"id": 8, "name": "South Africa"}}}
+        parsed = parse_scorecard(html(data), "1")
+        self.assertEqual(parsed["innings"], [])
+        self.assertEqual(parsed["home"]["id"], "7")
+        self.assertEqual(parsed["format"], "T20")
+        with self.assertRaises(ValueError):
+            parse_scorecard(html(data), "2")
+
+    def test_full_scorecard_preserves_batting_bowling_and_declarations(self):
+        data = {"matchHeader": {"matchId": 1, "matchStartTimestamp": 1798839000000}, "scoreCard": [{
+            "inningsId": 3, "scoreDetails": {"runs": 200, "wickets": 4, "overs": 39.6, "isDeclared": True},
+            "batTeamDetails": {"batTeamName": "New Zealand", "batsmenData": {"bat_1": {"batName": "A batter", "runs": 70, "balls": 40, "outDesc": "not out"}}},
+            "bowlTeamDetails": {"bowlersData": {"bowl_1": {"bowlName": "A bowler", "overs": 9.6, "wickets": 3, "runs": 40}}}
+        }]}
+        inning = parse_scorecard(html(data), "1")["innings"][0]
+        self.assertEqual(inning["overs"], "40")
+        self.assertTrue(inning["declared"])
+        self.assertEqual(inning["batters"][0]["dismissal"], "not out")
+        self.assertEqual(inning["bowlers"][0]["overs"], "10")
+        self.assertEqual(inning["bowlers"][0]["wickets"], 3)
 
 
 if __name__ == "__main__":
